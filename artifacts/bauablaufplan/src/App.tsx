@@ -10,7 +10,7 @@ import {
   type Project, type ScheduleTask, type ImportPreview,
 } from '@workspace/api-client-react';
 import {
-  Activity, ArrowRight, CalendarDays, Check, ChevronRight, CircleAlert, Clock3,
+  Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
   CloudUpload, FileCode2, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
   Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X,
 } from 'lucide-react';
@@ -34,7 +34,7 @@ const fmtShort = (value?: string | null) => value ? new Intl.DateTimeFormat('de-
 const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
 
 function Brand() {
-  return <Link href="/" className="brand-link" data-testid="link-brand-home"><span className="brand-mark">RUB</span><span className="brand-copy"><strong>Bauablaufplan</strong><small>Computing in Engineering</small></span></Link>;
+  return <Link href="/" className="brand-link" data-testid="link-brand-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Bauablaufplan</strong></span></Link>;
 }
 
 function Shell({ children }: { children: ReactNode }) {
@@ -140,6 +140,14 @@ function ProjectsPage() {
 function PlanView({ tasks }: { tasks: ScheduleTask[] }) {
   const [view, setView] = useState<'gantt' | 'network'>('gantt');
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [collapsedSummaryUids, setCollapsedSummaryUids] = useState<Set<string>>(() => new Set());
+  const toggleSummary = (uid: string) => setCollapsedSummaryUids(current => {
+    const next = new Set(current);
+    if (next.has(uid)) next.delete(uid);
+    else next.add(uid);
+    return next;
+  });
+  const setAllSummaries = (uids: string[]) => setCollapsedSummaryUids(new Set(uids));
   const sorted = tasks;
   const selected = tasks.find(t => t.uid === selectedUid);
   const dated = sorted.filter(t => t.startDate && t.finishDate);
@@ -153,21 +161,71 @@ function PlanView({ tasks }: { tasks: ScheduleTask[] }) {
   }
   return <div className="plan-card">
      <div className="plan-toolbar"><div className="plan-view-tabs"><button className={view === 'gantt' ? 'chosen' : ''} onClick={() => setView('gantt')} data-testid="button-view-gantt"><Activity size={15}/> Gantt</button><button className={view === 'network' ? 'chosen' : ''} onClick={() => setView('network')} data-testid="button-view-network"><Network size={15}/> Netzplan</button></div><span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span></div>
-    {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head">{months.map(m => <span key={m.label} style={{ left: `${m.left}%` }}>{m.label}</span>)}</div></div>
+     {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head">{months.map(m => <span key={m.label} style={{ left: `${m.left}%` }}>{m.label}</span>)}</div></div>
       {!sorted.length ? <div className="plan-empty">Noch keine Vorgänge vorhanden.</div> : sorted.map((task, index) => {
         const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
         const finish = task.finishDate ? new Date(task.finishDate).getTime() : start + 86400000;
         const left = Math.max(0, (start - minDate) / span * 100);
         const width = Math.max(task.isMilestone ? 0 : 1.3, (finish - start) / span * 100);
         return <button key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected')} onClick={() => setSelectedUid(task.uid === selectedUid ? null : task.uid)} data-testid={`gantt-task-${task.uid}`}><span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b></span><span className="gantt-track">{months.map(m => <i className="month-gridline" key={m.label} style={{ left: `${m.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${Math.min(left + width, 99)}%` }}/>}</span></button>;
-      })}</div></div> : <NetworkView tasks={tasks} selectedUid={selectedUid} onSelect={setSelectedUid}/>}
+       })}</div></div> : <NetworkView tasks={tasks} selectedUid={selectedUid} onSelect={setSelectedUid} collapsedSummaryUids={collapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={setAllSummaries}/>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
     <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span><span className="legend-progress"><i/> Fortschritt</span></div>
   </div>;
 }
 
-function NetworkView({ tasks, selectedUid, onSelect }: { tasks: ScheduleTask[]; selectedUid: string | null; onSelect: (uid: string | null) => void }) {
-  const taskByUid = new Map(tasks.map((task) => [task.uid, task]));
+function NetworkView({
+  tasks,
+  selectedUid,
+  onSelect,
+  collapsedSummaryUids,
+  onToggleSummary,
+  onSetCollapsedSummaries,
+}: {
+  tasks: ScheduleTask[];
+  selectedUid: string | null;
+  onSelect: (uid: string | null) => void;
+  collapsedSummaryUids: Set<string>;
+  onToggleSummary: (uid: string) => void;
+  onSetCollapsedSummaries: (uids: string[]) => void;
+}) {
+  type NetworkTreeNode = { task: ScheduleTask; level: number; children: NetworkTreeNode[] };
+  const roots: NetworkTreeNode[] = [];
+  const summaryStack: NetworkTreeNode[] = [];
+  for (const task of tasks) {
+    const level = Math.max(1, task.outlineLevel);
+    while (summaryStack.length && summaryStack[summaryStack.length - 1].level >= level) summaryStack.pop();
+    const node: NetworkTreeNode = { task, level, children: [] };
+    const parent = summaryStack[summaryStack.length - 1];
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+    if (task.isSummary) summaryStack.push(node);
+  }
+
+  const isGroup = (node: NetworkTreeNode) => node.task.isSummary && node.children.length > 0;
+  const countDescendants = (node: NetworkTreeNode): number =>
+    node.children.reduce((count, child) => count + 1 + countDescendants(child), 0);
+  const rows: Array<{ node: NetworkTreeNode }> = [];
+  const groupRanges = new Map<string, { start: number; end: number; depth: number; descendantCount: number; node: NetworkTreeNode }>();
+  const appendVisibleRows = (node: NetworkTreeNode, depth = 0) => {
+    const start = rows.length;
+    rows.push({ node });
+    if (isGroup(node) && !collapsedSummaryUids.has(node.task.uid)) {
+      node.children.forEach(child => appendVisibleRows(child, depth + 1));
+    }
+    if (isGroup(node)) {
+      groupRanges.set(node.task.uid, {
+        start,
+        end: rows.length - 1,
+        depth,
+        descendantCount: countDescendants(node),
+        node,
+      });
+    }
+  };
+  roots.forEach(appendVisibleRows);
+
+  const taskByUid = new Map<string, ScheduleTask>(tasks.map((task) => [task.uid, task]));
   const ranks = new Map<string, number>();
   const rankOf = (uid: string, path = new Set<string>()): number => {
     const cached = ranks.get(uid);
@@ -185,26 +243,65 @@ function NetworkView({ tasks, selectedUid, onSelect }: { tasks: ScheduleTask[]; 
     ranks.set(uid, rank);
     return rank;
   };
+
   const positions = new Map<string, { x: number; y: number }>();
-  const rowsPerRank = new Map<number, number>();
   let maxRank = 0;
-  let maxRows = 0;
-  for (const task of tasks) {
-    const rank = rankOf(task.uid);
-    const row = rowsPerRank.get(rank) ?? 0;
-    positions.set(task.uid, { x: rank * 280 + 126, y: row * 110 + 38 });
-    rowsPerRank.set(rank, row + 1);
+  rows.forEach(({ node }, row) => {
+    const rank = rankOf(node.task.uid);
+    positions.set(node.task.uid, { x: rank * 280 + 126, y: row * 96 + 48 });
     maxRank = Math.max(maxRank, rank);
-    maxRows = Math.max(maxRows, row + 1);
-  }
+  });
   const width = Math.max(560, (maxRank + 1) * 280 + 40);
-  const height = Math.max(190, maxRows * 110 + 20);
+  const height = Math.max(190, rows.length * 96 + 20);
   const pos = (uid: string) => positions.get(uid) ?? null;
-  return <div className="network-scroll"><div className="network-stage" style={{ width, height }}>
-    <svg className="network-edges" width={width} height={height} aria-hidden="true">{tasks.flatMap(task => task.predecessorUids.map(pred => { const a = pos(pred); const b = pos(task.uid); if (!a || !b) return null; const startX = a.x + 93; const endX = b.x - 94; const mid = (startX + endX) / 2; return <path key={`${pred}-${task.uid}`} d={`M ${startX} ${a.y} C ${mid} ${a.y}, ${mid} ${b.y}, ${endX} ${b.y}`} fill="none" stroke="#8eb6d0" strokeWidth="1.5" markerEnd="url(#arrow)"/>; }))}<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#8eb6d0"/></marker></defs></svg>
-    {tasks.map((task) => { const p = pos(task.uid)!; return <button key={task.uid} onClick={() => onSelect(selectedUid === task.uid ? null : task.uid)} className={cls('network-node', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone')} style={{ left: p.x - 93, top: p.y - 29 }} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>; })}
-    {!tasks.length && <div className="plan-empty">Noch keine Vorgänge vorhanden.</div>}
-  </div></div>;
+  const groupUids = [...groupRanges.keys()];
+  const collapsedCount = groupUids.filter((uid) => collapsedSummaryUids.has(uid)).length;
+
+  return <>
+    {groupUids.length > 0 && <div className="network-toolbar">
+      <span>{groupUids.length} Sammelvorgänge</span>
+      <div>
+        <button onClick={() => onSetCollapsedSummaries([])} disabled={collapsedCount === 0} data-testid="button-expand-all-summaries"><ChevronDown size={13}/> Alle aufklappen</button>
+        <button onClick={() => onSetCollapsedSummaries(groupUids)} disabled={collapsedCount === groupUids.length} data-testid="button-collapse-all-summaries"><ChevronRight size={13}/> Alle einklappen</button>
+      </div>
+    </div>}
+    <div className="network-scroll"><div className="network-stage" style={{ width, height }}>
+      {[...groupRanges.values()].sort((a, b) => a.depth - b.depth).map(({ start, end, descendantCount, node }) => {
+        const members = rows.slice(start, end + 1).map(({ node: member }) => pos(member.task.uid)).filter((point): point is { x: number; y: number } => point !== null);
+        if (!members.length) return null;
+        const left = Math.min(...members.map((point) => point.x - 118));
+        const right = Math.max(...members.map((point) => point.x + 118));
+        const top = members[0].y - 38;
+        const bottom = members[members.length - 1].y + 36;
+        return <div key={node.task.uid} className="network-group-frame" aria-hidden="true" data-testid={`network-group-frame-${node.task.uid}`} style={{ left, top, width: right - left, height: bottom - top }} title={`${node.task.name}: ${descendantCount} Untervorgänge`}/>;
+      })}
+      <svg className="network-edges" width={width} height={height} aria-hidden="true">{rows.flatMap(({ node }) => node.task.predecessorUids.map(pred => { const a = pos(pred); const b = pos(node.task.uid); if (!a || !b) return null; const startX = a.x + (groupRanges.has(pred) ? 110 : 93); const endX = b.x - (groupRanges.has(node.task.uid) ? 110 : 94); const mid = (startX + endX) / 2; return <path key={`${pred}-${node.task.uid}`} d={`M ${startX} ${a.y} C ${mid} ${a.y}, ${mid} ${b.y}, ${endX} ${b.y}`} fill="none" stroke="#8eb6d0" strokeWidth="1.5" markerEnd="url(#arrow)"/>; }))}<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#8eb6d0"/></marker></defs></svg>
+      {rows.map(({ node }) => {
+        const task = node.task;
+        const point = pos(task.uid)!;
+        if (isGroup(node)) {
+          const collapsed = collapsedSummaryUids.has(task.uid);
+          const range = groupRanges.get(task.uid)!;
+          return <button
+            key={task.uid}
+            className={cls('network-group-header', selectedUid === task.uid && 'selected', collapsed && 'collapsed')}
+            style={{ left: point.x - 110, top: point.y - 29 }}
+            onClick={() => { onToggleSummary(task.uid); onSelect(task.uid); }}
+            aria-expanded={!collapsed}
+            aria-label={`${collapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`}
+            data-testid={`button-toggle-summary-${task.uid}`}
+          >
+            <span className="network-group-chevron">{collapsed ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</span>
+            <span className="network-group-copy"><strong>{task.name}</strong><small>{range.descendantCount} Untervorgänge · {fmtShort(task.startDate)} – {fmtShort(task.finishDate)}</small></span>
+            <b className="network-group-percent">{task.percentComplete}%</b>
+            <i className="network-group-progress"><em style={{ width: `${task.percentComplete}%` }}/></i>
+          </button>;
+        }
+        return <button key={task.uid} onClick={() => onSelect(selectedUid === task.uid ? null : task.uid)} className={cls('network-node', task.isSummary && 'network-summary-leaf', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone')} style={{ left: point.x - 93, top: point.y - 29 }} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>;
+      })}
+      {!tasks.length && <div className="plan-empty">Noch keine Vorgänge vorhanden.</div>}
+    </div></div>
+  </>;
 }
 
 function ImportPanel({ projectId }: { projectId: string }) {
