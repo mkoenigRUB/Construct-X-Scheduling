@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -139,60 +140,6 @@ function ProjectsPage() {
   </>;
 }
 
-type GanttScale = 'week' | 'month' | 'quarter' | 'year';
-
-function startOfGanttPeriod(value: number, scale: GanttScale): Date {
-  const date = new Date(value);
-  date.setHours(0, 0, 0, 0);
-  if (scale === 'week') {
-    date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
-  } else if (scale === 'month') {
-    date.setDate(1);
-  } else if (scale === 'quarter') {
-    date.setDate(1);
-    date.setMonth(Math.floor(date.getMonth() / 3) * 3);
-  } else {
-    date.setMonth(0, 1);
-  }
-  return date;
-}
-
-function nextGanttPeriod(value: Date, scale: GanttScale): Date {
-  const date = new Date(value);
-  if (scale === 'week') date.setDate(date.getDate() + 7);
-  else if (scale === 'month') date.setMonth(date.getMonth() + 1);
-  else if (scale === 'quarter') date.setMonth(date.getMonth() + 3);
-  else date.setFullYear(date.getFullYear() + 1);
-  return date;
-}
-
-function isoWeekInfo(value: Date): { week: number; year: number } {
-  const date = new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
-  const weekday = date.getUTCDay() || 7;
-  date.setUTCDate(date.getUTCDate() + 4 - weekday);
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  return {
-    week: Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7),
-    year: date.getUTCFullYear(),
-  };
-}
-
-function ganttPeriodLabel(value: Date, scale: GanttScale): { label: string; title: string } {
-  if (scale === 'week') {
-    const { week, year } = isoWeekInfo(value);
-    return { label: `KW ${String(week).padStart(2, '0')}`, title: `Kalenderwoche ${week}, ${year}` };
-  }
-  if (scale === 'month') {
-    const label = value.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' });
-    return { label, title: value.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) };
-  }
-  if (scale === 'quarter') {
-    const quarter = Math.floor(value.getMonth() / 3) + 1;
-    return { label: `Q${quarter} ${String(value.getFullYear()).slice(-2)}`, title: `${quarter}. Quartal ${value.getFullYear()}` };
-  }
-  return { label: String(value.getFullYear()), title: String(value.getFullYear()) };
-}
-
 function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (task: ScheduleTask) => void }) {
   const [view, setView] = useState<'gantt' | 'network'>('gantt');
   const [ganttScale, setGanttScale] = useState<GanttScale>('month');
@@ -232,22 +179,15 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
   const dated = sorted.filter(t => t.startDate && t.finishDate);
   const minDate = dated.length ? Math.min(...dated.map(t => new Date(t.startDate!).getTime())) : Date.now();
   const maxDate = dated.length ? Math.max(...dated.map(t => new Date(t.finishDate!).getTime())) : minDate + 86400000 * 30;
-  const timelineStart = startOfGanttPeriod(minDate, ganttScale);
-  const timelineEnd = nextGanttPeriod(startOfGanttPeriod(maxDate, ganttScale), ganttScale);
-  const timelineStartMs = timelineStart.getTime();
-  const span = Math.max(timelineEnd.getTime() - timelineStartMs, 86400000);
-  const tickDates: Date[] = [];
-  for (let cursor = new Date(timelineStart); cursor < timelineEnd; cursor = nextGanttPeriod(cursor, ganttScale)) {
-    tickDates.push(cursor);
-  }
+  const timeline = createGanttTimeline(minDate, maxDate, ganttScale);
+  const { ticks: tickDates } = timeline;
   const minimumLabelWidth = ganttScale === 'week' ? 34 : ganttScale === 'month' ? 40 : ganttScale === 'quarter' ? 44 : 38;
   const maxLabelCount = Math.max(1, Math.floor(ganttAxisGeometry.width / minimumLabelWidth));
   const labelCount = Math.min(tickDates.length, maxLabelCount);
   const labeledIndexes = new Set(Array.from({ length: labelCount }, (_, index) =>
     labelCount === 1 ? 0 : Math.round(index * (tickDates.length - 1) / (labelCount - 1))));
-  const ticks = tickDates.map((date, index) => ({
-    ...ganttPeriodLabel(date, ganttScale),
-    left: (date.getTime() - timelineStartMs) / span * 100,
+  const ticks = tickDates.map((tick, index) => ({
+    ...tick,
     showLabel: labeledIndexes.has(index),
   }));
   const summaryStack: Array<{ uid: string; level: number }> = [];
@@ -264,8 +204,7 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
   const taskPositions = new Map(sorted.map(task => {
     const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
     const finish = task.finishDate ? new Date(task.finishDate).getTime() : start + 86400000;
-    const left = Math.min(100, Math.max(0, (start - timelineStartMs) / span * 100));
-    const width = Math.max(task.isMilestone ? 0 : 1.3, (finish - start) / span * 100);
+    const { left, width } = getGanttBarPosition(start, finish, timeline, task.isMilestone ? 0 : 1.3);
     return [task.uid, { left, right: Math.min(100, left + width) }] as const;
   }));
   const visibleTaskIndexes = new Map(visibleTasks.map((task, index) => [task.uid, index]));
