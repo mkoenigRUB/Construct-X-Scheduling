@@ -20,5 +20,6 @@ export * from './project';
 export * from './projectInput';
 export * from './projectPlan';
 export * from './scheduleTask';
+export * from './scheduleTaskUpdate';
 export * from './upcomingMilestone';
 export * from './xmlImportInput';

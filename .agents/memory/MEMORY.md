@@ -1,0 +1,1 @@
+- [Gantt-Abhängigkeiten](gantt-dependency-arrow-semantics.md) — Pfeile zeigen derzeit vom Vorgängerende zum Vorgangsbeginn; Beziehungstypen und Verzögerungen sind nicht modelliert.

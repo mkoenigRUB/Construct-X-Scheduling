@@ -16,8 +16,16 @@ import {
   UpdateProjectBreakdownStructureBody,
   UpdateProjectBreakdownStructureParams,
   UpdateProjectBreakdownStructureResponse,
+  UpdateProjectTaskBody,
+  UpdateProjectTaskParams,
+  UpdateProjectTaskResponse,
 } from "@workspace/api-zod";
-import { db, projectsTable, type BreakdownNode } from "@workspace/db";
+import {
+  db,
+  projectsTable,
+  type BreakdownNode,
+  type StoredScheduleTask,
+} from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
 
 const router: IRouter = Router();
@@ -72,6 +80,30 @@ function validateBreakdownNodes(nodes: BreakdownNode[]): string | null {
     }
   }
   return null;
+}
+
+function wouldCreateDependencyCycle(
+  tasks: StoredScheduleTask[],
+  taskUid: string,
+  predecessorUids: string[],
+): boolean {
+  const predecessorsByUid = new Map(
+    tasks.map((task) => [task.uid, task.predecessorUids]),
+  );
+  predecessorsByUid.set(taskUid, predecessorUids);
+
+  const reachesTask = (uid: string, visited: Set<string>): boolean => {
+    if (uid === taskUid) return true;
+    if (visited.has(uid)) return false;
+    visited.add(uid);
+    return (predecessorsByUid.get(uid) ?? []).some((predecessorUid) =>
+      reachesTask(predecessorUid, visited),
+    );
+  };
+
+  return predecessorUids.some((predecessorUid) =>
+    reachesTask(predecessorUid, new Set()),
+  );
 }
 
 async function findProject(projectId: string) {
@@ -374,6 +406,141 @@ router.put(
         assignments: body.data.assignments,
       }),
     );
+  },
+);
+
+router.patch(
+  "/projects/:projectId/tasks/:taskUid",
+  async (req, res): Promise<void> => {
+    const params = UpdateProjectTaskParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateProjectTaskBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+
+    const currentTask = project.tasks.find(
+      (task) => task.uid === params.data.taskUid,
+    );
+    if (!currentTask) {
+      res.status(404).json({ error: "Vorgang nicht gefunden." });
+      return;
+    }
+
+    const name = body.data.name.trim();
+    if (!name) {
+      res.status(400).json({ error: "Die Vorgangsbezeichnung darf nicht leer sein." });
+      return;
+    }
+    if (
+      body.data.startDate &&
+      body.data.finishDate &&
+      body.data.finishDate < body.data.startDate
+    ) {
+      res.status(400).json({ error: "Das Ende darf nicht vor dem Beginn liegen." });
+      return;
+    }
+    if (currentTask.isSummary && body.data.isMilestone) {
+      res.status(400).json({
+        error: "Ein Sammelvorgang kann nicht als Meilenstein gespeichert werden.",
+      });
+      return;
+    }
+
+    const taskUids = new Set(project.tasks.map((task) => task.uid));
+    if (
+      new Set(body.data.predecessorUids).size !==
+        body.data.predecessorUids.length ||
+      body.data.predecessorUids.some(
+        (uid) => uid === currentTask.uid || !taskUids.has(uid),
+      )
+    ) {
+      res.status(400).json({
+        error: "Eine Vorgängerbeziehung verweist auf einen ungültigen Vorgang.",
+      });
+      return;
+    }
+    if (
+      wouldCreateDependencyCycle(
+        project.tasks,
+        currentTask.uid,
+        body.data.predecessorUids,
+      )
+    ) {
+      res.status(400).json({
+        error: "Diese Vorgängerbeziehung würde einen Abhängigkeitskreis erzeugen.",
+      });
+      return;
+    }
+
+    const wbsNodeIds = new Set(project.wbsNodes.map((node) => node.id));
+    const lbsNodeIds = new Set(project.lbsNodes.map((node) => node.id));
+    if (body.data.wbsNodeId && !wbsNodeIds.has(body.data.wbsNodeId)) {
+      res.status(400).json({
+        error: "Das ausgewählte PSP-Element gehört nicht zu diesem Projekt.",
+      });
+      return;
+    }
+    if (body.data.lbsNodeId && !lbsNodeIds.has(body.data.lbsNodeId)) {
+      res.status(400).json({
+        error: "Der ausgewählte Ort gehört nicht zu diesem Projekt.",
+      });
+      return;
+    }
+
+    const normalizedTask = {
+      ...currentTask,
+      name,
+      startDate: body.data.startDate,
+      finishDate:
+        body.data.isMilestone && body.data.startDate
+          ? body.data.startDate
+          : body.data.finishDate,
+      durationDays: body.data.isMilestone ? 0 : body.data.durationDays,
+      percentComplete: body.data.percentComplete,
+      isMilestone: body.data.isMilestone,
+      predecessorUids: body.data.predecessorUids,
+      wbsNodeId: body.data.wbsNodeId,
+      lbsNodeId: body.data.lbsNodeId,
+    };
+    const tasks = project.tasks.map((task) =>
+      task.uid === currentTask.uid ? normalizedTask : task,
+    );
+    const startDates = tasks
+      .map((task) => task.startDate)
+      .filter((date): date is string => date !== null);
+    const finishDates = tasks
+      .map((task) => task.finishDate)
+      .filter((date): date is string => date !== null);
+
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({
+        tasks,
+        startDate: startDates.length ? startDates.sort()[0] : null,
+        finishDate: finishDates.length
+          ? finishDates.sort().at(-1)!
+          : null,
+      })
+      .where(eq(projectsTable.id, project.id))
+      .returning();
+
+    if (!updatedProject) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+
+    res.json(UpdateProjectTaskResponse.parse(planResponse(updatedProject)));
   },
 );
 

@@ -183,6 +183,40 @@ paths:
           description: Invalid hierarchy or task assignment
         "404":
           description: Project not found
+  /projects/{projectId}/tasks/{taskUid}:
+    patch:
+      operationId: updateProjectTask
+      tags: [projects]
+      summary: Update an editable task and its assignments
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: taskUid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleTaskUpdate"
+      responses:
+        "200":
+          description: Updated project schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid task properties or dependency
+        "404":
+          description: Project or task not found
 components:
   schemas:
     HealthStatus:
@@ -271,6 +305,39 @@ components:
         lbsNodeId:
           type: ["string", "null"]
       required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, wbsNodeId, lbsNodeId]
+    ScheduleTaskUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+        durationDays:
+          type: ["number", "null"]
+          minimum: 0
+        percentComplete:
+          type: integer
+          minimum: 0
+          maximum: 100
+        isMilestone:
+          type: boolean
+        predecessorUids:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items:
+            type: string
+        wbsNodeId:
+          type: ["string", "null"]
+        lbsNodeId:
+          type: ["string", "null"]
+      required: [name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId]
     BreakdownNode:
       type: object
       properties:

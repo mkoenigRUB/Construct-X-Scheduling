@@ -33,6 +33,7 @@ import type {
   Project,
   ProjectInput,
   ProjectPlan,
+  ScheduleTaskUpdate,
   XmlImportInput
 } from './api.schemas';
 
@@ -823,5 +824,96 @@ export const useUpdateProjectBreakdownStructure = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateProjectBreakdownStructureMutationOptions(options), queryClient);
+    }
+
+export const getUpdateProjectTaskUrl = (projectId: string,
+    taskUid: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/tasks/${taskUid}`
+}
+
+/**
+ * @summary Update an editable task and its assignments
+ */
+export const updateProjectTask = async (projectId: string,
+    taskUid: string,
+    scheduleTaskUpdate: ScheduleTaskUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getUpdateProjectTaskUrl(projectId,taskUid),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(scheduleTaskUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateProjectTaskMutationKey = () => ['updateProjectTask'] as const;
+
+export const getUpdateProjectTaskMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectTask>>, TError,UpdateProjectTaskMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProjectTask>>, TError,UpdateProjectTaskMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProjectTaskMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProjectTask>>, UpdateProjectTaskMutationVariables> = (props) => {
+          const {projectId,taskUid,data} = props ?? {};
+
+          return  updateProjectTask(projectId,taskUid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProjectTaskMutationResult = NonNullable<Awaited<ReturnType<typeof updateProjectTask>>>
+    export type UpdateProjectTaskMutationBody = BodyType<ScheduleTaskUpdate>
+    export type UpdateProjectTaskMutationError = ErrorType<void>
+    export type UpdateProjectTaskMutationVariables = {projectId: string;taskUid: string;data: BodyType<ScheduleTaskUpdate>}
+
+    /**
+ * @summary Update an editable task and its assignments
+ */
+export const useUpdateProjectTask = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectTask>>, TError,UpdateProjectTaskMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProjectTask>>,
+        TError,
+        UpdateProjectTaskMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProjectTaskMutationOptions(options), queryClient);
     }
 

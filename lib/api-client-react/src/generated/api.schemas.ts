@@ -69,6 +69,35 @@ export interface ScheduleTask {
   lbsNodeId: string | null;
 }
 
+export interface ScheduleTaskUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /** @nullable */
+  startDate: string | null;
+  /** @nullable */
+  finishDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  durationDays: number | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  percentComplete: number;
+  isMilestone: boolean;
+  /** @maxItems 500 */
+  predecessorUids: string[];
+  /** @nullable */
+  wbsNodeId: string | null;
+  /** @nullable */
+  lbsNodeId: string | null;
+}
+
 export interface BreakdownNode {
   /**
      * @minLength 1

@@ -317,3 +317,86 @@ export const UpdateProjectBreakdownStructureResponse = zod.object({
 })
 
 
+/**
+ * @summary Update an editable task and its assignments
+ */
+export const UpdateProjectTaskParams = zod.object({
+  "projectId": zod.coerce.string().uuid(),
+  "taskUid": zod.coerce.string()
+})
+
+export const updateProjectTaskBodyNameMax = 160;
+
+export const updateProjectTaskBodyDurationDaysMin = 0;
+
+export const updateProjectTaskBodyPercentCompleteMin = 0;
+export const updateProjectTaskBodyPercentCompleteMax = 100;
+
+export const updateProjectTaskBodyPredecessorUidsMax = 500;
+
+
+
+export const UpdateProjectTaskBody = zod.object({
+  "name": zod.string().min(1).max(updateProjectTaskBodyNameMax),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "durationDays": zod.number().min(updateProjectTaskBodyDurationDaysMin).nullable(),
+  "percentComplete": zod.number().int().min(updateProjectTaskBodyPercentCompleteMin).max(updateProjectTaskBodyPercentCompleteMax),
+  "isMilestone": zod.boolean(),
+  "predecessorUids": zod.array(zod.string()).max(updateProjectTaskBodyPredecessorUidsMax),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable()
+})
+
+export const updateProjectTaskResponseWbsNodesItemIdMax = 100;
+
+export const updateProjectTaskResponseWbsNodesItemNameMax = 160;
+
+export const updateProjectTaskResponseLbsNodesItemIdMax = 100;
+
+export const updateProjectTaskResponseLbsNodesItemNameMax = 160;
+
+
+
+export const UpdateProjectTaskResponse = zod.object({
+  "project": zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "projectCode": zod.string().nullable(),
+  "location": zod.string().nullable(),
+  "taskCount": zod.number().int(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "sourceFileName": zod.string().nullable(),
+  "importedAt": zod.string().datetime({"offset":true}).nullable(),
+  "updatedAt": zod.string().datetime({"offset":true})
+}),
+  "tasks": zod.array(zod.object({
+  "uid": zod.string(),
+  "id": zod.string(),
+  "outlineNumber": zod.string().nullable(),
+  "outlineLevel": zod.number().int(),
+  "name": zod.string(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "durationDays": zod.number().nullable(),
+  "percentComplete": zod.number().int(),
+  "isMilestone": zod.boolean(),
+  "isSummary": zod.boolean(),
+  "predecessorUids": zod.array(zod.string()),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable()
+})),
+  "wbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectTaskResponseWbsNodesItemIdMax),
+  "name": zod.string().min(1).max(updateProjectTaskResponseWbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "lbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectTaskResponseLbsNodesItemIdMax),
+  "name": zod.string().min(1).max(updateProjectTaskResponseLbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+}))
+})
+
+

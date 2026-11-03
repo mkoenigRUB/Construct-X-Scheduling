@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
-  useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure,
+  useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
   useListProjects, usePreviewProjectImport, getGetDashboardSummaryQueryKey,
   getGetProjectPlanQueryKey, getListProjectsQueryKey,
   type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode,
@@ -29,6 +29,8 @@ import {
 } from '@/components/ui/form';
 
 const queryClient = new QueryClient();
+const GANTT_ROW_HEIGHT = 37;
+const GANTT_HEADER_HEIGHT = 38;
 const fmtDate = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
 const fmtShort = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(value)) : '—';
 const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
@@ -197,11 +199,25 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [collapsedSummaryUids, setCollapsedSummaryUids] = useState<Set<string>>(() => new Set());
   const ganttTimeHeadRef = useRef<HTMLDivElement>(null);
-  const [ganttTimeHeadWidth, setGanttTimeHeadWidth] = useState(600);
+  const [ganttAxisGeometry, setGanttAxisGeometry] = useState({ width: 600, left: 155 });
   useEffect(() => {
     if (view !== 'gantt' || !ganttTimeHeadRef.current || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => setGanttTimeHeadWidth(entry.contentRect.width));
-    observer.observe(ganttTimeHeadRef.current);
+    const timeHead = ganttTimeHeadRef.current;
+    const gantt = timeHead.closest<HTMLElement>('.gantt');
+    if (!gantt) return;
+    const measure = () => {
+      const timeRect = timeHead.getBoundingClientRect();
+      const ganttRect = gantt.getBoundingClientRect();
+      setGanttAxisGeometry(current =>
+        Math.abs(current.width - timeRect.width) < 0.5 && Math.abs(current.left - (timeRect.left - ganttRect.left)) < 0.5
+          ? current
+          : { width: timeRect.width, left: timeRect.left - ganttRect.left },
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(timeHead);
+    observer.observe(gantt);
+    measure();
     return () => observer.disconnect();
   }, [view]);
   const toggleSummary = (uid: string) => setCollapsedSummaryUids(current => {
@@ -225,7 +241,7 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
     tickDates.push(cursor);
   }
   const minimumLabelWidth = ganttScale === 'week' ? 34 : ganttScale === 'month' ? 40 : ganttScale === 'quarter' ? 44 : 38;
-  const maxLabelCount = Math.max(1, Math.floor(ganttTimeHeadWidth / minimumLabelWidth));
+  const maxLabelCount = Math.max(1, Math.floor(ganttAxisGeometry.width / minimumLabelWidth));
   const labelCount = Math.min(tickDates.length, maxLabelCount);
   const labeledIndexes = new Set(Array.from({ length: labelCount }, (_, index) =>
     labelCount === 1 ? 0 : Math.round(index * (tickDates.length - 1) / (labelCount - 1))));
@@ -245,6 +261,30 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
     if (!hiddenByCollapsedParent) visibleTasks.push(task);
     if (task.isSummary) summaryStack.push({ uid: task.uid, level });
   }
+  const taskPositions = new Map(sorted.map(task => {
+    const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
+    const finish = task.finishDate ? new Date(task.finishDate).getTime() : start + 86400000;
+    const left = Math.min(100, Math.max(0, (start - timelineStartMs) / span * 100));
+    const width = Math.max(task.isMilestone ? 0 : 1.3, (finish - start) / span * 100);
+    return [task.uid, { left, right: Math.min(100, left + width) }] as const;
+  }));
+  const visibleTaskIndexes = new Map(visibleTasks.map((task, index) => [task.uid, index]));
+  const dependencyEdges = visibleTasks.flatMap((successor, successorIndex) =>
+    successor.predecessorUids.flatMap(predecessorUid => {
+      const predecessorIndex = visibleTaskIndexes.get(predecessorUid);
+      const predecessor = tasks.find(task => task.uid === predecessorUid);
+      const predecessorPosition = taskPositions.get(predecessorUid);
+      const successorPosition = taskPositions.get(successor.uid);
+      if (predecessorIndex === undefined || !predecessor || !predecessorPosition || !successorPosition) return [];
+      return [{
+        key: `${predecessorUid}-${successor.uid}`,
+        x1: (predecessor.isMilestone ? predecessorPosition.left : predecessorPosition.right) * ganttAxisGeometry.width / 100,
+        y1: predecessorIndex * GANTT_ROW_HEIGHT + GANTT_ROW_HEIGHT / 2,
+        x2: successorPosition.left * ganttAxisGeometry.width / 100,
+        y2: successorIndex * GANTT_ROW_HEIGHT + GANTT_ROW_HEIGHT / 2,
+      }];
+    }),
+  );
   const openTask = (task: ScheduleTask) => {
     setSelectedUid(task.uid);
     onEditTask(task);
@@ -260,13 +300,24 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
         <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>
       </div>
       {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head" ref={ganttTimeHeadRef}>{ticks.filter(tick => tick.showLabel).map(tick => <span key={tick.left} title={tick.title} style={{ left: `${tick.left}%` }}>{tick.label}</span>)}</div></div>
+       {dependencyEdges.length > 0 && ganttAxisGeometry.width > 0 && <svg className="gantt-dependency-layer" aria-hidden="true" data-testid="gantt-dependency-layer" style={{ left: `${ganttAxisGeometry.left}px`, top: `${GANTT_HEADER_HEIGHT}px`, width: `${ganttAxisGeometry.width}px`, height: `${visibleTasks.length * GANTT_ROW_HEIGHT}px` }} viewBox={`0 0 ${ganttAxisGeometry.width} ${visibleTasks.length * GANTT_ROW_HEIGHT}`}>
+         <defs><marker id="gantt-dependency-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="currentColor"/></marker></defs>
+         {dependencyEdges.map(edge => {
+           const gap = edge.x2 - edge.x1;
+           const direction = Math.sign(gap) || 1;
+           const elbowX = Math.abs(gap) < 1 ? edge.x1 - 7 : edge.x1 + direction * Math.min(12, Math.abs(gap) / 2);
+           return <path key={edge.key} d={`M ${edge.x1} ${edge.y1} H ${elbowX} V ${edge.y2} H ${edge.x2}`} markerEnd="url(#gantt-dependency-arrow)" data-dependency={edge.key}/>;
+         })}
+       </svg>}
        {!sorted.length ? <div className="plan-empty">Noch keine Vorgänge vorhanden.</div> : visibleTasks.map((task, index) => {
-        const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
-        const finish = task.finishDate ? new Date(task.finishDate).getTime() : start + 86400000;
-         const left = Math.max(0, (start - timelineStartMs) / span * 100);
-        const width = Math.max(task.isMilestone ? 0 : 1.3, (finish - start) / span * 100);
+         const position = taskPositions.get(task.uid) || { left: 0, right: task.isMilestone ? 0 : 1.3 };
+         const { left } = position;
+         const width = position.right - position.left;
          const hasChildren = summaryUidsWithChildren.has(task.uid);
          const isCollapsed = collapsedSummaryUids.has(task.uid);
+         const durationTooltip = task.durationDays == null
+           ? 'Dauer nicht angegeben'
+           : `Dauer: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(task.durationDays)} Tage`;
          return <div key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected')} data-testid={`gantt-row-${task.uid}`}>
            <span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}>
              {hasChildren
@@ -274,13 +325,13 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
                : <span className="gantt-collapse-spacer"/>}
              <button type="button" className="gantt-task-open" onClick={() => openTask(task)} aria-label={`${task.outlineNumber || task.id} ${task.name}: bearbeiten`} data-testid={`gantt-task-${task.uid}`}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b></button>
            </span>
-           <button type="button" className="gantt-track-button" onClick={() => openTask(task)} aria-label={`Terminbalken bearbeiten: ${task.name}`}>
-              <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${Math.min(left + width, 99)}%` }}/>}</span>
+           <button type="button" className="gantt-track-button" onClick={() => openTask(task)} aria-label={`Terminbalken bearbeiten: ${task.name} · ${durationTooltip}`}>
+              <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
            </button>
          </div>;
         })}</div></div> : <NetworkView tasks={tasks} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={collapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={setAllSummaries}/>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
-    <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span><span className="legend-progress"><i/> Fortschritt</span></div>
+     <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
   </div>;
 }
 
@@ -484,8 +535,16 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
   const [editName, setEditName] = useState('');
   const [editWbsAssignment, setEditWbsAssignment] = useState('');
   const [editLbsAssignment, setEditLbsAssignment] = useState('');
-  const [editAssignmentError, setEditAssignmentError] = useState('');
+  const [editTaskName, setEditTaskName] = useState('');
+  const [editStartDate, setEditStartDate] = useState('');
+  const [editFinishDate, setEditFinishDate] = useState('');
+  const [editDurationDays, setEditDurationDays] = useState('');
+  const [editPercentComplete, setEditPercentComplete] = useState('0');
+  const [editIsMilestone, setEditIsMilestone] = useState(false);
+  const [editPredecessors, setEditPredecessors] = useState<string[]>([]);
+  const [editTaskError, setEditTaskError] = useState('');
   const saveMutation = useUpdateProjectBreakdownStructure();
+  const updateTaskMutation = useUpdateProjectTask();
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -501,9 +560,20 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
 
   useEffect(() => {
     if (!editingTask) return;
+    setEditTaskName(editingTask.name);
+    setEditStartDate(editingTask.startDate ?? '');
+    setEditFinishDate(editingTask.finishDate ?? '');
+    setEditDurationDays(editingTask.durationDays == null ? '' : String(editingTask.durationDays));
+    setEditPercentComplete(String(editingTask.percentComplete));
+    setEditIsMilestone(editingTask.isMilestone);
+    setEditPredecessors(editingTask.predecessorUids);
+    setEditTaskError('');
+  }, [editingTask?.uid]);
+
+  useEffect(() => {
+    if (!editingTask) return;
     setEditWbsAssignment(wbsAssignments[editingTask.uid] || '');
     setEditLbsAssignment(lbsAssignments[editingTask.uid] || '');
-    setEditAssignmentError('');
   }, [editingTask?.uid, wbsAssignments, lbsAssignments]);
 
   const nodesFor = (kind: StructureKind) => kind === 'wbs' ? wbs : lbs;
@@ -613,8 +683,21 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
       qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
   };
 
-  const saveTaskAssignment = async () => {
+  const saveTask = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     if (!editingTask) return;
+    const durationValue = editDurationDays.trim() ? Number(editDurationDays) : null;
+    const progressValue = Number(editPercentComplete);
+    if (
+      (durationValue !== null && (!Number.isFinite(durationValue) || durationValue < 0)) ||
+      !Number.isInteger(progressValue) ||
+      progressValue < 0 ||
+      progressValue > 100
+    ) {
+      setEditTaskError('Bitte prüfen Sie Dauer und Fortschritt.');
+      return;
+    }
+
     const nextWbs = { ...wbsAssignments };
     const nextLbs = { ...lbsAssignments };
     if (editWbsAssignment) nextWbs[editingTask.uid] = editWbsAssignment;
@@ -623,22 +706,44 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
     else delete nextLbs[editingTask.uid];
     setWbsAssignments(nextWbs);
     setLbsAssignments(nextLbs);
-    setDirty(current => ({ ...current, wbs: true, lbs: true }));
-    setEditAssignmentError('');
+    setEditTaskError('');
     try {
-      const savedWbs = await saveMutation.mutateAsync({
-        projectId, kind: 'wbs',
-        data: { nodes: wbs, assignments: nextWbs },
+      if (dirty.wbs || editWbsAssignment !== (editingTask.wbsNodeId ?? '')) {
+        const savedWbs = await saveMutation.mutateAsync({
+          projectId, kind: 'wbs',
+          data: { nodes: wbs, assignments: nextWbs },
+        });
+        applySaved('wbs', savedWbs);
+      }
+      if (dirty.lbs || editLbsAssignment !== (editingTask.lbsNodeId ?? '')) {
+        const savedLbs = await saveMutation.mutateAsync({
+          projectId, kind: 'lbs',
+          data: { nodes: lbs, assignments: nextLbs },
+        });
+        applySaved('lbs', savedLbs);
+      }
+      const updatedPlan = await updateTaskMutation.mutateAsync({
+        projectId,
+        taskUid: editingTask.uid,
+        data: {
+          name: editTaskName.trim(),
+          startDate: editStartDate || null,
+          finishDate: editIsMilestone && editStartDate ? editStartDate : editFinishDate || null,
+          durationDays: editIsMilestone ? 0 : durationValue,
+          percentComplete: progressValue,
+          isMilestone: editingTask.isSummary ? false : editIsMilestone,
+          predecessorUids: editPredecessors,
+          wbsNodeId: editWbsAssignment || null,
+          lbsNodeId: editLbsAssignment || null,
+        },
       });
-      applySaved('wbs', savedWbs);
-      const savedLbs = await saveMutation.mutateAsync({
-        projectId, kind: 'lbs',
-        data: { nodes: lbs, assignments: nextLbs },
-      });
-      applySaved('lbs', savedLbs);
+      qc.setQueryData(getGetProjectPlanQueryKey(projectId), updatedPlan);
+      void qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
+      void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
       onEditTask(null);
     } catch {
-      setEditAssignmentError('Die Zuordnung konnte nicht vollständig gespeichert werden. Bitte erneut versuchen.');
+      setEditTaskError('Die Änderungen konnten nicht vollständig gespeichert werden. Bitte Angaben prüfen und erneut versuchen.');
     }
   };
 
@@ -662,28 +767,63 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
       {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
       {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
     </div>
-    <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending) onEditTask(null); }}>
-      <DialogContent className="dialog-card task-assignment-dialog">
+    <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending && !updateTaskMutation.isPending) onEditTask(null); }}>
+      <DialogContent className="dialog-card task-editor-dialog" data-testid="dialog-task-editor">
         <DialogHeader>
           <div className="dialog-kicker">VORGANG BEARBEITEN</div>
-          <DialogTitle>{editingTask?.name || 'Zuordnung bearbeiten'}</DialogTitle>
-          <DialogDescription>{editingTask ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · PSP-Element und Ort zuordnen` : 'Ordnen Sie den Vorgang der Projekt- und Ortsstruktur zu.'}</DialogDescription>
+          <DialogTitle>{editTaskName || 'Vorgang bearbeiten'}</DialogTitle>
+          <DialogDescription>{editingTask ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · UID ${editingTask.uid}${editingTask.isSummary ? ' · Sammelvorgang' : ''}` : 'Bearbeiten Sie Termine, Fortschritt, Abhängigkeiten und Zuordnungen.'}</DialogDescription>
         </DialogHeader>
-        <div className="task-assignment-fields">
-          <label className="task-assignment-select"><span>Projektstrukturplan (PSP)</span><select value={editWbsAssignment} onChange={event => setEditWbsAssignment(event.target.value)} data-testid="select-task-psp">
-            <option value="">Nicht zugeordnet</option>{wbs.map(node => <option value={node.id} key={node.id}>{getLabel('wbs', node.id)}</option>)}
-          </select></label>
-          <label className="task-assignment-select task-assignment-select-lbs"><span>Ortsstrukturplan (LBS)</span><select value={editLbsAssignment} onChange={event => setEditLbsAssignment(event.target.value)} data-testid="select-task-lbs">
-            <option value="">Nicht zugeordnet</option>{lbs.map(node => <option value={node.id} key={node.id}>{getLabel('lbs', node.id)}</option>)}
-          </select></label>
-        </div>
-        {editAssignmentError && <p className="structure-error" role="alert">{editAssignmentError}</p>}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onEditTask(null)} disabled={saveMutation.isPending}>Abbrechen</Button>
-          <Button onClick={saveTaskAssignment} disabled={saveMutation.isPending} data-testid="button-save-task-assignment">
-            <Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : 'Zuordnung speichern'}
-          </Button>
-        </DialogFooter>
+        <form className="task-editor-form" onSubmit={saveTask}>
+          <div className="task-editor-fields">
+            <label className="task-editor-field task-editor-wide"><span>Bezeichnung</span><Input value={editTaskName} onChange={event => setEditTaskName(event.target.value)} maxLength={160} required data-testid="input-task-name"/></label>
+            <label className="task-editor-field"><span>Beginn</span><Input type="date" value={editStartDate} onChange={event => { setEditStartDate(event.target.value); if (editIsMilestone) setEditFinishDate(event.target.value); }} data-testid="input-task-start-date"/></label>
+            <label className="task-editor-field"><span>Ende</span><Input type="date" value={editFinishDate} onChange={event => setEditFinishDate(event.target.value)} data-testid="input-task-finish-date"/></label>
+            <label className="task-editor-field"><span>Dauer (Tage)</span><Input type="number" min={0} step="any" value={editDurationDays} onChange={event => setEditDurationDays(event.target.value)} placeholder="Nicht angegeben" data-testid="input-task-duration"/></label>
+            <label className="task-editor-field"><span>Fortschritt (%)</span><Input type="number" min={0} max={100} step={1} value={editPercentComplete} onChange={event => setEditPercentComplete(event.target.value)} required data-testid="input-task-progress"/></label>
+            <div className="task-editor-field">
+              <span>Vorgangsart</span>
+              {editingTask?.isSummary
+                ? <div className="task-editor-static">Sammelvorgang · durch Untervorgänge bestimmt</div>
+                : <label className="task-editor-checkbox"><input type="checkbox" checked={editIsMilestone} onChange={event => {
+                  const checked = event.target.checked;
+                  setEditIsMilestone(checked);
+                  if (checked) {
+                    setEditDurationDays('0');
+                    if (editStartDate) setEditFinishDate(editStartDate);
+                  } else if (editDurationDays === '0') {
+                    setEditDurationDays('');
+                  }
+                }} data-testid="checkbox-task-milestone"/><span>Meilenstein</span></label>}
+            </div>
+            <label className="task-editor-field"><span>Projektstrukturplan (PSP)</span><select value={editWbsAssignment} onChange={event => setEditWbsAssignment(event.target.value)} data-testid="select-task-psp">
+              <option value="">Nicht zugeordnet</option>{wbs.map(node => <option value={node.id} key={node.id}>{getLabel('wbs', node.id)}</option>)}
+            </select></label>
+            <label className="task-editor-field task-editor-select-lbs"><span>Ortsstrukturplan (LBS)</span><select value={editLbsAssignment} onChange={event => setEditLbsAssignment(event.target.value)} data-testid="select-task-lbs">
+              <option value="">Nicht zugeordnet</option>{lbs.map(node => <option value={node.id} key={node.id}>{getLabel('lbs', node.id)}</option>)}
+            </select></label>
+            <div className="task-editor-field task-editor-wide">
+              <div><span>Vorgänger</span><small>Die Pfeile im Gantt zeigen jeweils vom Vorgänger zum Vorgang.</small></div>
+              <div className="task-predecessor-list" role="group" aria-label="Vorgänger auswählen">
+                {tasks.filter(task => task.uid !== editingTask?.uid).map(task => <label className="task-predecessor-option" key={task.uid}>
+                  <input type="checkbox" checked={editPredecessors.includes(task.uid)} onChange={event => {
+                    const checked = event.target.checked;
+                    setEditPredecessors(current => checked ? [...current, task.uid] : current.filter(uid => uid !== task.uid));
+                  }} data-testid={`checkbox-predecessor-${task.uid}`}/>
+                  <span><small>{task.outlineNumber || task.id}</small><b>{task.name}</b></span>
+                </label>)}
+                {tasks.length <= 1 && <span className="task-predecessor-empty">Weitere Vorgänge sind erforderlich, um Vorgänger festzulegen.</span>}
+              </div>
+            </div>
+          </div>
+          {editTaskError && <p className="structure-error" role="alert">{editTaskError}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onEditTask(null)} disabled={saveMutation.isPending || updateTaskMutation.isPending}>Abbrechen</Button>
+            <Button type="submit" disabled={saveMutation.isPending || updateTaskMutation.isPending} data-testid="button-save-task">
+              <Save size={15}/>{saveMutation.isPending || updateTaskMutation.isPending ? 'Wird gespeichert …' : 'Vorgang speichern'}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   </section>;
