@@ -143,6 +143,7 @@ function ProjectsPage() {
 function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (task: ScheduleTask) => void }) {
   const [view, setView] = useState<'gantt' | 'network'>('gantt');
   const [ganttScale, setGanttScale] = useState<GanttScale>('month');
+  const [showDependencies, setShowDependencies] = useState(false);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [collapsedSummaryUids, setCollapsedSummaryUids] = useState<Set<string>>(() => new Set());
   const ganttTimeHeadRef = useRef<HTMLDivElement>(null);
@@ -235,11 +236,15 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
           {view === 'gantt' && <div className="gantt-scale-tabs" role="group" aria-label="Zeitskala">
             {([['week', 'Woche'], ['month', 'Monat'], ['quarter', 'Quartal'], ['year', 'Jahr']] as const).map(([scale, label]) => <button key={scale} type="button" className={ganttScale === scale ? 'active' : ''} aria-pressed={ganttScale === scale} onClick={() => setGanttScale(scale)} data-testid={`button-gantt-scale-${scale}`}>{label}</button>)}
           </div>}
+          {view === 'gantt' && <label className="gantt-dependency-toggle" title="Abhängigkeitspfeile im Gantt anzeigen">
+            <input type="checkbox" checked={showDependencies} onChange={event => setShowDependencies(event.target.checked)} aria-label="Abhängigkeitspfeile anzeigen" data-testid="toggle-gantt-dependencies"/>
+            <span>Beziehungen</span>
+          </label>}
         </div>
         <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>
       </div>
       {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head" ref={ganttTimeHeadRef}>{ticks.filter(tick => tick.showLabel).map(tick => <span key={tick.left} title={tick.title} style={{ left: `${tick.left}%` }}>{tick.label}</span>)}</div></div>
-       {dependencyEdges.length > 0 && ganttAxisGeometry.width > 0 && <svg className="gantt-dependency-layer" aria-hidden="true" data-testid="gantt-dependency-layer" style={{ left: `${ganttAxisGeometry.left}px`, top: `${GANTT_HEADER_HEIGHT}px`, width: `${ganttAxisGeometry.width}px`, height: `${visibleTasks.length * GANTT_ROW_HEIGHT}px` }} viewBox={`0 0 ${ganttAxisGeometry.width} ${visibleTasks.length * GANTT_ROW_HEIGHT}`}>
+       {showDependencies && dependencyEdges.length > 0 && ganttAxisGeometry.width > 0 && <svg className="gantt-dependency-layer" aria-hidden="true" data-testid="gantt-dependency-layer" style={{ left: `${ganttAxisGeometry.left}px`, top: `${GANTT_HEADER_HEIGHT}px`, width: `${ganttAxisGeometry.width}px`, height: `${visibleTasks.length * GANTT_ROW_HEIGHT}px` }} viewBox={`0 0 ${ganttAxisGeometry.width} ${visibleTasks.length * GANTT_ROW_HEIGHT}`}>
          <defs><marker id="gantt-dependency-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="currentColor"/></marker></defs>
          {dependencyEdges.map(edge => {
            const gap = edge.x2 - edge.x1;
@@ -270,7 +275,7 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
          </div>;
         })}</div></div> : <NetworkView tasks={tasks} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={collapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={setAllSummaries}/>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
-     <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
+      <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
   </div>;
 }
 

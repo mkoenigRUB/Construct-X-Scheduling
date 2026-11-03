@@ -461,6 +461,9 @@ tbody tr:hover { background: #f7fafc; }
 .gantt-scale-tabs button:hover { color: #003560; background: #eef6fa; }
 .gantt-scale-tabs button.active { color: #003560; border-color: #d6e5ee; background: #fff; box-shadow: 0 1px 2px rgba(20,66,91,.08); }
 .gantt-scale-tabs button:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
+.gantt-dependency-toggle { display: inline-flex; align-items: center; gap: 6px; color: #587180; font-size: 9px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.gantt-dependency-toggle input { width: 14px; height: 14px; margin: 0; accent-color: #003560; cursor: pointer; }
+.gantt-dependency-toggle:focus-within input { outline: 2px solid #17618a; outline-offset: 2px; }
 .plan-total { color: #5d7482; font-size: 9px; }
 .plan-total i { color: #a0b3be; padding: 0 4px; font-style: normal; }
 .gantt-scroll { display: block; width: 100%; height: auto; max-height: none; overflow-x: auto; overflow-y: hidden; }
