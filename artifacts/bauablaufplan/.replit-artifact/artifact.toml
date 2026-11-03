@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Bauablaufplan"
+description = "Eine responsive Web-Anwendung für RUB-Projekte: vollständige MS-Project-XML-Bauablaufpläne importieren, validieren, speichern und als Gantt- und Netzplan anzeigen."
+version = "1.0.0"
+id = "artifacts/bauablaufplan"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19889
+
+[services.development]
+run = "pnpm --filter @workspace/bauablaufplan run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/bauablaufplan", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/bauablaufplan/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19889"
+BASE_PATH = "/"

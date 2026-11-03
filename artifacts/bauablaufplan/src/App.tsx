@@ -1,0 +1,289 @@
+import { type ComponentType, type ReactNode, useMemo, useRef, useState } from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import {
+  useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml,
+  useListProjects, usePreviewProjectImport, getGetDashboardSummaryQueryKey,
+  getGetProjectPlanQueryKey, getListProjectsQueryKey,
+  type Project, type ScheduleTask, type ImportPreview,
+} from '@workspace/api-client-react';
+import {
+  Activity, ArrowRight, CalendarDays, Check, ChevronRight, CircleAlert, Clock3,
+  CloudUpload, FileCode2, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
+  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X,
+} from 'lucide-react';
+import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
+import { ErrorBoundary } from '@/components/error-boundary';
+import { Toaster } from '@/components/ui/toaster';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader,
+  DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
+} from '@/components/ui/form';
+
+const queryClient = new QueryClient();
+const fmtDate = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
+const fmtShort = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(value)) : '—';
+const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
+
+function Brand() {
+  return <Link href="/" className="brand-link" data-testid="link-brand-home"><span className="brand-mark">RUB</span><span className="brand-copy"><strong>Bauablaufplan</strong><small>Computing in Engineering</small></span></Link>;
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const [path] = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const links = [
+    { href: '/', label: 'Übersicht', icon: LayoutDashboard },
+    { href: '/projects', label: 'Projekte', icon: FolderKanban },
+    { href: '/settings', label: 'Einstellungen', icon: Settings2 },
+    { href: '/users', label: 'Benutzer', icon: Users },
+  ];
+  return <div className="app-shell">
+    <aside className={cls('sidebar', mobileOpen && 'sidebar-open')}>
+      <div className="sidebar-brand"><Brand /><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Menü schließen"><X size={18}/></button></div>
+      <div className="nav-label">ARBEITSBEREICH</div>
+      <nav aria-label="Hauptnavigation">{links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setMobileOpen(false)} className={cls('nav-link', path === href || (href === '/projects' && path.startsWith('/projects/')) ? 'active' : '')} data-testid={`link-nav-${label.toLowerCase()}`}><Icon size={18}/><span>{label}</span>{href === '/projects' && <ChevronRight className="nav-chevron" size={15}/>}</Link>)}</nav>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><ShieldCheck size={17}/></div><strong>Projektservice RUB</strong><p>Strukturierte Abläufe. Klare Abhängigkeiten.</p><span>Version 1.0 · intern</span></div><div className="side-foot">Ruhr-Universität Bochum <span>•</span> CiE</div></div>
+    </aside>
+    {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Navigation schließen"/>}
+    <div className="main-column">
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Projektservice <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div><div className="topbar-right"><span className="service-status"><i/> Dienst verfügbar</span><span className="user-monogram">CiE</span></div></header>
+      <main className="page-content">{children}</main>
+      <footer className="page-footer"><span>Ruhr-Universität Bochum</span><span>Computing in Engineering <i>·</i> Bauablaufplan</span></footer>
+    </div>
+  </div>;
+}
+
+function PageHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
+  return <div className="page-heading"><div><div className="eyebrow">{eyebrow || 'PROJEKTSERVICE'}</div><h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
+}
+
+function Skeleton({ rows = 3 }: { rows?: number }) {
+  return <div className="skeleton-stack" aria-label="Inhalte werden geladen">{Array.from({ length: rows }, (_, i) => <div className="skeleton-row" key={i}><i/><span/><b/></div>)}</div>;
+}
+
+function ErrorPanel({ onRetry, text = 'Die Daten konnten nicht geladen werden.' }: { onRetry: () => void; text?: string }) {
+  return <div className="error-panel"><CircleAlert size={21}/><div><strong>Das hat nicht geklappt</strong><p>{text}</p><Button variant="outline" size="sm" onClick={onRetry} data-testid="button-retry"><RefreshCw size={14}/> Erneut versuchen</Button></div></div>;
+}
+
+function EmptyPanel({ title, copy, action }: { title: string; copy: string; action?: ReactNode }) {
+  return <div className="empty-panel"><div className="empty-art"><FolderKanban size={26}/><span/></div><h3>{title}</h3><p>{copy}</p>{action}</div>;
+}
+
+function Metric({ label, value, hint, icon: Icon }: { label: string; value: number | string; hint: string; icon: ComponentType<{ size?: number }> }) {
+  return <section className="metric"><div className="metric-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong><small>{hint}</small></section>;
+}
+
+function ProjectTable({ projects }: { projects: Project[] }) {
+  if (!projects.length) return <EmptyPanel title="Noch keine Projekte" copy="Legen Sie ein Projekt an, um einen Bauablaufplan zu importieren." action={<Link href="/projects" className="text-link">Zum Projektbereich <ArrowRight size={14}/></Link>}/>;
+  return <div className="table-wrap"><table><thead><tr><th>Projekt</th><th>Ort</th><th>Aufgaben</th><th>Zeitraum</th><th>Zuletzt geändert</th><th/></tr></thead><tbody>{projects.map((p) => <tr key={p.id} data-testid={`row-project-${p.id}`}><td><Link className="project-name-link" href={`/projects/${p.id}`}><span className="project-avatar">{(p.projectCode || p.name).slice(0, 2).toUpperCase()}</span><span><b>{p.name}</b><small>{p.projectCode || p.sourceFileName || 'Projekt'}</small></span></Link></td><td>{p.location || '—'}</td><td><span className="count-pill">{p.taskCount}</span></td><td className="date-cell">{p.startDate ? `${fmtShort(p.startDate)} – ${fmtShort(p.finishDate)}` : 'Noch kein Plan'}</td><td>{fmtDate(p.updatedAt)}</td><td><Link href={`/projects/${p.id}`} className="row-arrow" aria-label={`Projekt ${p.name} öffnen`} data-testid={`link-open-project-${p.id}`}><ArrowRight size={16}/></Link></td></tr>)}</tbody></table></div>;
+}
+
+const projectSchema = z.object({
+  name: z.string().min(2, 'Bitte geben Sie mindestens 2 Zeichen ein.').max(160, 'Maximal 160 Zeichen.'),
+  projectCode: z.string().max(64, 'Maximal 64 Zeichen.'),
+  location: z.string().max(160, 'Maximal 160 Zeichen.'),
+});
+type ProjectValues = z.infer<typeof projectSchema>;
+
+function CreateProjectDialog({ onCreated }: { onCreated?: (project: Project) => void }) {
+  const [open, setOpen] = useState(false);
+  const create = useCreateProject();
+  const form = useForm<ProjectValues>({ resolver: zodResolver(projectSchema), defaultValues: { name: '', projectCode: '', location: '' } });
+  const qc = useQueryClient();
+  const submit = (values: ProjectValues) => create.mutate({ data: { name: values.name.trim(), projectCode: values.projectCode.trim() || null, location: values.location.trim() || null } }, {
+    onSuccess: (project) => { qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }); setOpen(false); form.reset(); onCreated?.(project); },
+  });
+  return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild><Button data-testid="button-create-project"><Plus size={16}/> Neues Projekt</Button></DialogTrigger><DialogContent className="dialog-card"><DialogHeader><div className="dialog-kicker">PROJEKT ANLEGEN</div><DialogTitle>Ein neuer Bauablauf</DialogTitle><DialogDescription>Geben Sie Ihrem Projekt einen Namen. Weitere Angaben sind optional.</DialogDescription></DialogHeader>
+    <Form {...form}><form onSubmit={form.handleSubmit(submit)} className="form-stack">
+      <FormField control={form.control} name="name" render={({ field }) => <FormItem><FormLabel>Projektname <span className="required">*</span></FormLabel><FormControl><Input {...field} placeholder="z. B. Neubau Laborgebäude" data-testid="input-project-name"/></FormControl><FormMessage/></FormItem>}/>
+      <div className="form-grid"><FormField control={form.control} name="projectCode" render={({ field }) => <FormItem><FormLabel>Projektkennung</FormLabel><FormControl><Input {...field} placeholder="z. B. RUB-CIE-24" data-testid="input-project-code"/></FormControl><FormMessage/></FormItem>}/><FormField control={form.control} name="location" render={({ field }) => <FormItem><FormLabel>Standort</FormLabel><FormControl><Input {...field} placeholder="Bochum" data-testid="input-project-location"/></FormControl><FormMessage/></FormItem>}/></div>
+      {create.isError && <p className="form-error" role="alert">Projekt konnte nicht angelegt werden. Bitte versuchen Sie es erneut.</p>}
+      <DialogFooter className="dialog-actions"><Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel-project">Abbrechen</Button><Button type="submit" disabled={create.isPending} data-testid="button-submit-project">{create.isPending ? 'Wird angelegt …' : 'Projekt anlegen'} <ArrowRight size={15}/></Button></DialogFooter>
+    </form></Form></DialogContent></Dialog>;
+}
+
+function Dashboard() {
+  const summary = useGetDashboardSummary();
+  const refresh = () => summary.refetch();
+  const d = summary.data;
+  return <><PageHeading eyebrow="ARBEITSPLATZ · RUB" title="Guten Tag." description="Ihre Bauabläufe, Abhängigkeiten und nächsten Meilensteine im Überblick." action={<CreateProjectDialog/>}/>
+    {summary.isLoading ? <><div className="metric-grid">{[1,2,3,4].map(i => <div className="metric skeleton-metric" key={i}/>)}</div><Skeleton rows={4}/></> : summary.isError ? <ErrorPanel onRetry={refresh}/> : d ? <>
+      <div className="metric-grid"><Metric label="Projekte" value={d.projectCount} hint="im Arbeitsbereich" icon={FolderKanban}/><Metric label="Importierte Pläne" value={d.importedPlanCount} hint="MS Project XML" icon={FileCode2}/><Metric label="Aufgaben gesamt" value={d.totalTaskCount.toLocaleString('de-DE')} hint="über alle Projekte" icon={Activity}/><Metric label="Meilensteine" value={d.milestoneCount} hint="in allen Bauabläufen" icon={FlagIcon}/></div>
+      <div className="dashboard-grid"><section className="content-panel projects-panel"><div className="panel-heading"><div><div className="eyebrow">ZULETZT BEARBEITET</div><h2>Projekte</h2></div><Link href="/projects" className="text-link" data-testid="link-all-projects">Alle Projekte <ArrowRight size={14}/></Link></div><ProjectTable projects={d.recentProjects}/></section>
+        <section className="content-panel milestone-panel"><div className="panel-heading"><div><div className="eyebrow">ALS NÄCHSTES</div><h2>Meilensteine</h2></div><CalendarDays size={19}/></div>{d.upcomingMilestones.length ? <div className="milestone-list">{d.upcomingMilestones.slice(0, 6).map((m, index) => <Link href={`/projects/${m.projectId}`} className="milestone-item" key={`${m.projectId}-${m.taskUid}`} data-testid={`milestone-${m.taskUid}`}><div className="milestone-date"><b>{fmtShort(m.date).split(' ')[0]}</b><small>{fmtShort(m.date).split(' ')[1]}</small></div><span className="milestone-line"><i/></span><span className="milestone-copy"><b>{m.taskName}</b><small>{m.projectName}</small></span><ChevronRight size={15}/></Link>)}</div> : <div className="milestone-empty"><CalendarDays size={20}/><span>Keine anstehenden Meilensteine.</span></div>}</section></div>
+    </> : null}
+  </>;
+}
+
+function FlagIcon({ size = 17 }: { size?: number }) { return <span className="flag-icon" style={{ width: size, height: size }}><i/></span>; }
+
+function ProjectsPage() {
+  const projects = useListProjects();
+  const [search, setSearch] = useState('');
+  const filtered = useMemo(() => (projects.data || []).filter(p => `${p.name} ${p.projectCode || ''} ${p.location || ''}`.toLowerCase().includes(search.toLowerCase())), [projects.data, search]);
+  return <><PageHeading eyebrow="PROJEKTÜBERSICHT" title="Projekte" description="Alle Bauvorhaben und ihre importierten Ablaufpläne." action={<CreateProjectDialog/>}/>
+    <section className="content-panel project-list-panel"><div className="list-toolbar"><div className="list-count"><span>{projects.data?.length ?? 0}</span> Projekte</div><div className="search-box"><SlidersHorizontal size={16}/><Input aria-label="Projekte filtern" placeholder="Projekte durchsuchen" value={search} onChange={e => setSearch(e.target.value)} data-testid="input-search-projects"/><span className="shortcut">⌘ K</span></div></div>
+      {projects.isLoading ? <Skeleton rows={5}/> : projects.isError ? <ErrorPanel onRetry={() => projects.refetch()}/> : filtered.length === 0 ? <EmptyPanel title={search ? 'Keine Treffer' : 'Hier beginnt Ihr nächster Bauablauf'} copy={search ? 'Ändern Sie den Suchbegriff und versuchen Sie es erneut.' : 'Legen Sie ein Projekt an und importieren Sie Ihren MS-Project-Plan.'} action={!search && <CreateProjectDialog/>}/> : <ProjectTable projects={filtered}/>}
+    </section>
+  </>;
+}
+
+function PlanView({ tasks }: { tasks: ScheduleTask[] }) {
+  const [view, setView] = useState<'gantt' | 'network'>('gantt');
+  const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const sorted = tasks;
+  const selected = tasks.find(t => t.uid === selectedUid);
+  const dated = sorted.filter(t => t.startDate && t.finishDate);
+  const minDate = dated.length ? Math.min(...dated.map(t => new Date(t.startDate!).getTime())) : Date.now();
+  const maxDate = dated.length ? Math.max(...dated.map(t => new Date(t.finishDate!).getTime())) : minDate + 86400000 * 30;
+  const span = Math.max(maxDate - minDate, 86400000);
+  const months: { label: string; left: number }[] = [];
+  if (dated.length) {
+    const cursor = new Date(minDate); cursor.setDate(1);
+    while (cursor.getTime() <= maxDate) { months.push({ label: cursor.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' }), left: (cursor.getTime() - minDate) / span * 100 }); cursor.setMonth(cursor.getMonth() + 1); }
+  }
+  return <div className="plan-card">
+     <div className="plan-toolbar"><div className="plan-view-tabs"><button className={view === 'gantt' ? 'chosen' : ''} onClick={() => setView('gantt')} data-testid="button-view-gantt"><Activity size={15}/> Gantt</button><button className={view === 'network' ? 'chosen' : ''} onClick={() => setView('network')} data-testid="button-view-network"><Network size={15}/> Netzplan</button></div><span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span></div>
+    {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head">{months.map(m => <span key={m.label} style={{ left: `${m.left}%` }}>{m.label}</span>)}</div></div>
+      {!sorted.length ? <div className="plan-empty">Noch keine Vorgänge vorhanden.</div> : sorted.map((task, index) => {
+        const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
+        const finish = task.finishDate ? new Date(task.finishDate).getTime() : start + 86400000;
+        const left = Math.max(0, (start - minDate) / span * 100);
+        const width = Math.max(task.isMilestone ? 0 : 1.3, (finish - start) / span * 100);
+        return <button key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected')} onClick={() => setSelectedUid(task.uid === selectedUid ? null : task.uid)} data-testid={`gantt-task-${task.uid}`}><span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b></span><span className="gantt-track">{months.map(m => <i className="month-gridline" key={m.label} style={{ left: `${m.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${Math.min(left + width, 99)}%` }}/>}</span></button>;
+      })}</div></div> : <NetworkView tasks={tasks} selectedUid={selectedUid} onSelect={setSelectedUid}/>}
+    {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
+    <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span><span className="legend-progress"><i/> Fortschritt</span></div>
+  </div>;
+}
+
+function NetworkView({ tasks, selectedUid, onSelect }: { tasks: ScheduleTask[]; selectedUid: string | null; onSelect: (uid: string | null) => void }) {
+  const taskByUid = new Map(tasks.map((task) => [task.uid, task]));
+  const ranks = new Map<string, number>();
+  const rankOf = (uid: string, path = new Set<string>()): number => {
+    const cached = ranks.get(uid);
+    if (cached !== undefined) return cached;
+    if (path.has(uid)) return 0;
+    const nextPath = new Set(path);
+    nextPath.add(uid);
+    const task = taskByUid.get(uid);
+    const rank = Math.max(
+      0,
+      ...(task?.predecessorUids ?? [])
+        .filter((predecessorUid) => taskByUid.has(predecessorUid))
+        .map((predecessorUid) => rankOf(predecessorUid, nextPath) + 1),
+    );
+    ranks.set(uid, rank);
+    return rank;
+  };
+  const positions = new Map<string, { x: number; y: number }>();
+  const rowsPerRank = new Map<number, number>();
+  let maxRank = 0;
+  let maxRows = 0;
+  for (const task of tasks) {
+    const rank = rankOf(task.uid);
+    const row = rowsPerRank.get(rank) ?? 0;
+    positions.set(task.uid, { x: rank * 280 + 126, y: row * 110 + 38 });
+    rowsPerRank.set(rank, row + 1);
+    maxRank = Math.max(maxRank, rank);
+    maxRows = Math.max(maxRows, row + 1);
+  }
+  const width = Math.max(560, (maxRank + 1) * 280 + 40);
+  const height = Math.max(190, maxRows * 110 + 20);
+  const pos = (uid: string) => positions.get(uid) ?? null;
+  return <div className="network-scroll"><div className="network-stage" style={{ width, height }}>
+    <svg className="network-edges" width={width} height={height} aria-hidden="true">{tasks.flatMap(task => task.predecessorUids.map(pred => { const a = pos(pred); const b = pos(task.uid); if (!a || !b) return null; const startX = a.x + 93; const endX = b.x - 94; const mid = (startX + endX) / 2; return <path key={`${pred}-${task.uid}`} d={`M ${startX} ${a.y} C ${mid} ${a.y}, ${mid} ${b.y}, ${endX} ${b.y}`} fill="none" stroke="#8eb6d0" strokeWidth="1.5" markerEnd="url(#arrow)"/>; }))}<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#8eb6d0"/></marker></defs></svg>
+    {tasks.map((task) => { const p = pos(task.uid)!; return <button key={task.uid} onClick={() => onSelect(selectedUid === task.uid ? null : task.uid)} className={cls('network-node', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone')} style={{ left: p.x - 93, top: p.y - 29 }} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>; })}
+    {!tasks.length && <div className="plan-empty">Noch keine Vorgänge vorhanden.</div>}
+  </div></div>;
+}
+
+function ImportPanel({ projectId }: { projectId: string }) {
+  const [fileName, setFileName] = useState('');
+  const [xmlContent, setXmlContent] = useState('');
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [localError, setLocalError] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const previewMutation = usePreviewProjectImport();
+  const importMutation = useImportProjectXml();
+  const qc = useQueryClient();
+  const input = { sourceFileName: fileName, xmlContent };
+  const onFile = async (file?: File) => {
+    setLocalError(''); setPreview(null);
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.xml')) { setLocalError('Bitte wählen Sie eine MS-Project-XML-Datei (.xml).'); return; }
+    if (file.size > 15 * 1024 * 1024) { setLocalError('Die Datei ist größer als 15 MB. Bitte wählen Sie eine kleinere Datei.'); return; }
+    try { const text = await file.text(); if (!text.trim()) throw new Error('Die Datei enthält keinen Inhalt.'); setFileName(file.name); setXmlContent(text); }
+    catch { setLocalError('Die XML-Datei konnte nicht gelesen werden.'); }
+  };
+  const runPreview = () => { setLocalError(''); if (!xmlContent) { setLocalError('Bitte wählen Sie zuerst eine XML-Datei aus.'); return; } previewMutation.mutate({ projectId, data: input }, { onSuccess: setPreview, onError: () => setLocalError('Die Datei konnte nicht geprüft werden. Prüfen Sie das XML-Format und versuchen Sie es erneut.') }); };
+  const confirmImport = () => importMutation.mutate({ projectId, data: input }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) }); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }); setPreview(null); setFileName(''); setXmlContent(''); }, onError: () => setLocalError('Der Import konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.') });
+  return <section className="import-panel content-panel"><div className="import-head"><div><div className="eyebrow">PLAN IMPORTIEREN</div><h2>MS Project XML</h2><p>Importieren Sie einen aktuellen Ablaufplan. Der bestehende Plan wird nach Bestätigung ersetzt.</p></div><div className="xml-badge"><FileCode2 size={17}/> .XML</div></div>
+    <input ref={inputRef} type="file" accept=".xml,application/xml,text/xml" className="hidden" onChange={e => onFile(e.currentTarget.files?.[0])} data-testid="input-xml-file"/>
+    <div className="upload-row"><button className={cls('upload-drop', fileName && 'has-file')} onClick={() => inputRef.current?.click()} data-testid="button-select-xml"><span className="upload-icon">{fileName ? <Check size={19}/> : <CloudUpload size={20}/>}</span><span><b>{fileName || 'XML-Datei auswählen'}</b><small>{fileName ? 'Datei ausgewählt · zum Ändern erneut klicken' : 'MS Project XML · maximal 15 MB'}</small></span><span className="browse-file">{fileName ? 'Ändern' : 'Durchsuchen'} <ArrowRight size={14}/></span></button><Button onClick={runPreview} disabled={!fileName || previewMutation.isPending} data-testid="button-preview-import">{previewMutation.isPending ? 'Wird geprüft …' : 'Datei prüfen'} <ArrowRight size={15}/></Button></div>
+    {localError && <div className="inline-error" role="alert"><CircleAlert size={16}/>{localError}</div>}
+    {preview && <div className="preview-box" data-testid="import-preview"><div className="preview-title"><div><span className="eyebrow">IMPORT-VORSCHAU</span><h3>{preview.projectName || fileName}</h3><small>{preview.sourceFileName}</small></div><div className="preview-valid"><Check size={15}/> Prüfung abgeschlossen</div></div><div className="preview-stats"><div><small>Vorgänge</small><b>{preview.taskCount}</b></div><div><small>Beginn</small><b>{fmtDate(preview.startDate)}</b></div><div><small>Abschluss</small><b>{fmtDate(preview.finishDate)}</b></div><div><small>Meilensteine</small><b>{preview.tasks.filter(t => t.isMilestone).length}</b></div></div>
+      {preview.issues.length > 0 && <div className="issue-list">{preview.issues.map((issue, i) => <div key={`${issue.code}-${i}`} className={issue.severity === 'error' ? 'issue-error' : 'issue-warning'}><CircleAlert size={15}/><span><b>{issue.severity === 'error' ? 'Fehler' : 'Hinweis'}</b>{issue.message}</span></div>)}</div>}
+      <div className="preview-sample"><b>Vorgänge in der Vorschau</b><div>{preview.tasks.slice(0, 5).map(t => <span key={t.uid}><i>{t.outlineNumber || t.id}</i>{t.name}</span>)}{preview.tasks.length > 5 && <small>und {preview.tasks.length - 5} weitere Vorgänge</small>}</div></div>
+      <div className="preview-actions"><span><ShieldCheck size={15}/> Erst nach Ihrer Bestätigung werden Daten gespeichert.</span><Button variant="outline" onClick={() => setPreview(null)} data-testid="button-cancel-import">Vorschau schließen</Button><Button onClick={confirmImport} disabled={importMutation.isPending || preview.issues.some(issue => issue.severity === 'error')} data-testid="button-confirm-import">{importMutation.isPending ? 'Import läuft …' : 'Plan übernehmen'} <Check size={15}/></Button></div></div>}
+    {importMutation.isSuccess && !preview && <div className="import-success" role="status"><Check size={16}/> Plan erfolgreich importiert. Der gespeicherte Zeitplan wurde aktualisiert.</div>}
+  </section>;
+}
+
+function ProjectDetail() {
+  const [, params] = useRoute('/projects/:projectId');
+  const projectId = params?.projectId || '';
+  const plan = useGetProjectPlan(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectPlanQueryKey(projectId) } });
+  if (plan.isLoading) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projektplan" description="Projektinformationen und Bauablauf."/><div className="content-panel"><Skeleton rows={6}/></div></>;
+  if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
+  const { project, tasks } = plan.data;
+  return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
+    <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span>}/>
+    <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
+    <ImportPanel projectId={projectId}/>
+    <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
+  </>;
+}
+
+function SettingsPage() {
+  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Einstellungen" description="Hinweise zur Nutzung des Projektservice."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Settings2 size={22}/></div><div><h2>Arbeitsbereich</h2><p>Die Einstellungen für diesen Projektservice werden zentral durch den RUB-Projektservice verwaltet. Es sind keine individuellen Einstellungen verfügbar.</p><span className="placeholder-note"><ShieldCheck size={15}/> RUB Computing in Engineering</span></div></section></>;
+}
+
+function UsersPage() {
+  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Benutzer" description="Informationen zur Nutzung des Projektservice."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><div><h2>Zugriff über RUB</h2><p>Der Projektservice ist für die interne Planung vorgesehen. Die Benutzerverwaltung erfolgt außerhalb dieser Anwendung.</p><span className="placeholder-note"><ShieldCheck size={15}/> Ruhr-Universität Bochum</span></div></section></>;
+}
+
+function NotFound() {
+  return <section className="not-found"><div className="eyebrow">404 · NICHT GEFUNDEN</div><h1>Dieser Ablauf ist unbekannt.</h1><p>Die angeforderte Seite ist nicht verfügbar.</p><Link href="/" className="text-link">Zur Übersicht <ArrowRight size={15}/></Link></section>;
+}
+
+function RoutedErrorBoundary({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+}
+
+function Router() {
+  return <RoutedErrorBoundary><Shell><Switch>
+    <Route path="/" component={Dashboard}/>
+    <Route path="/projects" component={ProjectsPage}/>
+    <Route path="/projects/:projectId" component={ProjectDetail}/>
+    <Route path="/settings" component={SettingsPage}/>
+    <Route path="/users" component={UsersPage}/>
+    <Route component={NotFound}/>
+  </Switch></Shell></RoutedErrorBoundary>;
+}
+
+function App() {
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
+}
+
+export default App;

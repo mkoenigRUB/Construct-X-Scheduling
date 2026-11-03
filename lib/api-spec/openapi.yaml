@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API for the RUB construction schedule planner
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: projects
+    description: Construction projects and schedules
+  - name: dashboard
+    description: Dashboard summaries
 paths:
   /healthz:
     get:
@@ -24,6 +28,126 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary
+      responses:
+        "200":
+          description: Summary of saved construction schedules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List construction projects
+      responses:
+        "200":
+          description: Projects in the workspace
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create a construction project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Project created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+  /projects/{projectId}:
+    get:
+      operationId: getProjectPlan
+      tags: [projects]
+      summary: Get a project and its saved schedule
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Project and its latest imported schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "404":
+          description: Project not found
+  /projects/{projectId}/imports/preview:
+    post:
+      operationId: previewProjectImport
+      tags: [projects]
+      summary: Validate an MS Project XML import
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/XmlImportInput"
+      responses:
+        "200":
+          description: Parsed schedule and validation issues
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPreview"
+        "400":
+          description: Invalid or unsupported MS Project XML
+  /projects/{projectId}/imports:
+    post:
+      operationId: importProjectXml
+      tags: [projects]
+      summary: Save an MS Project XML schedule
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/XmlImportInput"
+      responses:
+        "200":
+          description: Saved project schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid or unsupported MS Project XML
+        "404":
+          description: Project not found
 components:
   schemas:
     HealthStatus:
@@ -33,4 +157,173 @@ components:
           type: string
       required:
         - status
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        projectCode:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        taskCount:
+          type: integer
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+        sourceFileName:
+          type: ["string", "null"]
+        importedAt:
+          type: ["string", "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, name, projectCode, location, taskCount, startDate, finishDate, sourceFileName, importedAt, updatedAt]
+    ProjectInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 160
+        projectCode:
+          type: ["string", "null"]
+          maxLength: 64
+        location:
+          type: ["string", "null"]
+          maxLength: 160
+      required: [name]
+    ScheduleTask:
+      type: object
+      properties:
+        uid:
+          type: string
+        id:
+          type: string
+        outlineNumber:
+          type: ["string", "null"]
+        outlineLevel:
+          type: integer
+        name:
+          type: string
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+        durationDays:
+          type: ["number", "null"]
+        percentComplete:
+          type: integer
+        isMilestone:
+          type: boolean
+        isSummary:
+          type: boolean
+        predecessorUids:
+          type: array
+          items:
+            type: string
+      required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids]
+    ProjectPlan:
+      type: object
+      properties:
+        project:
+          $ref: "#/components/schemas/Project"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleTask"
+      required: [project, tasks]
+    XmlImportInput:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        xmlContent:
+          type: string
+          minLength: 1
+      required: [sourceFileName, xmlContent]
+    ImportIssue:
+      type: object
+      properties:
+        severity:
+          type: string
+          enum: [warning, error]
+        code:
+          type: string
+        message:
+          type: string
+        taskUid:
+          type: ["string", "null"]
+      required: [severity, code, message, taskUid]
+    ImportPreview:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+        projectName:
+          type: ["string", "null"]
+        taskCount:
+          type: integer
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleTask"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportIssue"
+      required: [sourceFileName, projectName, taskCount, startDate, finishDate, tasks, issues]
+    DashboardSummary:
+      type: object
+      properties:
+        projectCount:
+          type: integer
+        importedPlanCount:
+          type: integer
+        totalTaskCount:
+          type: integer
+        milestoneCount:
+          type: integer
+        upcomingMilestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpcomingMilestone"
+        recentProjects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+      required: [projectCount, importedPlanCount, totalTaskCount, milestoneCount, upcomingMilestones, recentProjects]
+    UpcomingMilestone:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        taskUid:
+          type: string
+        taskName:
+          type: string
+        date:
+          type: ["string", "null"]
+          format: date
+      required: [projectId, projectName, taskUid, taskName, date]
 
