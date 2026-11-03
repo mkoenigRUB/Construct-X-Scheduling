@@ -63,11 +63,55 @@ export interface ScheduleTask {
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  /** @nullable */
+  wbsNodeId: string | null;
+  /** @nullable */
+  lbsNodeId: string | null;
+}
+
+export interface BreakdownNode {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /** @nullable */
+  parentId: string | null;
+}
+
+export interface BreakdownAssignments {[key: string]: string}
+
+export type BreakdownStructureKind = typeof BreakdownStructureKind[keyof typeof BreakdownStructureKind];
+
+
+export const BreakdownStructureKind = {
+  wbs: 'wbs',
+  lbs: 'lbs',
+} as const;
+
+export interface BreakdownStructure {
+  kind: BreakdownStructureKind;
+  /** @maxItems 500 */
+  nodes: BreakdownNode[];
+  assignments: BreakdownAssignments;
+}
+
+export interface BreakdownStructureInput {
+  /** @maxItems 500 */
+  nodes: BreakdownNode[];
+  assignments: BreakdownAssignments;
 }
 
 export interface ProjectPlan {
   project: Project;
   tasks: ScheduleTask[];
+  wbsNodes: BreakdownNode[];
+  lbsNodes: BreakdownNode[];
 }
 
 export interface XmlImportInput {

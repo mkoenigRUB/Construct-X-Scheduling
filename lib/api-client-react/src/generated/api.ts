@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BreakdownStructure,
+  BreakdownStructureInput,
   DashboardSummary,
   HealthStatus,
   ImportPreview,
@@ -730,5 +732,96 @@ export const useImportProjectXml = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getImportProjectXmlMutationOptions(options), queryClient);
+    }
+
+export const getUpdateProjectBreakdownStructureUrl = (projectId: string,
+    kind: 'wbs' | 'lbs',) => {
+
+
+
+
+  return `/api/projects/${projectId}/structures/${kind}`
+}
+
+/**
+ * @summary Save a project's WBS or LBS and task assignments
+ */
+export const updateProjectBreakdownStructure = async (projectId: string,
+    kind: 'wbs' | 'lbs',
+    breakdownStructureInput: BreakdownStructureInput, options?: Parameters<typeof customFetch>[1]): Promise<BreakdownStructure> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<BreakdownStructure>(getUpdateProjectBreakdownStructureUrl(projectId,kind),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(breakdownStructureInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateProjectBreakdownStructureMutationKey = () => ['updateProjectBreakdownStructure'] as const;
+
+export const getUpdateProjectBreakdownStructureMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectBreakdownStructure>>, TError,UpdateProjectBreakdownStructureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProjectBreakdownStructure>>, TError,UpdateProjectBreakdownStructureMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProjectBreakdownStructureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProjectBreakdownStructure>>, UpdateProjectBreakdownStructureMutationVariables> = (props) => {
+          const {projectId,kind,data} = props ?? {};
+
+          return  updateProjectBreakdownStructure(projectId,kind,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProjectBreakdownStructureMutationResult = NonNullable<Awaited<ReturnType<typeof updateProjectBreakdownStructure>>>
+    export type UpdateProjectBreakdownStructureMutationBody = BodyType<BreakdownStructureInput>
+    export type UpdateProjectBreakdownStructureMutationError = ErrorType<void>
+    export type UpdateProjectBreakdownStructureMutationVariables = {projectId: string;kind: 'wbs' | 'lbs';data: BodyType<BreakdownStructureInput>}
+
+    /**
+ * @summary Save a project's WBS or LBS and task assignments
+ */
+export const useUpdateProjectBreakdownStructure = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectBreakdownStructure>>, TError,UpdateProjectBreakdownStructureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProjectBreakdownStructure>>,
+        TError,
+        UpdateProjectBreakdownStructureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProjectBreakdownStructureMutationOptions(options), queryClient);
     }
 

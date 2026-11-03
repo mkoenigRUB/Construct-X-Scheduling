@@ -23,4 +23,8 @@ export interface ScheduleTask {
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  /** @nullable */
+  wbsNodeId: string | null;
+  /** @nullable */
+  lbsNodeId: string | null;
 }

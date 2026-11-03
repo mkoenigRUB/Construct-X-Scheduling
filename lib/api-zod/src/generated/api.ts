@@ -104,6 +104,16 @@ export const GetProjectPlanParams = zod.object({
   "projectId": zod.coerce.string().uuid()
 })
 
+export const getProjectPlanResponseWbsNodesItemIdMax = 100;
+
+export const getProjectPlanResponseWbsNodesItemNameMax = 160;
+
+export const getProjectPlanResponseLbsNodesItemIdMax = 100;
+
+export const getProjectPlanResponseLbsNodesItemNameMax = 160;
+
+
+
 export const GetProjectPlanResponse = zod.object({
   "project": zod.object({
   "id": zod.string().uuid(),
@@ -129,7 +139,19 @@ export const GetProjectPlanResponse = zod.object({
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
-  "predecessorUids": zod.array(zod.string())
+  "predecessorUids": zod.array(zod.string()),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable()
+})),
+  "wbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(getProjectPlanResponseWbsNodesItemIdMax),
+  "name": zod.string().min(1).max(getProjectPlanResponseWbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "lbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(getProjectPlanResponseLbsNodesItemIdMax),
+  "name": zod.string().min(1).max(getProjectPlanResponseLbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
 }))
 })
 
@@ -169,7 +191,9 @@ export const PreviewProjectImportResponse = zod.object({
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
-  "predecessorUids": zod.array(zod.string())
+  "predecessorUids": zod.array(zod.string()),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable()
 })),
   "issues": zod.array(zod.object({
   "severity": zod.enum(['warning', 'error']),
@@ -197,6 +221,16 @@ export const ImportProjectXmlBody = zod.object({
   "xmlContent": zod.string().min(1)
 })
 
+export const importProjectXmlResponseWbsNodesItemIdMax = 100;
+
+export const importProjectXmlResponseWbsNodesItemNameMax = 160;
+
+export const importProjectXmlResponseLbsNodesItemIdMax = 100;
+
+export const importProjectXmlResponseLbsNodesItemNameMax = 160;
+
+
+
 export const ImportProjectXmlResponse = zod.object({
   "project": zod.object({
   "id": zod.string().uuid(),
@@ -222,8 +256,64 @@ export const ImportProjectXmlResponse = zod.object({
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
-  "predecessorUids": zod.array(zod.string())
+  "predecessorUids": zod.array(zod.string()),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable()
+})),
+  "wbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectXmlResponseWbsNodesItemIdMax),
+  "name": zod.string().min(1).max(importProjectXmlResponseWbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "lbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectXmlResponseLbsNodesItemIdMax),
+  "name": zod.string().min(1).max(importProjectXmlResponseLbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
 }))
+})
+
+
+/**
+ * @summary Save a project's WBS or LBS and task assignments
+ */
+export const UpdateProjectBreakdownStructureParams = zod.object({
+  "projectId": zod.coerce.string().uuid(),
+  "kind": zod.enum(['wbs', 'lbs'])
+})
+
+export const updateProjectBreakdownStructureBodyNodesItemIdMax = 100;
+
+export const updateProjectBreakdownStructureBodyNodesItemNameMax = 160;
+
+export const updateProjectBreakdownStructureBodyNodesMax = 500;
+
+
+
+export const UpdateProjectBreakdownStructureBody = zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectBreakdownStructureBodyNodesItemIdMax),
+  "name": zod.string().min(1).max(updateProjectBreakdownStructureBodyNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})).max(updateProjectBreakdownStructureBodyNodesMax),
+  "assignments": zod.record(zod.string(), zod.string())
+})
+
+export const updateProjectBreakdownStructureResponseNodesItemIdMax = 100;
+
+export const updateProjectBreakdownStructureResponseNodesItemNameMax = 160;
+
+export const updateProjectBreakdownStructureResponseNodesMax = 500;
+
+
+
+export const UpdateProjectBreakdownStructureResponse = zod.object({
+  "kind": zod.enum(['wbs', 'lbs']),
+  "nodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectBreakdownStructureResponseNodesItemIdMax),
+  "name": zod.string().min(1).max(updateProjectBreakdownStructureResponseNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})).max(updateProjectBreakdownStructureResponseNodesMax),
+  "assignments": zod.record(zod.string(), zod.string())
 })
 
 

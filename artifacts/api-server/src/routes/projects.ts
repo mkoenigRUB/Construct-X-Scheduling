@@ -13,8 +13,11 @@ import {
   PreviewProjectImportBody,
   PreviewProjectImportParams,
   PreviewProjectImportResponse,
+  UpdateProjectBreakdownStructureBody,
+  UpdateProjectBreakdownStructureParams,
+  UpdateProjectBreakdownStructureResponse,
 } from "@workspace/api-zod";
-import { db, projectsTable } from "@workspace/db";
+import { db, projectsTable, type BreakdownNode } from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
 
 const router: IRouter = Router();
@@ -37,8 +40,38 @@ function projectResponse(project: typeof projectsTable.$inferSelect) {
 function planResponse(project: typeof projectsTable.$inferSelect) {
   return {
     project: projectResponse(project),
-    tasks: project.tasks,
+    tasks: project.tasks.map((task) => ({
+      ...task,
+      wbsNodeId: task.wbsNodeId ?? null,
+      lbsNodeId: task.lbsNodeId ?? null,
+    })),
+    wbsNodes: project.wbsNodes ?? [],
+    lbsNodes: project.lbsNodes ?? [],
   };
+}
+
+function validateBreakdownNodes(nodes: BreakdownNode[]): string | null {
+  const byId = new Map<string, BreakdownNode>();
+  for (const node of nodes) {
+    if (!node.name.trim()) return "Jeder Strukturknoten benötigt einen Namen.";
+    if (byId.has(node.id)) return "Die Struktur enthält doppelte Knoten-IDs.";
+    byId.set(node.id, node);
+  }
+  for (const node of nodes) {
+    if (node.parentId && !byId.has(node.parentId)) {
+      return `Der übergeordnete Knoten für „${node.name}“ wurde nicht gefunden.`;
+    }
+    const visited = new Set([node.id]);
+    let parentId = node.parentId;
+    while (parentId) {
+      if (visited.has(parentId)) {
+        return "Die Struktur enthält einen Kreis und kann nicht gespeichert werden.";
+      }
+      visited.add(parentId);
+      parentId = byId.get(parentId)?.parentId ?? null;
+    }
+  }
+  return null;
 }
 
 async function findProject(projectId: string) {
@@ -234,10 +267,28 @@ router.post(
       return;
     }
 
+    const previousTasks = new Map(project.tasks.map((task) => [task.uid, task]));
+    const wbsNodeIds = new Set((project.wbsNodes ?? []).map((node) => node.id));
+    const lbsNodeIds = new Set((project.lbsNodes ?? []).map((node) => node.id));
+    const importedTasks = parsedXml.tasks.map((task) => {
+      const previous = previousTasks.get(task.uid);
+      return {
+        ...task,
+        wbsNodeId:
+          previous?.wbsNodeId && wbsNodeIds.has(previous.wbsNodeId)
+            ? previous.wbsNodeId
+            : null,
+        lbsNodeId:
+          previous?.lbsNodeId && lbsNodeIds.has(previous.lbsNodeId)
+            ? previous.lbsNodeId
+            : null,
+      };
+    });
+
     const [updatedProject] = await db
       .update(projectsTable)
       .set({
-        tasks: parsedXml.tasks,
+        tasks: importedTasks,
         startDate: parsedXml.startDate,
         finishDate: parsedXml.finishDate,
         sourceFileName: body.data.sourceFileName,
@@ -248,6 +299,80 @@ router.post(
 
     res.json(
       ImportProjectXmlResponse.parse(planResponse(updatedProject)),
+    );
+  },
+);
+
+router.put(
+  "/projects/:projectId/structures/:kind",
+  async (req, res): Promise<void> => {
+    const params = UpdateProjectBreakdownStructureParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateProjectBreakdownStructureBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+
+    const nodes = body.data.nodes.map((node) => ({
+      ...node,
+      name: node.name.trim(),
+    }));
+    const hierarchyError = validateBreakdownNodes(nodes);
+    if (hierarchyError) {
+      res.status(400).json({ error: hierarchyError });
+      return;
+    }
+
+    const nodeIds = new Set(nodes.map((node) => node.id));
+    const taskUids = new Set(project.tasks.map((task) => task.uid));
+    for (const [taskUid, nodeId] of Object.entries(body.data.assignments)) {
+      if (!taskUids.has(taskUid)) {
+        res.status(400).json({
+          error: `Der Vorgang „${taskUid}“ gehört nicht zu diesem Projekt.`,
+        });
+        return;
+      }
+      if (!nodeIds.has(nodeId)) {
+        res.status(400).json({
+          error: "Eine Vorgangszuordnung verweist auf einen nicht vorhandenen Knoten.",
+        });
+        return;
+      }
+    }
+
+    const tasks = project.tasks.map((task) => ({
+      ...task,
+      ...(params.data.kind === "wbs"
+        ? { wbsNodeId: body.data.assignments[task.uid] ?? null }
+        : { lbsNodeId: body.data.assignments[task.uid] ?? null }),
+    }));
+    const updates =
+      params.data.kind === "wbs"
+        ? { wbsNodes: nodes, tasks }
+        : { lbsNodes: nodes, tasks };
+
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set(updates)
+      .where(eq(projectsTable.id, params.data.projectId))
+      .returning();
+
+    res.json(
+      UpdateProjectBreakdownStructureResponse.parse({
+        kind: params.data.kind,
+        nodes,
+        assignments: body.data.assignments,
+      }),
     );
   },
 );

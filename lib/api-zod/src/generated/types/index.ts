@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './breakdownAssignments';
+export * from './breakdownNode';
+export * from './breakdownStructure';
+export * from './breakdownStructureInput';
+export * from './breakdownStructureKind';
 export * from './dashboardSummary';
 export * from './healthStatus';
 export * from './importIssue';

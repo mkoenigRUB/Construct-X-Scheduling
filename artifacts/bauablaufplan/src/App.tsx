@@ -1,18 +1,18 @@
-import { type ComponentType, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ComponentType, type CSSProperties, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
-  useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml,
+  useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure,
   useListProjects, usePreviewProjectImport, getGetDashboardSummaryQueryKey,
   getGetProjectPlanQueryKey, getListProjectsQueryKey,
-  type Project, type ScheduleTask, type ImportPreview,
+  type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode,
 } from '@workspace/api-client-react';
 import {
   Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
   CloudUpload, FileCode2, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
-  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X,
+  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -336,17 +336,167 @@ function ImportPanel({ projectId }: { projectId: string }) {
   </section>;
 }
 
+type StructureKind = 'wbs' | 'lbs';
+
+function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
+  projectId: string;
+  tasks: ScheduleTask[];
+  wbsNodes: BreakdownNode[];
+  lbsNodes: BreakdownNode[];
+}) {
+  const [wbs, setWbs] = useState<BreakdownNode[]>(wbsNodes);
+  const [lbs, setLbs] = useState<BreakdownNode[]>(lbsNodes);
+  const [wbsAssignments, setWbsAssignments] = useState<Record<string, string>>({});
+  const [lbsAssignments, setLbsAssignments] = useState<Record<string, string>>({});
+  const [dirty, setDirty] = useState<Record<StructureKind, boolean>>({ wbs: false, lbs: false });
+  const [adding, setAdding] = useState<{ kind: StructureKind; parentId: string | null } | null>(null);
+  const [newName, setNewName] = useState('');
+  const [editing, setEditing] = useState<{ kind: StructureKind; id: string } | null>(null);
+  const [editName, setEditName] = useState('');
+  const saveMutation = useUpdateProjectBreakdownStructure();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!dirty.wbs) {
+      setWbs(wbsNodes);
+      setWbsAssignments(Object.fromEntries(tasks.filter(task => task.wbsNodeId).map(task => [task.uid, task.wbsNodeId!])));
+    }
+    if (!dirty.lbs) {
+      setLbs(lbsNodes);
+      setLbsAssignments(Object.fromEntries(tasks.filter(task => task.lbsNodeId).map(task => [task.uid, task.lbsNodeId!])));
+    }
+  }, [wbsNodes, lbsNodes, tasks, dirty.wbs, dirty.lbs]);
+
+  const nodesFor = (kind: StructureKind) => kind === 'wbs' ? wbs : lbs;
+  const setNodesFor = (kind: StructureKind, nodes: BreakdownNode[]) => {
+    setDirty(current => ({ ...current, [kind]: true }));
+    if (kind === 'wbs') setWbs(nodes); else setLbs(nodes);
+  };
+  const assignmentMap = (kind: StructureKind) => kind === 'wbs' ? wbsAssignments : lbsAssignments;
+  const setAssignmentMap = (kind: StructureKind, update: (current: Record<string, string>) => Record<string, string>) => {
+    setDirty(current => ({ ...current, [kind]: true }));
+    if (kind === 'wbs') setWbsAssignments(update); else setLbsAssignments(update);
+  };
+  const getLabel = (kind: StructureKind, nodeId: string, seen = new Set<string>()): string => {
+    const node = nodesFor(kind).find(item => item.id === nodeId);
+    if (!node || seen.has(node.id)) return node?.name || '';
+    return node.parentId ? `${getLabel(kind, node.parentId, new Set([...seen, node.id]))} / ${node.name}` : node.name;
+  };
+  const nested = (kind: StructureKind, parentId: string | null, depth = 0): ReactNode =>
+    nodesFor(kind).filter(node => node.parentId === parentId).map(node => <div className="structure-node-wrap" key={node.id}>
+      <div className="structure-node" style={{ '--node-depth': depth } as CSSProperties}>
+        <span className="structure-node-marker"><i/></span>
+        {editing?.kind === kind && editing.id === node.id ? <form className="structure-rename" onSubmit={event => {
+          event.preventDefault();
+          const value = editName.trim();
+          if (!value) return;
+          setNodesFor(kind, nodesFor(kind).map(item => item.id === node.id ? { ...item, name: value.slice(0, 160) } : item));
+          setEditing(null);
+        }}><Input autoFocus value={editName} maxLength={160} aria-label="Bezeichnung bearbeiten" onChange={event => setEditName(event.target.value)}/><button aria-label="Änderung übernehmen" type="submit" className="icon-action"><Check size={15}/></button><button aria-label="Bearbeitung abbrechen" type="button" className="icon-action" onClick={() => setEditing(null)}><X size={15}/></button></form> : <strong>{node.name}</strong>}
+        <span className="structure-node-actions">
+          <button className="icon-action" aria-label={`${node.name}: Unterpunkt hinzufügen`} title="Unterpunkt hinzufügen" onClick={() => { setEditing(null); setAdding({ kind, parentId: node.id }); setNewName(''); }}><Plus size={14}/></button>
+          <button className="icon-action" aria-label={`${node.name}: umbenennen`} title="Umbenennen" onClick={() => { setEditing({ kind, id: node.id }); setEditName(node.name); setAdding(null); }}><Pencil size={13}/></button>
+          <button className="icon-action danger-action" aria-label={`${node.name}: löschen`} title="Löschen" onClick={() => {
+            const all = nodesFor(kind);
+            const descendants = new Set<string>([node.id]);
+            let changed = true;
+            while (changed) {
+              changed = false;
+              all.forEach(item => { if (item.parentId && descendants.has(item.parentId) && !descendants.has(item.id)) { descendants.add(item.id); changed = true; } });
+            }
+            const used = Object.values(assignmentMap(kind)).filter(id => descendants.has(id)).length;
+            const detail = `${descendants.size > 1 ? ` Dieser Eintrag hat ${descendants.size - 1} Unterpunkte.` : ''}${used ? ` ${used} Vorgangszuordnung${used === 1 ? ' wird' : 'en werden'} ebenfalls entfernt.` : ''}`;
+            if (!window.confirm(`„${node.name}“ wirklich löschen?${detail} Diese Änderung wird erst nach dem Speichern übernommen.`)) return;
+            setNodesFor(kind, all.filter(item => !descendants.has(item.id)));
+            setAssignmentMap(kind, current => Object.fromEntries(Object.entries(current).filter(([, id]) => !descendants.has(id))));
+          }}><Trash2 size={13}/></button>
+        </span>
+      </div>
+      {adding?.kind === kind && adding.parentId === node.id && <form className="structure-add-child" style={{ '--node-depth': depth } as CSSProperties} onSubmit={event => {
+        event.preventDefault(); const name = newName.trim(); if (!name) return;
+        setNodesFor(kind, [...nodesFor(kind), { id: crypto.randomUUID(), name: name.slice(0, 160), parentId: node.id }]);
+        setAdding(null); setNewName('');
+      }}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Unterpunkts" aria-label="Name des Unterpunkts" onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
+      {nested(kind, node.id, depth + 1)}
+    </div>);
+
+  const submitNewNode = (kind: StructureKind, parentId: string | null) => (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = newName.trim();
+    if (!name) return;
+    setNodesFor(kind, [...nodesFor(kind), { id: crypto.randomUUID(), name: name.slice(0, 160), parentId }]);
+    setAdding(null); setNewName('');
+  };
+  const save = (kind: StructureKind) => saveMutation.mutate({
+    projectId, kind,
+    data: { nodes: nodesFor(kind), assignments: Object.fromEntries(Object.entries(assignmentMap(kind)).filter(([, id]) => !!id)) },
+  }, {
+    onSuccess: (saved, variables) => {
+      setDirty(current => ({ ...current, [kind]: false }));
+      qc.setQueryData<ProjectPlan>(getGetProjectPlanQueryKey(projectId), current => {
+        if (!current) return current;
+        const tasks = current.tasks.map(task => ({
+          ...task,
+          ...(kind === 'wbs'
+            ? { wbsNodeId: saved.assignments[task.uid] ?? null }
+            : { lbsNodeId: saved.assignments[task.uid] ?? null }),
+        }));
+        return kind === 'wbs'
+          ? { ...current, wbsNodes: saved.nodes, tasks }
+          : { ...current, lbsNodes: saved.nodes, tasks };
+      });
+      qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
+    },
+  });
+
+  const structureColumn = (kind: StructureKind, title: string, subtitle: string, icon: ReactNode) => {
+    const nodes = nodesFor(kind);
+    const assignments = assignmentMap(kind);
+    return <section className={`structure-card structure-${kind}`} aria-label={title}>
+      <div className="structure-card-head"><div className="structure-icon">{icon}</div><div><span className="eyebrow">{kind === 'wbs' ? 'ARBEITSSTRUKTUR' : 'ORTSSTRUKTUR'}</span><h3>{title}</h3><p>{subtitle}</p></div></div>
+      <div className="structure-toolbar"><span><b>{nodes.length}</b> {nodes.length === 1 ? 'Eintrag' : 'Einträge'}</span><Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button></div>
+      {adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
+      <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
+      <div className="structure-assigned-count">{Object.values(assignments).length} Vorgänge zugeordnet</div>
+      <Button className="structure-save" onClick={() => save(kind)} disabled={saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>
+      {saveMutation.isError && <p className="structure-error" role="alert">{title} konnte nicht gespeichert werden. Bitte erneut versuchen.</p>}
+    </section>;
+  };
+
+  return <section className="breakdown-section">
+    <div className="schedule-title breakdown-title"><div><div className="eyebrow">VORGANGSZUORDNUNG</div><h2>Arbeit & Ort verknüpfen</h2><p>Jeder Vorgang erhält unabhängig ein Arbeitspaket und einen physischen Ort.</p></div><span className="structure-count">{tasks.length} Vorgänge</span></div>
+    <div className="structure-columns">
+      {structureColumn('wbs', 'Arbeitspakete', 'Was wird ausgeführt?', <Layers3 size={18}/>)}
+      {structureColumn('lbs', 'Orte', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
+    </div>
+    {tasks.length > 0 && <div className="assignment-panel">
+      <div className="assignment-heading"><div><span className="eyebrow">ZUORDNUNGEN</span><h3>Vorgänge im Bauablauf</h3></div><p>Änderungen werden je Struktur über „Speichern“ übernommen.</p></div>
+      <div className="assignment-list">{tasks.map(task => <div className="assignment-row" key={task.uid} data-testid={`assignment-row-${task.uid}`}>
+        <div className="assignment-task"><span>{task.outlineNumber || task.id}</span><b>{task.name}</b></div>
+        {(['wbs', 'lbs'] as StructureKind[]).map(kind => <label className={`assignment-field assignment-${kind}`} key={kind}><span>{kind === 'wbs' ? 'Arbeitspaket' : 'Ort'}</span><select aria-label={`${task.name}: ${kind === 'wbs' ? 'Arbeitspaket' : 'Ort'}`} value={assignmentMap(kind)[task.uid] || ''} onChange={event => setAssignmentMap(kind, current => {
+          const next = { ...current };
+          if (event.target.value) next[task.uid] = event.target.value;
+          else delete next[task.uid];
+          return next;
+        })} data-testid={`select-${kind}-${task.uid}`}><option value="">Nicht zugeordnet</option>{nodesFor(kind).map(node => <option value={node.id} key={node.id}>{getLabel(kind, node.id)}</option>)}</select></label>)}
+      </div>)}</div>
+      {tasks.length > 0 && <div className="assignment-footnote"><CircleAlert size={14}/> Eine Zuordnung kann jederzeit geändert oder aufgehoben werden.</div>}
+    </div>}
+  </section>;
+}
+
 function ProjectDetail() {
   const [, params] = useRoute('/projects/:projectId');
   const projectId = params?.projectId || '';
   const plan = useGetProjectPlan(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectPlanQueryKey(projectId) } });
   if (plan.isLoading) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projektplan" description="Projektinformationen und Bauablauf."/><div className="content-panel"><Skeleton rows={6}/></div></>;
   if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
-  const { project, tasks } = plan.data;
+  const { project, tasks, wbsNodes, lbsNodes } = plan.data;
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
     <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span>}/>
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
     <ImportPanel projectId={projectId}/>
+     <BreakdownEditor projectId={projectId} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes}/>
     <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
   </>;
 }

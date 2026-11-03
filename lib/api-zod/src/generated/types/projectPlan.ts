@@ -5,10 +5,13 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
+import type { BreakdownNode } from './breakdownNode';
 import type { Project } from './project';
 import type { ScheduleTask } from './scheduleTask';
 
 export interface ProjectPlan {
   project: Project;
   tasks: ScheduleTask[];
+  wbsNodes: BreakdownNode[];
+  lbsNodes: BreakdownNode[];
 }

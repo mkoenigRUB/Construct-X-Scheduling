@@ -148,6 +148,41 @@ paths:
           description: Invalid or unsupported MS Project XML
         "404":
           description: Project not found
+  /projects/{projectId}/structures/{kind}:
+    put:
+      operationId: updateProjectBreakdownStructure
+      tags: [projects]
+      summary: Save a project's WBS or LBS and task assignments
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [wbs, lbs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BreakdownStructureInput"
+      responses:
+        "200":
+          description: Saved breakdown structure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownStructure"
+        "400":
+          description: Invalid hierarchy or task assignment
+        "404":
+          description: Project not found
 components:
   schemas:
     HealthStatus:
@@ -231,7 +266,54 @@ components:
           type: array
           items:
             type: string
-      required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids]
+        wbsNodeId:
+          type: ["string", "null"]
+        lbsNodeId:
+          type: ["string", "null"]
+      required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, wbsNodeId, lbsNodeId]
+    BreakdownNode:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 100
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        parentId:
+          type: ["string", "null"]
+      required: [id, name, parentId]
+    BreakdownAssignments:
+      type: object
+      additionalProperties:
+        type: string
+    BreakdownStructure:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [wbs, lbs]
+        nodes:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BreakdownNode"
+        assignments:
+          $ref: "#/components/schemas/BreakdownAssignments"
+      required: [kind, nodes, assignments]
+    BreakdownStructureInput:
+      type: object
+      properties:
+        nodes:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BreakdownNode"
+        assignments:
+          $ref: "#/components/schemas/BreakdownAssignments"
+      required: [nodes, assignments]
     ProjectPlan:
       type: object
       properties:
@@ -241,7 +323,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleTask"
-      required: [project, tasks]
+        wbsNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownNode"
+        lbsNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownNode"
+      required: [project, tasks, wbsNodes, lbsNodes]
     XmlImportInput:
       type: object
       properties:

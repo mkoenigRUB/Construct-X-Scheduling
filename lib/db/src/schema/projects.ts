@@ -15,6 +15,14 @@ export type StoredScheduleTask = {
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  wbsNodeId: string | null;
+  lbsNodeId: string | null;
+};
+
+export type BreakdownNode = {
+  id: string;
+  name: string;
+  parentId: string | null;
 };
 
 export const projectsTable = pgTable("construction_projects", {
@@ -23,6 +31,8 @@ export const projectsTable = pgTable("construction_projects", {
   projectCode: text("project_code"),
   location: text("location"),
   tasks: jsonb("tasks").$type<StoredScheduleTask[]>().notNull().default([]),
+  wbsNodes: jsonb("wbs_nodes").$type<BreakdownNode[]>().notNull().default([]),
+  lbsNodes: jsonb("lbs_nodes").$type<BreakdownNode[]>().notNull().default([]),
   startDate: date("start_date", { mode: "string" }),
   finishDate: date("finish_date", { mode: "string" }),
   sourceFileName: text("source_file_name"),
