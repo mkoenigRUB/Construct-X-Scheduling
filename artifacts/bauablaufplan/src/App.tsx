@@ -453,7 +453,7 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
     const nodes = nodesFor(kind);
     const assignments = assignmentMap(kind);
     return <section className={`structure-card structure-${kind}`} aria-label={title}>
-      <div className="structure-card-head"><div className="structure-icon">{icon}</div><div><span className="eyebrow">{kind === 'wbs' ? 'ARBEITSSTRUKTUR' : 'ORTSSTRUKTUR'}</span><h3>{title}</h3><p>{subtitle}</p></div></div>
+      <div className="structure-card-head"><div className="structure-icon">{icon}</div><div><span className="eyebrow">{kind === 'wbs' ? 'PROJEKTSTRUKTURPLAN' : 'ORTSSTRUKTURPLAN'}</span><h3>{title}</h3><p>{subtitle}</p></div></div>
       <div className="structure-toolbar"><span><b>{nodes.length}</b> {nodes.length === 1 ? 'Eintrag' : 'Einträge'}</span><Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button></div>
       {adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
       <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
@@ -464,16 +464,16 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
   };
 
   return <section className="breakdown-section">
-    <div className="schedule-title breakdown-title"><div><div className="eyebrow">VORGANGSZUORDNUNG</div><h2>Arbeit & Ort verknüpfen</h2><p>Jeder Vorgang erhält unabhängig ein Arbeitspaket und einen physischen Ort.</p></div><span className="structure-count">{tasks.length} Vorgänge</span></div>
+    <div className="schedule-title breakdown-title"><div><div className="eyebrow">VORGANGSZUORDNUNG</div><h2>Projektstruktur & Orte verknüpfen</h2><p>Jeder Vorgang wird einem PSP-Element und unabhängig davon einem Ort zugeordnet.</p></div><span className="structure-count">{tasks.length} Vorgänge</span></div>
     <div className="structure-columns">
-      {structureColumn('wbs', 'Arbeitspakete', 'Was wird ausgeführt?', <Layers3 size={18}/>)}
-      {structureColumn('lbs', 'Orte', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
+      {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
+      {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
     </div>
     {tasks.length > 0 && <div className="assignment-panel">
       <div className="assignment-heading"><div><span className="eyebrow">ZUORDNUNGEN</span><h3>Vorgänge im Bauablauf</h3></div><p>Änderungen werden je Struktur über „Speichern“ übernommen.</p></div>
       <div className="assignment-list">{tasks.map(task => <div className="assignment-row" key={task.uid} data-testid={`assignment-row-${task.uid}`}>
         <div className="assignment-task"><span>{task.outlineNumber || task.id}</span><b>{task.name}</b></div>
-        {(['wbs', 'lbs'] as StructureKind[]).map(kind => <label className={`assignment-field assignment-${kind}`} key={kind}><span>{kind === 'wbs' ? 'Arbeitspaket' : 'Ort'}</span><select aria-label={`${task.name}: ${kind === 'wbs' ? 'Arbeitspaket' : 'Ort'}`} value={assignmentMap(kind)[task.uid] || ''} onChange={event => setAssignmentMap(kind, current => {
+        {(['wbs', 'lbs'] as StructureKind[]).map(kind => <label className={`assignment-field assignment-${kind}`} key={kind}><span>{kind === 'wbs' ? 'PSP-Element' : 'Ort'}</span><select aria-label={`${task.name}: ${kind === 'wbs' ? 'PSP-Element' : 'Ort'}`} value={assignmentMap(kind)[task.uid] || ''} onChange={event => setAssignmentMap(kind, current => {
           const next = { ...current };
           if (event.target.value) next[task.uid] = event.target.value;
           else delete next[task.uid];
