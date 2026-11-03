@@ -353,6 +353,10 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ kind: StructureKind; id: string } | null>(null);
   const [editName, setEditName] = useState('');
+  const [editingTask, setEditingTask] = useState<ScheduleTask | null>(null);
+  const [editWbsAssignment, setEditWbsAssignment] = useState('');
+  const [editLbsAssignment, setEditLbsAssignment] = useState('');
+  const [editAssignmentError, setEditAssignmentError] = useState('');
   const saveMutation = useUpdateProjectBreakdownStructure();
   const qc = useQueryClient();
 
@@ -431,7 +435,10 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
     projectId, kind,
     data: { nodes: nodesFor(kind), assignments: Object.fromEntries(Object.entries(assignmentMap(kind)).filter(([, id]) => !!id)) },
   }, {
-    onSuccess: (saved, variables) => {
+    onSuccess: saved => applySaved(kind, saved),
+  });
+
+  const applySaved = (kind: StructureKind, saved: Awaited<ReturnType<typeof saveMutation.mutateAsync>>) => {
       setDirty(current => ({ ...current, [kind]: false }));
       qc.setQueryData<ProjectPlan>(getGetProjectPlanQueryKey(projectId), current => {
         if (!current) return current;
@@ -446,8 +453,43 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
           : { ...current, lbsNodes: saved.nodes, tasks };
       });
       qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
-    },
-  });
+  };
+
+  const openTaskAssignment = (task: ScheduleTask) => {
+    setEditingTask(task);
+    setEditWbsAssignment(wbsAssignments[task.uid] || '');
+    setEditLbsAssignment(lbsAssignments[task.uid] || '');
+    setEditAssignmentError('');
+  };
+
+  const saveTaskAssignment = async () => {
+    if (!editingTask) return;
+    const nextWbs = { ...wbsAssignments };
+    const nextLbs = { ...lbsAssignments };
+    if (editWbsAssignment) nextWbs[editingTask.uid] = editWbsAssignment;
+    else delete nextWbs[editingTask.uid];
+    if (editLbsAssignment) nextLbs[editingTask.uid] = editLbsAssignment;
+    else delete nextLbs[editingTask.uid];
+    setWbsAssignments(nextWbs);
+    setLbsAssignments(nextLbs);
+    setDirty(current => ({ ...current, wbs: true, lbs: true }));
+    setEditAssignmentError('');
+    try {
+      const savedWbs = await saveMutation.mutateAsync({
+        projectId, kind: 'wbs',
+        data: { nodes: wbs, assignments: nextWbs },
+      });
+      applySaved('wbs', savedWbs);
+      const savedLbs = await saveMutation.mutateAsync({
+        projectId, kind: 'lbs',
+        data: { nodes: lbs, assignments: nextLbs },
+      });
+      applySaved('lbs', savedLbs);
+      setEditingTask(null);
+    } catch {
+      setEditAssignmentError('Die Zuordnung konnte nicht vollständig gespeichert werden. Bitte erneut versuchen.');
+    }
+  };
 
   const structureColumn = (kind: StructureKind, title: string, subtitle: string, icon: ReactNode) => {
     const nodes = nodesFor(kind);
@@ -470,18 +512,42 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes }: {
       {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
     </div>
     {tasks.length > 0 && <div className="assignment-panel">
-      <div className="assignment-heading"><div><span className="eyebrow">ZUORDNUNGEN</span><h3>Vorgänge im Bauablauf</h3></div><p>Änderungen werden je Struktur über „Speichern“ übernommen.</p></div>
+      <div className="assignment-heading"><div><span className="eyebrow">ZUORDNUNGEN</span><h3>Vorgänge im Bauablauf</h3></div><p>Vorgang anklicken, um PSP-Element und Ort zuzuordnen.</p></div>
       <div className="assignment-list">{tasks.map(task => <div className="assignment-row" key={task.uid} data-testid={`assignment-row-${task.uid}`}>
-        <div className="assignment-task"><span>{task.outlineNumber || task.id}</span><b>{task.name}</b></div>
-        {(['wbs', 'lbs'] as StructureKind[]).map(kind => <label className={`assignment-field assignment-${kind}`} key={kind}><span>{kind === 'wbs' ? 'PSP-Element' : 'Ort'}</span><select aria-label={`${task.name}: ${kind === 'wbs' ? 'PSP-Element' : 'Ort'}`} value={assignmentMap(kind)[task.uid] || ''} onChange={event => setAssignmentMap(kind, current => {
-          const next = { ...current };
-          if (event.target.value) next[task.uid] = event.target.value;
-          else delete next[task.uid];
-          return next;
-        })} data-testid={`select-${kind}-${task.uid}`}><option value="">Nicht zugeordnet</option>{nodesFor(kind).map(node => <option value={node.id} key={node.id}>{getLabel(kind, node.id)}</option>)}</select></label>)}
+        <button type="button" className="assignment-task" onClick={() => openTaskAssignment(task)} aria-label={`${task.outlineNumber || task.id} ${task.name}: Zuordnung bearbeiten`} data-testid={`button-edit-assignment-${task.uid}`}>
+          <span>{task.outlineNumber || task.id}</span><b>{task.name}</b><Pencil size={13}/>
+        </button>
+        {(['wbs', 'lbs'] as StructureKind[]).map(kind => <div className={`assignment-field assignment-${kind}`} key={kind}>
+          <span>{kind === 'wbs' ? 'PSP-Element' : 'Ort'}</span>
+          <b className="assignment-value">{assignmentMap(kind)[task.uid] ? getLabel(kind, assignmentMap(kind)[task.uid]) : 'Nicht zugeordnet'}</b>
+        </div>)}
       </div>)}</div>
-      {tasks.length > 0 && <div className="assignment-footnote"><CircleAlert size={14}/> Eine Zuordnung kann jederzeit geändert oder aufgehoben werden.</div>}
+      <div className="assignment-footnote"><CircleAlert size={14}/> Eine Zuordnung kann jederzeit geändert oder aufgehoben werden.</div>
     </div>}
+    <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending) setEditingTask(null); }}>
+      <DialogContent className="dialog-card task-assignment-dialog">
+        <DialogHeader>
+          <div className="dialog-kicker">VORGANG BEARBEITEN</div>
+          <DialogTitle>{editingTask?.name || 'Zuordnung bearbeiten'}</DialogTitle>
+          <DialogDescription>{editingTask ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · PSP-Element und Ort zuordnen` : 'Ordnen Sie den Vorgang der Projekt- und Ortsstruktur zu.'}</DialogDescription>
+        </DialogHeader>
+        <div className="task-assignment-fields">
+          <label className="task-assignment-select"><span>Projektstrukturplan (PSP)</span><select value={editWbsAssignment} onChange={event => setEditWbsAssignment(event.target.value)} data-testid="select-task-psp">
+            <option value="">Nicht zugeordnet</option>{wbs.map(node => <option value={node.id} key={node.id}>{getLabel('wbs', node.id)}</option>)}
+          </select></label>
+          <label className="task-assignment-select task-assignment-select-lbs"><span>Ortsstrukturplan (LBS)</span><select value={editLbsAssignment} onChange={event => setEditLbsAssignment(event.target.value)} data-testid="select-task-lbs">
+            <option value="">Nicht zugeordnet</option>{lbs.map(node => <option value={node.id} key={node.id}>{getLabel('lbs', node.id)}</option>)}
+          </select></label>
+        </div>
+        {editAssignmentError && <p className="structure-error" role="alert">{editAssignmentError}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setEditingTask(null)} disabled={saveMutation.isPending}>Abbrechen</Button>
+          <Button onClick={saveTaskAssignment} disabled={saveMutation.isPending} data-testid="button-save-task-assignment">
+            <Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : 'Zuordnung speichern'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </section>;
 }
 

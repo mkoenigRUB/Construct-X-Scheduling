@@ -593,16 +593,24 @@ tbody tr:hover { background: #f7fafc; }
 .assignment-list { display: grid; }
 .assignment-row { display: grid; grid-template-columns: minmax(170px,1.4fr) minmax(165px,1fr) minmax(165px,1fr); gap: 12px; align-items: center; min-height: 59px; padding: 8px 17px; border-bottom: 1px solid #edf1f4; }
 .assignment-row:last-child { border-bottom: 0; }
-.assignment-task { min-width: 0; display: flex; align-items: baseline; gap: 9px; }
+.assignment-task { min-width: 0; width: 100%; display: flex; align-items: baseline; gap: 9px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .assignment-task > span { flex: 0 0 auto; color: #718895; font: 8px var(--app-font-mono); }
 .assignment-task b { min-width: 0; overflow: hidden; color: #315268; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-task svg { flex: 0 0 auto; margin-left: auto; color: #718895; opacity: .65; }
+.assignment-task:hover b, .assignment-task:focus-visible b { color: #075078; text-decoration: underline; text-underline-offset: 2px; }
+.assignment-task:focus-visible { outline: 2px solid #6794aa; outline-offset: 3px; }
 .assignment-field { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 0; }
 .assignment-field > span { color: #718592; font-size: 8px; }
-.assignment-field select { width: 100%; height: 31px; min-width: 0; padding: 0 25px 0 8px; border: 1px solid #d8e4ea; border-radius: 3px; outline: none; background: #fbfdfe; color: #315268; font: 9px var(--app-font-sans); text-overflow: ellipsis; }
-.assignment-field select:focus { border-color: #6794aa; box-shadow: 0 0 0 2px rgba(71,132,160,.12); }
-.assignment-lbs select { border-left: 2px solid #c79662; }
+.assignment-value { overflow: hidden; color: #315268; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-lbs .assignment-value { color: #8b633c; }
 .assignment-footnote { display: flex; align-items: center; gap: 7px; padding: 10px 17px; border-top: 1px solid #e6edf1; color: #667e8c; background: #fafcfd; font-size: 9px; }
 .assignment-footnote svg { color: #7c9aac; }
+.task-assignment-dialog { max-width: 500px; }
+.task-assignment-fields { display: grid; gap: 15px; margin: 8px 0 4px; }
+.task-assignment-select { display: grid; gap: 6px; color: #315268; font-size: 11px; font-weight: 700; }
+.task-assignment-select select { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid #d8e4ea; border-radius: 4px; background: #fbfdfe; color: #315268; font: 12px var(--app-font-sans); }
+.task-assignment-select select:focus-visible { outline: 2px solid #6794aa; outline-offset: 2px; }
+.task-assignment-select-lbs select { border-left: 3px solid #c79662; }
 
 @media (max-width: 1050px) {
   .sidebar { width: 220px; flex-basis: 220px; }
