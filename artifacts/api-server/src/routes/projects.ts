@@ -1,5 +1,5 @@
-import { desc, eq } from "drizzle-orm";
-import { Router, type IRouter } from "express";
+import { and, desc, eq } from "drizzle-orm";
+import { Router, type IRouter, type Response } from "express";
 import {
   CreateProjectBody,
   CreateProjectResponse,
@@ -34,6 +34,10 @@ import {
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
 import { GaebX83Error, parseGaebX83Xml } from "../lib/gaeb-x83-xml";
 import { updateProjectTaskEdit } from "../lib/project-task-edit";
+import {
+  getScheduleRevision,
+  matchesScheduleRevision,
+} from "../lib/schedule-revision";
 
 const router: IRouter = Router();
 
@@ -49,6 +53,7 @@ function projectResponse(project: typeof projectsTable.$inferSelect) {
     sourceFileName: project.sourceFileName,
     importedAt: project.importedAt?.toISOString() ?? null,
     updatedAt: project.updatedAt.toISOString(),
+    scheduleRevision: getScheduleRevision(project),
   };
 }
 
@@ -122,6 +127,13 @@ function makeGaebPreview(sourceFileName: string, parsed: ReturnType<typeof parse
     headingCount: parsed.document.entries.filter((entry) => entry.kind === "heading").length,
     positionCount: parsed.document.entries.filter((entry) => entry.kind === "position").length,
     issues: parsed.issues,
+  });
+}
+
+function sendScheduleConflict(res: Response) {
+  res.status(409).json({
+    code: "SCHEDULE_CONFLICT",
+    error: "Der Zeitplan wurde inzwischen geändert. Laden Sie den Plan neu und prüfen Sie Ihre Änderung erneut.",
   });
 }
 
@@ -275,6 +287,12 @@ router.post(
       res.status(404).json({ error: "Projekt nicht gefunden." });
       return;
     }
+    if (
+      !matchesScheduleRevision(project, body.data.expectedRevision)
+    ) {
+      sendScheduleConflict(res);
+      return;
+    }
     const fileNameError = validateXmlFileName(body.data.sourceFileName);
     if (fileNameError) {
       res.status(400).json({ error: fileNameError });
@@ -330,8 +348,20 @@ router.post(
         sourceFileName: body.data.sourceFileName,
         importedAt: new Date(),
       })
-      .where(eq(projectsTable.id, params.data.projectId))
+      .where(
+        and(
+          eq(projectsTable.id, params.data.projectId),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+        ),
+      )
       .returning();
+
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
 
     res.json(
       ImportProjectXmlResponse.parse(planResponse(updatedProject)),
@@ -452,6 +482,12 @@ router.put(
       res.status(404).json({ error: "Projekt nicht gefunden." });
       return;
     }
+    if (
+      !matchesScheduleRevision(project, body.data.expectedRevision)
+    ) {
+      sendScheduleConflict(res);
+      return;
+    }
 
     const nodes = body.data.nodes.map((node) => ({
       ...node,
@@ -493,15 +529,30 @@ router.put(
 
     const [updatedProject] = await db
       .update(projectsTable)
-      .set(updates)
-      .where(eq(projectsTable.id, params.data.projectId))
+      .set({
+        ...updates,
+      })
+      .where(
+        and(
+          eq(projectsTable.id, params.data.projectId),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+        ),
+      )
       .returning();
+
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
 
     res.json(
       UpdateProjectBreakdownStructureResponse.parse({
         kind: params.data.kind,
         nodes,
         assignments: body.data.assignments,
+        scheduleRevision: getScheduleRevision(updatedProject),
       }),
     );
   },
@@ -524,6 +575,12 @@ router.patch(
     const project = await findProject(params.data.projectId);
     if (!project) {
       res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    if (
+      !matchesScheduleRevision(project, body.data.expectedRevision)
+    ) {
+      sendScheduleConflict(res);
       return;
     }
 
@@ -556,11 +613,18 @@ router.patch(
         startDate: update.startDate,
         finishDate: update.finishDate,
       })
-      .where(eq(projectsTable.id, project.id))
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+        ),
+      )
       .returning();
 
     if (!updatedProject) {
-      res.status(404).json({ error: "Projekt nicht gefunden." });
+      sendScheduleConflict(res);
       return;
     }
 

@@ -136,7 +136,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/XmlImportInput"
+              $ref: "#/components/schemas/XmlImportSaveInput"
       responses:
         "200":
           description: Saved project schedule
@@ -148,6 +148,8 @@ paths:
           description: Invalid or unsupported MS Project XML
         "404":
           description: Project not found
+        "409":
+          description: Schedule changed since it was loaded
   /projects/{projectId}/gaeb-imports/preview:
     post:
       operationId: previewGaebX83Import
@@ -241,6 +243,8 @@ paths:
           description: Invalid hierarchy or task assignment
         "404":
           description: Project not found
+        "409":
+          description: Schedule changed since it was loaded
   /projects/{projectId}/tasks/{taskUid}:
     patch:
       operationId: updateProjectTask
@@ -275,6 +279,8 @@ paths:
           description: Invalid task properties or dependency
         "404":
           description: Project or task not found
+        "409":
+          description: Schedule changed since it was loaded
 components:
   schemas:
     HealthStatus:
@@ -312,7 +318,12 @@ components:
         updatedAt:
           type: string
           format: date-time
-      required: [id, name, projectCode, location, taskCount, startDate, finishDate, sourceFileName, importedAt, updatedAt]
+        scheduleRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+      required: [id, name, projectCode, location, taskCount, startDate, finishDate, sourceFileName, importedAt, updatedAt, scheduleRevision]
     ProjectInput:
       type: object
       properties:
@@ -366,6 +377,11 @@ components:
     ScheduleTaskUpdate:
       type: object
       properties:
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
         name:
           type: string
           minLength: 1
@@ -399,7 +415,7 @@ components:
           $ref: "#/components/schemas/BreakdownStructureInput"
         lbsStructure:
           $ref: "#/components/schemas/BreakdownStructureInput"
-      required: [name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId]
+      required: [expectedRevision, name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId]
     BreakdownNode:
       type: object
       properties:
@@ -431,10 +447,20 @@ components:
             $ref: "#/components/schemas/BreakdownNode"
         assignments:
           $ref: "#/components/schemas/BreakdownAssignments"
-      required: [kind, nodes, assignments]
+        scheduleRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+      required: [kind, nodes, assignments, scheduleRevision]
     BreakdownStructureInput:
       type: object
       properties:
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
         nodes:
           type: array
           maxItems: 500
@@ -442,7 +468,7 @@ components:
             $ref: "#/components/schemas/BreakdownNode"
         assignments:
           $ref: "#/components/schemas/BreakdownAssignments"
-      required: [nodes, assignments]
+      required: [expectedRevision, nodes, assignments]
     ProjectPlan:
       type: object
       properties:
@@ -586,6 +612,22 @@ components:
           items:
             $ref: "#/components/schemas/GaebImportIssue"
       required: [sourceFileName, document, entryCount, headingCount, positionCount, issues]
+    XmlImportSaveInput:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        xmlContent:
+          type: string
+          minLength: 1
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+      required: [sourceFileName, xmlContent, expectedRevision]
     ImportIssue:
       type: object
       properties:

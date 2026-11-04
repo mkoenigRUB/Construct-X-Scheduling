@@ -26,6 +26,12 @@ export interface Project {
   /** @nullable */
   importedAt: string | null;
   updatedAt: string;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  scheduleRevision: string;
 }
 
 export interface ProjectInput {
@@ -87,12 +93,24 @@ export interface BreakdownNode {
 export interface BreakdownAssignments {[key: string]: string}
 
 export interface BreakdownStructureInput {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
   /** @maxItems 500 */
   nodes: BreakdownNode[];
   assignments: BreakdownAssignments;
 }
 
 export interface ScheduleTaskUpdate {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
   /**
      * @minLength 1
      * @maxLength 160
@@ -136,6 +154,12 @@ export interface BreakdownStructure {
   /** @maxItems 500 */
   nodes: BreakdownNode[];
   assignments: BreakdownAssignments;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  scheduleRevision: string;
 }
 
 export type GaebDocumentVersion = typeof GaebDocumentVersion[keyof typeof GaebDocumentVersion];
@@ -271,6 +295,22 @@ export interface GaebImportPreview {
   headingCount: number;
   positionCount: number;
   issues: GaebImportIssue[];
+}
+
+export interface XmlImportSaveInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  sourceFileName: string;
+  /** @minLength 1 */
+  xmlContent: string;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
 }
 
 export type ImportIssueSeverity = typeof ImportIssueSeverity[keyof typeof ImportIssueSeverity];

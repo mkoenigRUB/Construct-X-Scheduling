@@ -80,6 +80,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       sourceFileName: "test.xml",
       importedAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
+      scheduleRevision: "1".repeat(64),
     },
     tasks: [task("a", "Montage", 1), task("b", "Abnahme", 1)],
     wbsNodes: [{ id: "psp-1", name: "Rohbau", parentId: null }],
@@ -177,6 +178,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     const initialJson = JSON.stringify(initialPlan);
     const mockScript = `
       const initialPlan = ${initialJson};
+      const nextRevision = revision => String(Number.parseInt(revision[0], 16) + 1).repeat(64);
       const storageKey = "bauablaufplan-ui-test-plan";
       window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
       window.__requestLog = [];
@@ -196,6 +198,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
           const body = JSON.parse(String(init.body || "{}"));
           window.__testPlan = {
             ...window.__testPlan,
+            project: { ...window.__testPlan.project, scheduleRevision: nextRevision(window.__testPlan.project.scheduleRevision) },
             [kind === "wbs" ? "wbsNodes" : "lbsNodes"]: body.nodes,
             tasks: window.__testPlan.tasks.map(task => ({
               ...task,
@@ -203,7 +206,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
             })),
           };
           localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
-          return Response.json({ kind, nodes: body.nodes, assignments: body.assignments });
+          return Response.json({ kind, nodes: body.nodes, assignments: body.assignments, scheduleRevision: window.__testPlan.project.scheduleRevision });
         }
         const taskPath = new RegExp("^" + planPath + "/tasks/([^/]+)$");
         const taskMatch = url.pathname.match(taskPath);
@@ -213,7 +216,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
             window.__failNextTaskSave = false;
             return Response.json({ error: "Simulierter Speicherfehler" }, { status: 500 });
           }
-          const { wbsStructure, lbsStructure, ...taskProperties } = body;
+          if (window.__forceConflict) {
+            window.__forceConflict = false;
+            return Response.json({ code: "SCHEDULE_CONFLICT", error: "Der Plan wurde inzwischen geändert." }, { status: 409 });
+          }
+          const { wbsStructure, lbsStructure, expectedRevision, ...taskProperties } = body;
           for (const [kind, structure] of [["wbs", wbsStructure], ["lbs", lbsStructure]]) {
             if (!structure) continue;
             window.__testPlan[kind === "wbs" ? "wbsNodes" : "lbsNodes"] = structure.nodes;
@@ -224,6 +231,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
           }
           window.__testPlan = {
             ...window.__testPlan,
+            project: { ...window.__testPlan.project, scheduleRevision: nextRevision(expectedRevision) },
             tasks: window.__testPlan.tasks.map(task => task.uid === taskMatch[1] ? { ...task, ...taskProperties } : task),
           };
           localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
@@ -295,6 +303,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(failedRequestBody.name, "Montage abgeschlossen");
     assert.equal(failedRequestBody.wbsNodeId, "psp-1");
     assert.equal(failedRequestBody.lbsNodeId, "lbs-1");
+    assert.equal(failedRequestBody.expectedRevision, "1".repeat(64));
 
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
     await waitFor(async () => evaluate<boolean>(
@@ -354,6 +363,35 @@ test("Task editor saves changes and shows them again after a full page reload", 
       lbs: "lbs-1",
       predecessor: true,
     }, chromeLog);
+
+    await evaluate(`(() => {
+      window.__testPlan = {
+        ...window.__testPlan,
+        project: { ...window.__testPlan.project, scheduleRevision: "3".repeat(64) },
+        tasks: window.__testPlan.tasks.map(task => task.uid === "a" ? { ...task, name: "Änderung einer anderen Person" } : task),
+      };
+      window.__forceConflict = true;
+      window.__failNextTaskSave = false;
+      localStorage.setItem("bauablaufplan-ui-test-plan", JSON.stringify(window.__testPlan));
+      const input = document.querySelector('[data-testid="input-task-name"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "Veralteter eigener Stand");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-testid="button-save-task"]').click();
+    })()`);
+    await waitForBrowser(
+      `document.querySelector('[role="alert"]')?.textContent.includes("Plan neu")`,
+      "the schedule conflict and reload action",
+    );
+    const conflictState = await evaluate<{ savedName: string; reloadLabel: string }>(`(() => ({
+      savedName: window.__testPlan.tasks.find(task => task.uid === "a").name,
+      reloadLabel: document.querySelector('[role="alert"] button')?.textContent.trim() || "",
+    }))()`);
+    assert.deepEqual(conflictState, {
+      savedName: "Änderung einer anderen Person",
+      reloadLabel: "Plan neu laden",
+    });
   } finally {
     socket?.close();
     for (const child of children.reverse()) {

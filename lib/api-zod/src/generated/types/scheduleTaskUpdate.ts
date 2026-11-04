@@ -9,6 +9,12 @@ import type { BreakdownStructureInput } from './breakdownStructureInput';
 
 export interface ScheduleTaskUpdate {
   /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
+  /**
      * @minLength 1
      * @maxLength 160
      */

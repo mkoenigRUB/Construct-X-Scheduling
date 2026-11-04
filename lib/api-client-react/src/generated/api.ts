@@ -36,7 +36,8 @@ import type {
   ProjectInput,
   ProjectPlan,
   ScheduleTaskUpdate,
-  XmlImportInput
+  XmlImportInput,
+  XmlImportSaveInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -660,7 +661,7 @@ export const getImportProjectXmlUrl = (projectId: string,) => {
  * @summary Save an MS Project XML schedule
  */
 export const importProjectXml = async (projectId: string,
-    xmlImportInput: XmlImportInput, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+    xmlImportSaveInput: XmlImportSaveInput, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -681,7 +682,7 @@ return customFetch<ProjectPlan>(getImportProjectXmlUrl(projectId),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(xmlImportInput)
+    body: JSON.stringify(xmlImportSaveInput)
   }
 );}
 
@@ -719,9 +720,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ImportProjectXmlMutationResult = NonNullable<Awaited<ReturnType<typeof importProjectXml>>>
-    export type ImportProjectXmlMutationBody = BodyType<XmlImportInput>
+    export type ImportProjectXmlMutationBody = BodyType<XmlImportSaveInput>
     export type ImportProjectXmlMutationError = ErrorType<void>
-    export type ImportProjectXmlMutationVariables = {projectId: string;data: BodyType<XmlImportInput>}
+    export type ImportProjectXmlMutationVariables = {projectId: string;data: BodyType<XmlImportSaveInput>}
 
     /**
  * @summary Save an MS Project XML schedule

@@ -33,3 +33,4 @@ export * from './scheduleTask';
 export * from './scheduleTaskUpdate';
 export * from './upcomingMilestone';
 export * from './xmlImportInput';
+export * from './xmlImportSaveInput';

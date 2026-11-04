@@ -9,6 +9,12 @@ import type { BreakdownAssignments } from './breakdownAssignments';
 import type { BreakdownNode } from './breakdownNode';
 
 export interface BreakdownStructureInput {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
   /** @maxItems 500 */
   nodes: BreakdownNode[];
   assignments: BreakdownAssignments;

@@ -14,4 +14,10 @@ export interface BreakdownStructure {
   /** @maxItems 500 */
   nodes: BreakdownNode[];
   assignments: BreakdownAssignments;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  scheduleRevision: string;
 }

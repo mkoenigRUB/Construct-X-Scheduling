@@ -38,6 +38,12 @@ const GANTT_HEADER_HEIGHT = 38;
 const fmtDate = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
 const fmtShort = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(value)) : '—';
 const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
+const isScheduleConflict = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { status?: number; data?: { code?: string } };
+  return candidate.status === 409 || candidate.data?.code === 'SCHEDULE_CONFLICT';
+};
+const reloadSchedule = () => window.location.reload();
 
 function Brand() {
   return <Link href="/" className="brand-link" data-testid="link-brand-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Bauablaufplan</strong></span></Link>;
@@ -403,7 +409,7 @@ function NetworkView({
   </>;
 }
 
-function ImportPanel({ projectId }: { projectId: string }) {
+function ImportPanel({ projectId, scheduleRevision }: { projectId: string; scheduleRevision: string }) {
   const [fileName, setFileName] = useState('');
   const [xmlContent, setXmlContent] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -422,11 +428,11 @@ function ImportPanel({ projectId }: { projectId: string }) {
     catch { setLocalError('Die XML-Datei konnte nicht gelesen werden.'); }
   };
   const runPreview = () => { setLocalError(''); if (!xmlContent) { setLocalError('Bitte wählen Sie zuerst eine XML-Datei aus.'); return; } previewMutation.mutate({ projectId, data: input }, { onSuccess: setPreview, onError: () => setLocalError('Die Datei konnte nicht geprüft werden. Prüfen Sie das XML-Format und versuchen Sie es erneut.') }); };
-  const confirmImport = () => importMutation.mutate({ projectId, data: input }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) }); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }); setPreview(null); setFileName(''); setXmlContent(''); }, onError: () => setLocalError('Der Import konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.') });
+  const confirmImport = () => importMutation.mutate({ projectId, data: { ...input, expectedRevision: scheduleRevision } }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) }); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }); setPreview(null); setFileName(''); setXmlContent(''); }, onError: error => setLocalError(isScheduleConflict(error) ? 'Eine andere Person hat den Plan inzwischen geändert. Laden Sie den aktuellen Plan neu und prüfen Sie den Import erneut.' : 'Der Import konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.') });
   return <section className="import-panel content-panel"><div className="import-head"><div><div className="eyebrow">PLAN IMPORTIEREN</div><h2>MS Project XML</h2><p>Importieren Sie einen aktuellen Ablaufplan. Der bestehende Plan wird nach Bestätigung ersetzt.</p></div><div className="xml-badge"><FileCode2 size={17}/> .XML</div></div>
     <input ref={inputRef} type="file" accept=".xml,application/xml,text/xml" className="hidden" onChange={e => onFile(e.currentTarget.files?.[0])} data-testid="input-xml-file"/>
     <div className="upload-row"><button className={cls('upload-drop', fileName && 'has-file')} onClick={() => inputRef.current?.click()} data-testid="button-select-xml"><span className="upload-icon">{fileName ? <Check size={19}/> : <CloudUpload size={20}/>}</span><span><b>{fileName || 'XML-Datei auswählen'}</b><small>{fileName ? 'Datei ausgewählt · zum Ändern erneut klicken' : 'MS Project XML · maximal 15 MB'}</small></span><span className="browse-file">{fileName ? 'Ändern' : 'Durchsuchen'} <ArrowRight size={14}/></span></button><Button onClick={runPreview} disabled={!fileName || previewMutation.isPending} data-testid="button-preview-import">{previewMutation.isPending ? 'Wird geprüft …' : 'Datei prüfen'} <ArrowRight size={15}/></Button></div>
-    {localError && <div className="inline-error" role="alert"><CircleAlert size={16}/>{localError}</div>}
+     {localError && <div className="inline-error" role="alert"><CircleAlert size={16}/><span>{localError}</span>{isScheduleConflict(importMutation.error) && <Button variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button>}</div>}
     {preview && <div className="preview-box" data-testid="import-preview"><div className="preview-title"><div><span className="eyebrow">IMPORT-VORSCHAU</span><h3>{preview.projectName || fileName}</h3><small>{preview.sourceFileName}</small></div><div className="preview-valid"><Check size={15}/> Prüfung abgeschlossen</div></div><div className="preview-stats"><div><small>Vorgänge</small><b>{preview.taskCount}</b></div><div><small>Beginn</small><b>{fmtDate(preview.startDate)}</b></div><div><small>Abschluss</small><b>{fmtDate(preview.finishDate)}</b></div><div><small>Meilensteine</small><b>{preview.tasks.filter(t => t.isMilestone).length}</b></div></div>
       {preview.issues.length > 0 && <div className="issue-list">{preview.issues.map((issue, i) => <div key={`${issue.code}-${i}`} className={issue.severity === 'error' ? 'issue-error' : 'issue-warning'}><CircleAlert size={15}/><span><b>{issue.severity === 'error' ? 'Fehler' : 'Hinweis'}</b>{issue.message}</span></div>)}</div>}
       <div className="preview-sample"><b>Vorgänge in der Vorschau</b><div>{preview.tasks.slice(0, 5).map(t => <span key={t.uid}><i>{t.outlineNumber || t.id}</i>{t.name}</span>)}{preview.tasks.length > 5 && <small>und {preview.tasks.length - 5} weitere Vorgänge</small>}</div></div>
@@ -447,8 +453,9 @@ function collapsedTopLevelNodes(nodes: BreakdownNode[]): Set<string> {
     .map(node => node.id));
 }
 
-function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, onEditTask }: {
+function BreakdownEditor({ projectId, scheduleRevision, tasks, wbsNodes, lbsNodes, editingTask, onEditTask }: {
   projectId: string;
+  scheduleRevision: string;
   tasks: ScheduleTask[];
   wbsNodes: BreakdownNode[];
   lbsNodes: BreakdownNode[];
@@ -478,6 +485,7 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
   const [editIsMilestone, setEditIsMilestone] = useState(false);
   const [editPredecessors, setEditPredecessors] = useState<string[]>([]);
   const [editTaskError, setEditTaskError] = useState('');
+  const [editTaskConflict, setEditTaskConflict] = useState(false);
   const saveMutation = useUpdateProjectBreakdownStructure();
   const updateTaskMutation = useUpdateProjectTask();
   const qc = useQueryClient();
@@ -596,7 +604,7 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
   };
   const save = (kind: StructureKind) => saveMutation.mutate({
     projectId, kind,
-    data: { nodes: nodesFor(kind), assignments: Object.fromEntries(Object.entries(assignmentMap(kind)).filter(([, id]) => !!id)) },
+    data: { expectedRevision: scheduleRevision, nodes: nodesFor(kind), assignments: Object.fromEntries(Object.entries(assignmentMap(kind)).filter(([, id]) => !!id)) },
   }, {
     onSuccess: saved => applySaved(kind, saved),
   });
@@ -612,8 +620,8 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
             : { lbsNodeId: saved.assignments[task.uid] ?? null }),
         }));
         return kind === 'wbs'
-          ? { ...current, wbsNodes: saved.nodes, tasks }
-          : { ...current, lbsNodes: saved.nodes, tasks };
+          ? { ...current, project: { ...current.project, scheduleRevision: saved.scheduleRevision }, wbsNodes: saved.nodes, tasks }
+          : { ...current, project: { ...current.project, scheduleRevision: saved.scheduleRevision }, lbsNodes: saved.nodes, tasks };
       });
       qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
   };
@@ -645,17 +653,19 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
     if (editLbsAssignment) nextLbs[editingTask.uid] = editLbsAssignment;
     else delete nextLbs[editingTask.uid];
     setEditTaskError('');
+    setEditTaskConflict(false);
     try {
       const updatedPlan = await updateTaskMutation.mutateAsync({
         projectId,
         taskUid: editingTask.uid,
         data: {
           ...taskPayload.data,
+          expectedRevision: scheduleRevision,
           ...(dirty.wbs
-            ? { wbsStructure: { nodes: wbs, assignments: nextWbs } }
+             ? { wbsStructure: { expectedRevision: scheduleRevision, nodes: wbs, assignments: nextWbs } }
             : {}),
           ...(dirty.lbs
-            ? { lbsStructure: { nodes: lbs, assignments: nextLbs } }
+             ? { lbsStructure: { expectedRevision: scheduleRevision, nodes: lbs, assignments: nextLbs } }
             : {}),
         },
       });
@@ -669,8 +679,12 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
       void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
       onEditTask(null);
-    } catch {
-      setEditTaskError('Speichern fehlgeschlagen. Bitte aktualisieren Sie den Plan und prüfen Sie den gespeicherten Stand, bevor Sie es erneut versuchen.');
+    } catch (error) {
+      const conflict = isScheduleConflict(error);
+      setEditTaskConflict(conflict);
+      setEditTaskError(conflict
+        ? 'Eine andere Person hat den Plan inzwischen geändert. Laden Sie den aktuellen Plan neu, bevor Sie Ihre Änderung erneut speichern.'
+        : 'Speichern fehlgeschlagen. Bitte aktualisieren Sie den Plan und prüfen Sie den gespeicherten Stand, bevor Sie es erneut versuchen.');
     }
   };
 
@@ -684,7 +698,7 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
       <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
       <div className="structure-assigned-count">{Object.values(assignments).length} Vorgänge zugeordnet</div>
       <Button className="structure-save" onClick={() => save(kind)} disabled={saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>
-      {saveMutation.isError && <p className="structure-error" role="alert">{title} konnte nicht gespeichert werden. Bitte erneut versuchen.</p>}
+      {saveMutation.isError && <div className="structure-error" role="alert">{isScheduleConflict(saveMutation.error) ? <><span>Eine andere Person hat den Plan inzwischen geändert. Laden Sie den aktuellen Plan neu, bevor Sie erneut speichern.</span><Button variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button></> : <span>{title} konnte nicht gespeichert werden. Bitte erneut versuchen.</span>}</div>}
     </section>;
   };
 
@@ -743,7 +757,7 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
               </div>
             </div>
           </div>
-          {editTaskError && <p className="structure-error" role="alert">{editTaskError}</p>}
+          {editTaskError && <div className="structure-error" role="alert"><span>{editTaskError}</span>{editTaskConflict && <Button type="button" variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button>}</div>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onEditTask(null)} disabled={saveMutation.isPending || updateTaskMutation.isPending}>Abbrechen</Button>
             <Button type="submit" disabled={saveMutation.isPending || updateTaskMutation.isPending} data-testid="button-save-task">
@@ -767,9 +781,9 @@ function ProjectDetail() {
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
     <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span>}/>
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
-    <ImportPanel projectId={projectId}/>
+    <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision}/>
       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} importedAt={gaebImportedAt}/>
-      <BreakdownEditor key={projectId} projectId={projectId} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} editingTask={editingTask} onEditTask={setEditingTask}/>
+      <BreakdownEditor key={projectId} projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} editingTask={editingTask} onEditTask={setEditingTask}/>
      <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
   </>;
 }

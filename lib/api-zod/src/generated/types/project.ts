@@ -23,4 +23,10 @@ export interface Project {
   /** @nullable */
   importedAt: string | null;
   updatedAt: string;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  scheduleRevision: string;
 }
