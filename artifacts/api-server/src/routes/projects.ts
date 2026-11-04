@@ -6,6 +6,9 @@ import {
   GetDashboardSummaryResponse,
   GetProjectPlanParams,
   GetProjectPlanResponse,
+  ImportProjectGaebX83Body,
+  ImportProjectGaebX83Params,
+  ImportProjectGaebX83Response,
   ImportProjectXmlBody,
   ImportProjectXmlParams,
   ImportProjectXmlResponse,
@@ -13,6 +16,9 @@ import {
   PreviewProjectImportBody,
   PreviewProjectImportParams,
   PreviewProjectImportResponse,
+  PreviewGaebX83ImportBody,
+  PreviewGaebX83ImportParams,
+  PreviewGaebX83ImportResponse,
   UpdateProjectBreakdownStructureBody,
   UpdateProjectBreakdownStructureParams,
   UpdateProjectBreakdownStructureResponse,
@@ -26,6 +32,7 @@ import {
   type BreakdownNode,
 } from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
+import { GaebX83Error, parseGaebX83Xml } from "../lib/gaeb-x83-xml";
 import { updateProjectTaskEdit } from "../lib/project-task-edit";
 
 const router: IRouter = Router();
@@ -55,6 +62,9 @@ function planResponse(project: typeof projectsTable.$inferSelect) {
     })),
     wbsNodes: project.wbsNodes ?? [],
     lbsNodes: project.lbsNodes ?? [],
+    gaebDocument: project.gaebDocument ?? null,
+    gaebSourceFileName: project.gaebSourceFileName ?? null,
+    gaebImportedAt: project.gaebImportedAt?.toISOString() ?? null,
   };
 }
 
@@ -95,6 +105,24 @@ function validateXmlFileName(fileName: string): string | null {
     return "Bitte eine Microsoft-Project-XML-Datei mit der Endung .xml auswählen.";
   }
   return null;
+}
+
+function validateGaebFileName(fileName: string): string | null {
+  if (!/\.(x83|xml)$/i.test(fileName)) {
+    return "Bitte wählen Sie eine GAEB-X83-Datei mit der Endung .x83 oder .xml.";
+  }
+  return null;
+}
+
+function makeGaebPreview(sourceFileName: string, parsed: ReturnType<typeof parseGaebX83Xml>) {
+  return PreviewGaebX83ImportResponse.parse({
+    sourceFileName,
+    document: parsed.document,
+    entryCount: parsed.document.entries.length,
+    headingCount: parsed.document.entries.filter((entry) => entry.kind === "heading").length,
+    positionCount: parsed.document.entries.filter((entry) => entry.kind === "position").length,
+    issues: parsed.issues,
+  });
 }
 
 router.get("/dashboard/summary", async (_req, res): Promise<void> => {
@@ -308,6 +336,100 @@ router.post(
     res.json(
       ImportProjectXmlResponse.parse(planResponse(updatedProject)),
     );
+  },
+);
+
+router.post(
+  "/projects/:projectId/gaeb-imports/preview",
+  async (req, res): Promise<void> => {
+    const params = PreviewGaebX83ImportParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = PreviewGaebX83ImportBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    const fileNameError = validateGaebFileName(body.data.sourceFileName);
+    if (fileNameError) {
+      res.status(400).json({ error: fileNameError });
+      return;
+    }
+
+    try {
+      const parsedGaeb = parseGaebX83Xml(body.data.xmlContent);
+      res.json(makeGaebPreview(body.data.sourceFileName, parsedGaeb));
+    } catch (error) {
+      if (error instanceof GaebX83Error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  },
+);
+
+router.post(
+  "/projects/:projectId/gaeb-imports",
+  async (req, res): Promise<void> => {
+    const params = ImportProjectGaebX83Params.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = ImportProjectGaebX83Body.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    const fileNameError = validateGaebFileName(body.data.sourceFileName);
+    if (fileNameError) {
+      res.status(400).json({ error: fileNameError });
+      return;
+    }
+
+    let parsedGaeb: ReturnType<typeof parseGaebX83Xml>;
+    try {
+      parsedGaeb = parseGaebX83Xml(body.data.xmlContent);
+    } catch (error) {
+      if (error instanceof GaebX83Error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+    const blockingIssues = parsedGaeb.issues.filter((issue) => issue.severity === "error");
+    if (blockingIssues.length > 0) {
+      res.status(400).json({
+        error: "Das Leistungsverzeichnis enthält Fehler und kann nicht übernommen werden.",
+        issues: blockingIssues,
+      });
+      return;
+    }
+
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({
+        gaebDocument: parsedGaeb.document,
+        gaebSourceFileName: body.data.sourceFileName,
+        gaebImportedAt: new Date(),
+      })
+      .where(eq(projectsTable.id, params.data.projectId))
+      .returning();
+
+    res.json(ImportProjectGaebX83Response.parse(planResponse(updatedProject)));
   },
 );
 

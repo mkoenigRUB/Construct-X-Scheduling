@@ -138,11 +138,96 @@ export interface BreakdownStructure {
   assignments: BreakdownAssignments;
 }
 
+export type GaebDocumentVersion = typeof GaebDocumentVersion[keyof typeof GaebDocumentVersion];
+
+
+export const GaebDocumentVersion = {
+  '33': '3.3',
+} as const;
+
+export type GaebDocumentPhase = typeof GaebDocumentPhase[keyof typeof GaebDocumentPhase];
+
+
+export const GaebDocumentPhase = {
+  NUMBER_83: '83',
+} as const;
+
+export type GaebEntryKind = typeof GaebEntryKind[keyof typeof GaebEntryKind];
+
+
+export const GaebEntryKind = {
+  heading: 'heading',
+  position: 'position',
+  remark: 'remark',
+  performanceDescription: 'performanceDescription',
+} as const;
+
+export type GaebEntryPositionType = typeof GaebEntryPositionType[keyof typeof GaebEntryPositionType] | null;
+
+
+export const GaebEntryPositionType = {
+  standard: 'standard',
+  text: 'text',
+  alternative: 'alternative',
+  provisional: 'provisional',
+  lump_sum: 'lump_sum',
+  hourly: 'hourly',
+  markup: 'markup',
+} as const;
+
+export interface GaebEntry {
+  id: string;
+  /** @nullable */
+  parentId: string | null;
+  /** @minimum 0 */
+  depth: number;
+  /** @minimum 0 */
+  sortOrder: number;
+  kind: GaebEntryKind;
+  /** @nullable */
+  ordinalNumber: string | null;
+  label: string;
+  /** @nullable */
+  shortText: string | null;
+  /** @nullable */
+  longText: string | null;
+  /** @nullable */
+  quantity: number | null;
+  /** @nullable */
+  unit: string | null;
+  positionType: GaebEntryPositionType;
+}
+
+export interface GaebDocument {
+  version: GaebDocumentVersion;
+  /** @nullable */
+  schemaDate: string | null;
+  phase: GaebDocumentPhase;
+  /** @nullable */
+  projectName: string | null;
+  /** @nullable */
+  projectNumber: string | null;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  openingDate: string | null;
+  /** @nullable */
+  constructionStartDate: string | null;
+  /** @nullable */
+  constructionFinishDate: string | null;
+  entries: GaebEntry[];
+}
+
 export interface ProjectPlan {
   project: Project;
   tasks: ScheduleTask[];
   wbsNodes: BreakdownNode[];
   lbsNodes: BreakdownNode[];
+  gaebDocument: GaebDocument | null;
+  /** @nullable */
+  gaebSourceFileName: string | null;
+  /** @nullable */
+  gaebImportedAt: string | null;
 }
 
 export interface XmlImportInput {
@@ -153,6 +238,39 @@ export interface XmlImportInput {
   sourceFileName: string;
   /** @minLength 1 */
   xmlContent: string;
+}
+
+export interface GaebImportInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  sourceFileName: string;
+  /** @minLength 1 */
+  xmlContent: string;
+}
+
+export type GaebImportIssueSeverity = typeof GaebImportIssueSeverity[keyof typeof GaebImportIssueSeverity];
+
+
+export const GaebImportIssueSeverity = {
+  warning: 'warning',
+  error: 'error',
+} as const;
+
+export interface GaebImportIssue {
+  severity: GaebImportIssueSeverity;
+  code: string;
+  message: string;
+}
+
+export interface GaebImportPreview {
+  sourceFileName: string;
+  document: GaebDocument;
+  entryCount: number;
+  headingCount: number;
+  positionCount: number;
+  issues: GaebImportIssue[];
 }
 
 export type ImportIssueSeverity = typeof ImportIssueSeverity[keyof typeof ImportIssueSeverity];

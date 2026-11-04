@@ -148,6 +148,64 @@ paths:
           description: Invalid or unsupported MS Project XML
         "404":
           description: Project not found
+  /projects/{projectId}/gaeb-imports/preview:
+    post:
+      operationId: previewGaebX83Import
+      tags: [projects]
+      summary: Validate a GAEB DA XML 3.3 X83 import
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GaebImportInput"
+      responses:
+        "200":
+          description: Parsed bill of quantities and validation issues
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GaebImportPreview"
+        "400":
+          description: Invalid or unsupported GAEB XML
+        "404":
+          description: Project not found
+  /projects/{projectId}/gaeb-imports:
+    post:
+      operationId: importProjectGaebX83
+      tags: [projects]
+      summary: Save a GAEB DA XML 3.3 X83 bill of quantities
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GaebImportInput"
+      responses:
+        "200":
+          description: Project with saved bill of quantities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid or unsupported GAEB XML
+        "404":
+          description: Project not found
   /projects/{projectId}/structures/{kind}:
     put:
       operationId: updateProjectBreakdownStructure
@@ -402,7 +460,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BreakdownNode"
-      required: [project, tasks, wbsNodes, lbsNodes]
+        gaebDocument:
+          oneOf:
+            - $ref: "#/components/schemas/GaebDocument"
+            - type: "null"
+        gaebSourceFileName:
+          type: ["string", "null"]
+        gaebImportedAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [project, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt]
     XmlImportInput:
       type: object
       properties:
@@ -414,6 +481,111 @@ components:
           type: string
           minLength: 1
       required: [sourceFileName, xmlContent]
+    GaebImportInput:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        xmlContent:
+          type: string
+          minLength: 1
+      required: [sourceFileName, xmlContent]
+    GaebEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        parentId:
+          type: ["string", "null"]
+        depth:
+          type: integer
+          minimum: 0
+        sortOrder:
+          type: integer
+          minimum: 0
+        kind:
+          type: string
+          enum: [heading, position, remark, performanceDescription]
+        ordinalNumber:
+          type: ["string", "null"]
+        label:
+          type: string
+        shortText:
+          type: ["string", "null"]
+        longText:
+          type: ["string", "null"]
+        quantity:
+          type: ["number", "null"]
+        unit:
+          type: ["string", "null"]
+        positionType:
+          oneOf:
+            - type: string
+              enum: [standard, text, alternative, provisional, lump_sum, hourly, markup]
+            - type: "null"
+      required: [id, parentId, depth, sortOrder, kind, ordinalNumber, label, shortText, longText, quantity, unit, positionType]
+    GaebDocument:
+      type: object
+      properties:
+        version:
+          type: string
+          enum: ["3.3"]
+        schemaDate:
+          type: ["string", "null"]
+        phase:
+          type: string
+          enum: ["83"]
+        projectName:
+          type: ["string", "null"]
+        projectNumber:
+          type: ["string", "null"]
+        currency:
+          type: ["string", "null"]
+        openingDate:
+          type: ["string", "null"]
+          format: date
+        constructionStartDate:
+          type: ["string", "null"]
+          format: date
+        constructionFinishDate:
+          type: ["string", "null"]
+          format: date
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/GaebEntry"
+      required: [version, schemaDate, phase, projectName, projectNumber, currency, openingDate, constructionStartDate, constructionFinishDate, entries]
+    GaebImportIssue:
+      type: object
+      properties:
+        severity:
+          type: string
+          enum: [warning, error]
+        code:
+          type: string
+        message:
+          type: string
+      required: [severity, code, message]
+    GaebImportPreview:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+        document:
+          $ref: "#/components/schemas/GaebDocument"
+        entryCount:
+          type: integer
+        headingCount:
+          type: integer
+        positionCount:
+          type: integer
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/GaebImportIssue"
+      required: [sourceFileName, document, entryCount, headingCount, positionCount, issues]
     ImportIssue:
       type: object
       properties:

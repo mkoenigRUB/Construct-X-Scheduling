@@ -28,6 +28,8 @@ import type {
   BreakdownStructure,
   BreakdownStructureInput,
   DashboardSummary,
+  GaebImportInput,
+  GaebImportPreview,
   HealthStatus,
   ImportPreview,
   Project,
@@ -733,6 +735,184 @@ export const useImportProjectXml = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getImportProjectXmlMutationOptions(options), queryClient);
+    }
+
+export const getPreviewGaebX83ImportUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/gaeb-imports/preview`
+}
+
+/**
+ * @summary Validate a GAEB DA XML 3.3 X83 import
+ */
+export const previewGaebX83Import = async (projectId: string,
+    gaebImportInput: GaebImportInput, options?: Parameters<typeof customFetch>[1]): Promise<GaebImportPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GaebImportPreview>(getPreviewGaebX83ImportUrl(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(gaebImportInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewGaebX83ImportMutationKey = () => ['previewGaebX83Import'] as const;
+
+export const getPreviewGaebX83ImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewGaebX83Import>>, TError,PreviewGaebX83ImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewGaebX83Import>>, TError,PreviewGaebX83ImportMutationVariables, TContext> => {
+
+const mutationKey = getPreviewGaebX83ImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewGaebX83Import>>, PreviewGaebX83ImportMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  previewGaebX83Import(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewGaebX83ImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewGaebX83Import>>>
+    export type PreviewGaebX83ImportMutationBody = BodyType<GaebImportInput>
+    export type PreviewGaebX83ImportMutationError = ErrorType<void>
+    export type PreviewGaebX83ImportMutationVariables = {projectId: string;data: BodyType<GaebImportInput>}
+
+    /**
+ * @summary Validate a GAEB DA XML 3.3 X83 import
+ */
+export const usePreviewGaebX83Import = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewGaebX83Import>>, TError,PreviewGaebX83ImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewGaebX83Import>>,
+        TError,
+        PreviewGaebX83ImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewGaebX83ImportMutationOptions(options), queryClient);
+    }
+
+export const getImportProjectGaebX83Url = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/gaeb-imports`
+}
+
+/**
+ * @summary Save a GAEB DA XML 3.3 X83 bill of quantities
+ */
+export const importProjectGaebX83 = async (projectId: string,
+    gaebImportInput: GaebImportInput, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getImportProjectGaebX83Url(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(gaebImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportProjectGaebX83MutationKey = () => ['importProjectGaebX83'] as const;
+
+export const getImportProjectGaebX83MutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProjectGaebX83>>, TError,ImportProjectGaebX83MutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importProjectGaebX83>>, TError,ImportProjectGaebX83MutationVariables, TContext> => {
+
+const mutationKey = getImportProjectGaebX83MutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importProjectGaebX83>>, ImportProjectGaebX83MutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  importProjectGaebX83(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportProjectGaebX83MutationResult = NonNullable<Awaited<ReturnType<typeof importProjectGaebX83>>>
+    export type ImportProjectGaebX83MutationBody = BodyType<GaebImportInput>
+    export type ImportProjectGaebX83MutationError = ErrorType<void>
+    export type ImportProjectGaebX83MutationVariables = {projectId: string;data: BodyType<GaebImportInput>}
+
+    /**
+ * @summary Save a GAEB DA XML 3.3 X83 bill of quantities
+ */
+export const useImportProjectGaebX83 = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProjectGaebX83>>, TError,ImportProjectGaebX83MutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importProjectGaebX83>>,
+        TError,
+        ImportProjectGaebX83MutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportProjectGaebX83MutationOptions(options), queryClient);
     }
 
 export const getUpdateProjectBreakdownStructureUrl = (projectId: string,

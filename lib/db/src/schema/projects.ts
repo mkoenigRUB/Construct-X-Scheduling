@@ -25,6 +25,42 @@ export type BreakdownNode = {
   parentId: string | null;
 };
 
+export type StoredGaebEntry = {
+  id: string;
+  parentId: string | null;
+  depth: number;
+  sortOrder: number;
+  kind: "heading" | "position" | "remark" | "performanceDescription";
+  ordinalNumber: string | null;
+  label: string;
+  shortText: string | null;
+  longText: string | null;
+  quantity: number | null;
+  unit: string | null;
+  positionType:
+    | "standard"
+    | "text"
+    | "alternative"
+    | "provisional"
+    | "lump_sum"
+    | "hourly"
+    | "markup"
+    | null;
+};
+
+export type StoredGaebDocument = {
+  version: "3.3";
+  schemaDate: string | null;
+  phase: "83";
+  projectName: string | null;
+  projectNumber: string | null;
+  currency: string | null;
+  openingDate: string | null;
+  constructionStartDate: string | null;
+  constructionFinishDate: string | null;
+  entries: StoredGaebEntry[];
+};
+
 export const projectsTable = pgTable("construction_projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -33,6 +69,9 @@ export const projectsTable = pgTable("construction_projects", {
   tasks: jsonb("tasks").$type<StoredScheduleTask[]>().notNull().default([]),
   wbsNodes: jsonb("wbs_nodes").$type<BreakdownNode[]>().notNull().default([]),
   lbsNodes: jsonb("lbs_nodes").$type<BreakdownNode[]>().notNull().default([]),
+  gaebDocument: jsonb("gaeb_document").$type<StoredGaebDocument | null>(),
+  gaebSourceFileName: text("gaeb_source_file_name"),
+  gaebImportedAt: timestamp("gaeb_imported_at", { withTimezone: true }),
   startDate: date("start_date", { mode: "string" }),
   finishDate: date("finish_date", { mode: "string" }),
   sourceFileName: text("source_file_name"),

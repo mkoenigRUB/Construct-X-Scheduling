@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BreakdownNode } from './breakdownNode';
+import type { GaebDocument } from './gaebDocument';
 import type { Project } from './project';
 import type { ScheduleTask } from './scheduleTask';
 
@@ -14,4 +15,9 @@ export interface ProjectPlan {
   tasks: ScheduleTask[];
   wbsNodes: BreakdownNode[];
   lbsNodes: BreakdownNode[];
+  gaebDocument: GaebDocument | null;
+  /** @nullable */
+  gaebSourceFileName: string | null;
+  /** @nullable */
+  gaebImportedAt: string | null;
 }
