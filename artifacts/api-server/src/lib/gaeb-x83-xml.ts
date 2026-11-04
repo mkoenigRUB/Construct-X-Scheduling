@@ -28,7 +28,7 @@ const parser = new XMLParser({
   preserveOrder: true,
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
-  removeNSPrefix: false,
+  removeNSPrefix: true,
   parseTagValue: false,
   trimValues: true,
 });
@@ -188,10 +188,12 @@ export function parseGaebX83Xml(xml: string): ParsedGaebX83 {
     .find((node): node is XmlNode => node !== null && nodeName(node)?.toLowerCase() === "gaeb");
   if (!root) throw new GaebX83Error("Das XML-Dokument enthält kein GAEB-Element.");
 
-  const rootAttrs = asRecord(root[":@"]) ?? {};
-  const namespaces = Object.entries(rootAttrs)
-    .filter(([key]) => key.toLowerCase().startsWith("@_xmlns"))
-    .map(([, value]) => (typeof value === "string" ? value : ""));
+  const rootOpeningTag =
+    /<(?:[A-Za-z_][\w.-]*:)?GAEB\b[^>]*>/i.exec(xml)?.[0] ?? "";
+  const namespaces = Array.from(
+    rootOpeningTag.matchAll(/\bxmlns(?::[\w.-]+)?\s*=\s*(["'])(.*?)\1/g),
+    (match) => match[2],
+  );
   if (!namespaces.includes(GAEB_X83_NAMESPACE)) {
     throw new GaebX83Error("Unterstützt wird nur GAEB DA XML 3.3 in der Phase X83.");
   }

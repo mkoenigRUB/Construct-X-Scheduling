@@ -101,6 +101,16 @@ test("rejects non-X83 phases and other GAEB versions", () => {
   );
 });
 
+test("accepts namespace-prefixed GAEB roots", () => {
+  const prefixedRoot = sampleX83
+    .replace(
+      '<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA83/3.3">',
+      '<g:GAEB xmlns:g="http://www.gaeb.de/GAEB_DA_XML/DA83/3.3" xmlns="http://www.gaeb.de/GAEB_DA_XML/DA83/3.3">',
+    )
+    .replace("</GAEB>", "</g:GAEB>");
+  assert.equal(parseGaebX83Xml(prefixedRoot).document.phase, "83");
+});
+
 test("rejects malformed XML and external entity declarations", () => {
   assert.throws(() => parseGaebX83Xml("<GAEB><Award></GAEB>"), GaebX83Error);
   assert.throws(

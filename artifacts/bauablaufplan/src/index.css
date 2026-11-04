@@ -443,6 +443,39 @@ tbody tr:hover { background: #f7fafc; }
 .preview-actions > span { display: flex; align-items: center; gap: 6px; margin-right: auto; color: #557180; font-size: 9px; }
 .preview-actions > span svg { color: #398063; }
 .import-success { display: flex; align-items: center; gap: 8px; color: #2e7555; padding-top: 14px; font-size: 11px; }
+.gaeb-panel { padding: 19px 21px 20px; margin-top: 14px; }
+.gaeb-validation-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #efcfca; border-radius: 3px; color: #873930; background: #fff8f7; font-size: 9px; }
+.gaeb-preview-tree { margin-top: 14px; border: 1px solid #e2ebf0; border-radius: 3px; overflow: hidden; }
+.gaeb-current { border-top: 1px solid #e5edf1; margin-top: 22px; padding-top: 19px; }
+.gaeb-current-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.gaeb-current-heading h3 { margin: 4px 0 2px; color: #123d59; font-family: var(--app-font-serif); font-size: 16px; }
+.gaeb-current-heading p { margin: 0; color: #617785; font-size: 9px; }
+.gaeb-current-count { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #d8e6ed; border-radius: 3px; color: #315f7b; background: #f7fbfd; font-size: 9px; white-space: nowrap; }
+.gaeb-tree-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2ebf0; color: #456174; font-size: 10px; }
+.gaeb-tree-toolbar button { border: 0; padding: 3px 0; color: #005184; background: transparent; font-size: 9px; font-weight: 700; cursor: pointer; }
+.gaeb-entry-list { background: #fff; }
+.gaeb-entry { border-bottom: 1px solid #edf1f4; }
+.gaeb-entry:last-child { border-bottom: 0; }
+.gaeb-entry-line { display: grid; grid-template-columns: minmax(0,1fr) minmax(95px,150px); gap: 12px; align-items: start; padding: 8px 11px; }
+.gaeb-entry-heading { background: #f8fbfc; }
+.gaeb-entry-primary { display: grid; grid-template-columns: minmax(74px,100px) minmax(0,1fr); gap: 5px; min-width: 0; align-items: start; }
+.gaeb-ordinal { padding-top: 3px; color: #678295; font-family: var(--app-font-mono); font-size: 8px; overflow-wrap: anywhere; }
+.gaeb-entry-copy { min-width: 0; }
+.gaeb-entry-label { display: flex; align-items: flex-start; gap: 5px; min-width: 0; color: #294f67; font-size: 10px; line-height: 1.45; }
+.gaeb-entry-heading .gaeb-entry-label { color: #163f5b; font-weight: 700; }
+.gaeb-toggle, .gaeb-toggle-spacer { display: grid; place-items: center; flex: 0 0 16px; width: 16px; height: 16px; margin: 0; padding: 0; border: 0; color: #537488; background: transparent; }
+.gaeb-toggle { cursor: pointer; }
+.gaeb-toggle:hover { color: #005184; }
+.gaeb-entry-label strong { font-weight: 600; overflow-wrap: anywhere; }
+.gaeb-type-tag { flex: 0 0 auto; border: 1px solid #dce8ee; border-radius: 3px; padding: 1px 5px; color: #496b7d; background: #f7fbfd; font-size: 8px; }
+.gaeb-short-text { margin: 3px 0 0 21px; color: #5d7381; font-size: 9px; line-height: 1.45; white-space: pre-line; }
+.gaeb-long-text { margin: 4px 0 0 21px; color: #506a79; font-size: 9px; line-height: 1.5; }
+.gaeb-long-text summary { width: fit-content; color: #005184; cursor: pointer; font-size: 8px; font-weight: 600; }
+.gaeb-long-text p { margin: 5px 0 2px; white-space: pre-line; }
+.gaeb-quantity { display: flex; justify-content: flex-end; gap: 6px; padding-top: 2px; color: #365a70; font-size: 9px; font-variant-numeric: tabular-nums; }
+.gaeb-quantity small { color: #6b808c; font-size: 8px; }
+.gaeb-entry-children { border-top: 1px solid #edf1f4; }
+.gaeb-empty { margin: 10px 0 0; color: #617785; font-size: 10px; }
 .schedule-section { margin-top: 33px; }
 .schedule-title { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 14px; }
 .schedule-title h2 { font-size: 19px; }
@@ -684,6 +717,14 @@ tbody tr:hover { background: #f7fafc; }
   .preview-actions { flex-wrap: wrap; justify-content: stretch; }
   .preview-actions > span { flex-basis: 100%; margin-bottom: 4px; }
   .preview-actions button { flex: 1; padding-inline: 6px; font-size: 10px; }
+  .gaeb-panel { padding: 16px 13px; }
+  .gaeb-current-heading { flex-direction: column; }
+  .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto; gap: 7px; padding: 8px; }
+  .gaeb-entry-primary { grid-template-columns: 67px minmax(0,1fr); gap: 3px; }
+  .gaeb-ordinal { font-size: 7px; }
+  .gaeb-entry-label { font-size: 9px; }
+  .gaeb-short-text, .gaeb-long-text { margin-left: 19px; }
+  .gaeb-quantity { min-width: 65px; flex-direction: column; align-items: flex-end; gap: 1px; }
   .schedule-section { margin-top: 26px; }
   .schedule-title { align-items: flex-start; }
   .schedule-title h2 { font-size: 17px; }
