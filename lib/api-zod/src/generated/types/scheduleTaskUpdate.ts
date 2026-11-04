@@ -5,6 +5,7 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
+import type { BreakdownStructureInput } from './breakdownStructureInput';
 
 export interface ScheduleTaskUpdate {
   /**
@@ -33,4 +34,6 @@ export interface ScheduleTaskUpdate {
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
+  wbsStructure?: BreakdownStructureInput;
+  lbsStructure?: BreakdownStructureInput;
 }

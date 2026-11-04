@@ -337,6 +337,10 @@ components:
           type: ["string", "null"]
         lbsNodeId:
           type: ["string", "null"]
+        wbsStructure:
+          $ref: "#/components/schemas/BreakdownStructureInput"
+        lbsStructure:
+          $ref: "#/components/schemas/BreakdownStructureInput"
       required: [name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId]
     BreakdownNode:
       type: object

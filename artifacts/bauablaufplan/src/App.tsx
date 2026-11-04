@@ -643,36 +643,33 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
     else delete nextWbs[editingTask.uid];
     if (editLbsAssignment) nextLbs[editingTask.uid] = editLbsAssignment;
     else delete nextLbs[editingTask.uid];
-    setWbsAssignments(nextWbs);
-    setLbsAssignments(nextLbs);
     setEditTaskError('');
     try {
-      if (dirty.wbs || editWbsAssignment !== (editingTask.wbsNodeId ?? '')) {
-        const savedWbs = await saveMutation.mutateAsync({
-          projectId, kind: 'wbs',
-          data: { nodes: wbs, assignments: nextWbs },
-        });
-        applySaved('wbs', savedWbs);
-      }
-      if (dirty.lbs || editLbsAssignment !== (editingTask.lbsNodeId ?? '')) {
-        const savedLbs = await saveMutation.mutateAsync({
-          projectId, kind: 'lbs',
-          data: { nodes: lbs, assignments: nextLbs },
-        });
-        applySaved('lbs', savedLbs);
-      }
       const updatedPlan = await updateTaskMutation.mutateAsync({
         projectId,
         taskUid: editingTask.uid,
-        data: taskPayload.data,
+        data: {
+          ...taskPayload.data,
+          ...(dirty.wbs
+            ? { wbsStructure: { nodes: wbs, assignments: nextWbs } }
+            : {}),
+          ...(dirty.lbs
+            ? { lbsStructure: { nodes: lbs, assignments: nextLbs } }
+            : {}),
+        },
       });
       qc.setQueryData(getGetProjectPlanQueryKey(projectId), updatedPlan);
+      setWbs(updatedPlan.wbsNodes);
+      setLbs(updatedPlan.lbsNodes);
+      setWbsAssignments(Object.fromEntries(updatedPlan.tasks.flatMap(task => task.wbsNodeId ? [[task.uid, task.wbsNodeId]] : [])));
+      setLbsAssignments(Object.fromEntries(updatedPlan.tasks.flatMap(task => task.lbsNodeId ? [[task.uid, task.lbsNodeId]] : [])));
+      setDirty({ wbs: false, lbs: false });
       void qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
       void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
       onEditTask(null);
     } catch {
-      setEditTaskError('Die Änderungen konnten nicht vollständig gespeichert werden. Bitte Angaben prüfen und erneut versuchen.');
+      setEditTaskError('Speichern fehlgeschlagen. Bitte aktualisieren Sie den Plan und prüfen Sie den gespeicherten Stand, bevor Sie es erneut versuchen.');
     }
   };
 

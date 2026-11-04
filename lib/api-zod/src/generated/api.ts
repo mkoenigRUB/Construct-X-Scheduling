@@ -334,6 +334,18 @@ export const updateProjectTaskBodyPercentCompleteMax = 100;
 
 export const updateProjectTaskBodyPredecessorUidsMax = 500;
 
+export const updateProjectTaskBodyWbsStructureNodesItemIdMax = 100;
+
+export const updateProjectTaskBodyWbsStructureNodesItemNameMax = 160;
+
+export const updateProjectTaskBodyWbsStructureNodesMax = 500;
+
+export const updateProjectTaskBodyLbsStructureNodesItemIdMax = 100;
+
+export const updateProjectTaskBodyLbsStructureNodesItemNameMax = 160;
+
+export const updateProjectTaskBodyLbsStructureNodesMax = 500;
+
 
 
 export const UpdateProjectTaskBody = zod.object({
@@ -345,7 +357,23 @@ export const UpdateProjectTaskBody = zod.object({
   "isMilestone": zod.boolean(),
   "predecessorUids": zod.array(zod.string()).max(updateProjectTaskBodyPredecessorUidsMax),
   "wbsNodeId": zod.string().nullable(),
-  "lbsNodeId": zod.string().nullable()
+  "lbsNodeId": zod.string().nullable(),
+  "wbsStructure": zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectTaskBodyWbsStructureNodesItemIdMax),
+  "name": zod.string().min(1).max(updateProjectTaskBodyWbsStructureNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})).max(updateProjectTaskBodyWbsStructureNodesMax),
+  "assignments": zod.record(zod.string(), zod.string())
+}).optional(),
+  "lbsStructure": zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectTaskBodyLbsStructureNodesItemIdMax),
+  "name": zod.string().min(1).max(updateProjectTaskBodyLbsStructureNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})).max(updateProjectTaskBodyLbsStructureNodesMax),
+  "assignments": zod.record(zod.string(), zod.string())
+}).optional()
 })
 
 export const updateProjectTaskResponseWbsNodesItemIdMax = 100;

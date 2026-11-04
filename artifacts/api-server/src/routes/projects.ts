@@ -26,7 +26,7 @@ import {
   type BreakdownNode,
 } from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
-import { updateProjectTask } from "../lib/project-task-update";
+import { updateProjectTaskEdit } from "../lib/project-task-edit";
 
 const router: IRouter = Router();
 
@@ -413,12 +413,12 @@ router.patch(
       return;
     }
 
-    const update = updateProjectTask(
+    const update = updateProjectTaskEdit(
       project.tasks,
-      currentTask.uid,
-      body.data,
       project.wbsNodes,
       project.lbsNodes,
+      currentTask.uid,
+      body.data,
     );
     if (!update.ok) {
       res.status(400).json({ error: update.error });
@@ -429,6 +429,8 @@ router.patch(
       .update(projectsTable)
       .set({
         tasks: update.tasks,
+        wbsNodes: update.wbsNodes,
+        lbsNodes: update.lbsNodes,
         startDate: update.startDate,
         finishDate: update.finishDate,
       })

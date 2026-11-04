@@ -179,10 +179,15 @@ test("Task editor saves changes and shows them again after a full page reload", 
       const initialPlan = ${initialJson};
       const storageKey = "bauablaufplan-ui-test-plan";
       window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
+      window.__requestLog = [];
+      window.__failNextTaskSave = true;
       const originalFetch = window.fetch.bind(window);
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === "string" ? input : input.url, location.origin);
         const planPath = "/api/projects/${projectId}";
+        if (init.method && init.method !== "GET") {
+          window.__requestLog.push({ method: init.method, path: url.pathname, body: init.body || null });
+        }
         if (url.pathname === planPath && (!init.method || init.method === "GET")) {
           return Response.json(window.__testPlan);
         }
@@ -204,9 +209,22 @@ test("Task editor saves changes and shows them again after a full page reload", 
         const taskMatch = url.pathname.match(taskPath);
         if (taskMatch && init.method === "PATCH") {
           const body = JSON.parse(String(init.body || "{}"));
+          if (window.__failNextTaskSave) {
+            window.__failNextTaskSave = false;
+            return Response.json({ error: "Simulierter Speicherfehler" }, { status: 500 });
+          }
+          const { wbsStructure, lbsStructure, ...taskProperties } = body;
+          for (const [kind, structure] of [["wbs", wbsStructure], ["lbs", lbsStructure]]) {
+            if (!structure) continue;
+            window.__testPlan[kind === "wbs" ? "wbsNodes" : "lbsNodes"] = structure.nodes;
+            window.__testPlan.tasks = window.__testPlan.tasks.map(task => ({
+              ...task,
+              [kind === "wbs" ? "wbsNodeId" : "lbsNodeId"]: structure.assignments[task.uid] || null,
+            }));
+          }
           window.__testPlan = {
             ...window.__testPlan,
-            tasks: window.__testPlan.tasks.map(task => task.uid === taskMatch[1] ? { ...task, ...body } : task),
+            tasks: window.__testPlan.tasks.map(task => task.uid === taskMatch[1] ? { ...task, ...taskProperties } : task),
           };
           localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
           return Response.json(window.__testPlan);
@@ -252,6 +270,32 @@ test("Task editor saves changes and shows them again after a full page reload", 
       setSelect('[data-testid="select-task-lbs"]', "lbs-1");
       document.querySelector('[data-testid="checkbox-predecessor-b"]').click();
     })()`);
+    await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[role="alert"]')?.textContent.includes("Speichern fehlgeschlagen")`,
+      "the failed save warning",
+    );
+    const failedSaveState = await evaluate<{
+      name: string;
+      wbs: string | null;
+      lbs: string | null;
+      requests: { method: string; path: string; body: string | null }[];
+    }>(`(() => ({
+      name: window.__testPlan.tasks[0].name,
+      wbs: window.__testPlan.tasks[0].wbsNodeId,
+      lbs: window.__testPlan.tasks[0].lbsNodeId,
+      requests: window.__requestLog,
+    }))()`);
+    assert.equal(failedSaveState.name, "Montage");
+    assert.equal(failedSaveState.wbs, null);
+    assert.equal(failedSaveState.lbs, null);
+    assert.equal(failedSaveState.requests.length, 1);
+    assert.equal(failedSaveState.requests[0].method, "PATCH");
+    const failedRequestBody = JSON.parse(failedSaveState.requests[0].body || "{}");
+    assert.equal(failedRequestBody.name, "Montage abgeschlossen");
+    assert.equal(failedRequestBody.wbsNodeId, "psp-1");
+    assert.equal(failedRequestBody.lbsNodeId, "lbs-1");
+
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
     await waitFor(async () => evaluate<boolean>(
       `JSON.parse(localStorage.getItem("bauablaufplan-ui-test-plan") || "{}").tasks?.[0]?.name === "Montage abgeschlossen"`,

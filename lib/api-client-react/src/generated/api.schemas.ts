@@ -69,6 +69,29 @@ export interface ScheduleTask {
   lbsNodeId: string | null;
 }
 
+export interface BreakdownNode {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /** @nullable */
+  parentId: string | null;
+}
+
+export interface BreakdownAssignments {[key: string]: string}
+
+export interface BreakdownStructureInput {
+  /** @maxItems 500 */
+  nodes: BreakdownNode[];
+  assignments: BreakdownAssignments;
+}
+
 export interface ScheduleTaskUpdate {
   /**
      * @minLength 1
@@ -96,24 +119,9 @@ export interface ScheduleTaskUpdate {
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
+  wbsStructure?: BreakdownStructureInput;
+  lbsStructure?: BreakdownStructureInput;
 }
-
-export interface BreakdownNode {
-  /**
-     * @minLength 1
-     * @maxLength 100
-     */
-  id: string;
-  /**
-     * @minLength 1
-     * @maxLength 160
-     */
-  name: string;
-  /** @nullable */
-  parentId: string | null;
-}
-
-export interface BreakdownAssignments {[key: string]: string}
 
 export type BreakdownStructureKind = typeof BreakdownStructureKind[keyof typeof BreakdownStructureKind];
 
@@ -125,12 +133,6 @@ export const BreakdownStructureKind = {
 
 export interface BreakdownStructure {
   kind: BreakdownStructureKind;
-  /** @maxItems 500 */
-  nodes: BreakdownNode[];
-  assignments: BreakdownAssignments;
-}
-
-export interface BreakdownStructureInput {
   /** @maxItems 500 */
   nodes: BreakdownNode[];
   assignments: BreakdownAssignments;
