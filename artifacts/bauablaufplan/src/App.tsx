@@ -17,6 +17,8 @@ import {
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
+import { getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
+import { buildTaskEditorPayload } from '@/lib/task-editor';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -191,39 +193,27 @@ function PlanView({ tasks, onEditTask }: { tasks: ScheduleTask[]; onEditTask: (t
     ...tick,
     showLabel: labeledIndexes.has(index),
   }));
-  const summaryStack: Array<{ uid: string; level: number }> = [];
   const summaryUidsWithChildren = new Set<string>();
-  const visibleTasks: ScheduleTask[] = [];
+  const summaryStack: Array<{ uid: string; level: number }> = [];
   for (const task of sorted) {
     const level = Math.max(1, task.outlineLevel);
     while (summaryStack.length && summaryStack[summaryStack.length - 1].level >= level) summaryStack.pop();
     if (summaryStack.length) summaryUidsWithChildren.add(summaryStack[summaryStack.length - 1].uid);
-    const hiddenByCollapsedParent = summaryStack.some(summary => collapsedSummaryUids.has(summary.uid));
-    if (!hiddenByCollapsedParent) visibleTasks.push(task);
     if (task.isSummary) summaryStack.push({ uid: task.uid, level });
   }
+  const visibleTasks = getVisibleGanttTasks(sorted, collapsedSummaryUids);
   const taskPositions = new Map(sorted.map(task => {
     const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
     const finish = task.finishDate ? new Date(task.finishDate).getTime() : start + 86400000;
     const { left, width } = getGanttBarPosition(start, finish, timeline, task.isMilestone ? 0 : 1.3);
     return [task.uid, { left, right: Math.min(100, left + width) }] as const;
   }));
-  const visibleTaskIndexes = new Map(visibleTasks.map((task, index) => [task.uid, index]));
-  const dependencyEdges = visibleTasks.flatMap((successor, successorIndex) =>
-    successor.predecessorUids.flatMap(predecessorUid => {
-      const predecessorIndex = visibleTaskIndexes.get(predecessorUid);
-      const predecessor = tasks.find(task => task.uid === predecessorUid);
-      const predecessorPosition = taskPositions.get(predecessorUid);
-      const successorPosition = taskPositions.get(successor.uid);
-      if (predecessorIndex === undefined || !predecessor || !predecessorPosition || !successorPosition) return [];
-      return [{
-        key: `${predecessorUid}-${successor.uid}`,
-        x1: (predecessor.isMilestone ? predecessorPosition.left : predecessorPosition.right) * ganttAxisGeometry.width / 100,
-        y1: predecessorIndex * GANTT_ROW_HEIGHT + GANTT_ROW_HEIGHT / 2,
-        x2: successorPosition.left * ganttAxisGeometry.width / 100,
-        y2: successorIndex * GANTT_ROW_HEIGHT + GANTT_ROW_HEIGHT / 2,
-      }];
-    }),
+  const dependencyEdges = getGanttDependencyEdges(
+    tasks,
+    visibleTasks,
+    taskPositions,
+    ganttAxisGeometry.width,
+    GANTT_ROW_HEIGHT,
   );
   const openTask = (task: ScheduleTask) => {
     setSelectedUid(task.uid);
@@ -630,15 +620,20 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
   const saveTask = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingTask) return;
-    const durationValue = editDurationDays.trim() ? Number(editDurationDays) : null;
-    const progressValue = Number(editPercentComplete);
-    if (
-      (durationValue !== null && (!Number.isFinite(durationValue) || durationValue < 0)) ||
-      !Number.isInteger(progressValue) ||
-      progressValue < 0 ||
-      progressValue > 100
-    ) {
-      setEditTaskError('Bitte prüfen Sie Dauer und Fortschritt.');
+    const taskPayload = buildTaskEditorPayload({
+      name: editTaskName,
+      startDate: editStartDate,
+      finishDate: editFinishDate,
+      durationDays: editDurationDays,
+      percentComplete: editPercentComplete,
+      isMilestone: editIsMilestone,
+      isSummary: editingTask.isSummary,
+      predecessorUids: editPredecessors,
+      wbsNodeId: editWbsAssignment,
+      lbsNodeId: editLbsAssignment,
+    });
+    if (!taskPayload.ok) {
+      setEditTaskError(taskPayload.error);
       return;
     }
 
@@ -669,17 +664,7 @@ function BreakdownEditor({ projectId, tasks, wbsNodes, lbsNodes, editingTask, on
       const updatedPlan = await updateTaskMutation.mutateAsync({
         projectId,
         taskUid: editingTask.uid,
-        data: {
-          name: editTaskName.trim(),
-          startDate: editStartDate || null,
-          finishDate: editIsMilestone && editStartDate ? editStartDate : editFinishDate || null,
-          durationDays: editIsMilestone ? 0 : durationValue,
-          percentComplete: progressValue,
-          isMilestone: editingTask.isSummary ? false : editIsMilestone,
-          predecessorUids: editPredecessors,
-          wbsNodeId: editWbsAssignment || null,
-          lbsNodeId: editLbsAssignment || null,
-        },
+        data: taskPayload.data,
       });
       qc.setQueryData(getGetProjectPlanQueryKey(projectId), updatedPlan);
       void qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });

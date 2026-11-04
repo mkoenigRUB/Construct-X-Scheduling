@@ -1,0 +1,331 @@
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+type CdpMessage = { id?: number; result?: unknown; error?: { message: string } };
+
+const projectId = "00000000-0000-4000-8000-000000000001";
+
+function task(uid: string, name: string, outlineLevel: number) {
+  return {
+    uid,
+    id: uid,
+    outlineNumber: uid,
+    outlineLevel,
+    name,
+    startDate: "2026-01-01",
+    finishDate: "2026-01-02",
+    durationDays: 1,
+    percentComplete: 0,
+    isMilestone: false,
+    isSummary: false,
+    predecessorUids: [],
+    wbsNodeId: null,
+    lbsNodeId: null,
+  };
+}
+
+async function getPort(): Promise<number> {
+  const server = net.createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Could not reserve a local port");
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => error ? reject(error) : resolve()),
+  );
+  return address.port;
+}
+
+async function waitFor<T>(
+  read: () => Promise<T>,
+  predicate: (value: T) => boolean,
+  description: string,
+  timeoutMs = 20_000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let lastValue: T | undefined;
+  while (Date.now() < deadline) {
+    try {
+      lastValue = await read();
+      if (predicate(lastValue)) return lastValue;
+    } catch {
+      // The app or browser may still be starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for ${description}. Last value: ${String(lastValue)}`);
+}
+
+test("Task editor saves changes and shows them again after a full page reload", { timeout: 90_000 }, async () => {
+  const chromePath = process.env.CHROME_BIN || "/repl/tools/bin/chromium";
+  const userDataDir = await mkdtemp(path.join(os.tmpdir(), "bauablaufplan-ui-test-"));
+  const webPort = await getPort();
+  const debugPort = await getPort();
+  const initialPlan = {
+    project: {
+      id: projectId,
+      name: "UI-Testprojekt",
+      projectCode: "UI-TEST",
+      location: null,
+      taskCount: 2,
+      startDate: "2026-01-01",
+      finishDate: "2026-01-02",
+      sourceFileName: "test.xml",
+      importedAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+    tasks: [task("a", "Montage", 1), task("b", "Abnahme", 1)],
+    wbsNodes: [{ id: "psp-1", name: "Rohbau", parentId: null }],
+    lbsNodes: [{ id: "lbs-1", name: "Gebäude A", parentId: null }],
+  };
+  const children: ChildProcess[] = [];
+  let socket: WebSocket | undefined;
+  let chromeLog = "";
+  let cdpSequence = 0;
+  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+
+  const send = (method: string, params: Record<string, unknown> = {}) => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error("Chromium debugging connection is closed"));
+    }
+    const id = ++cdpSequence;
+    const result = new Promise<unknown>((resolve, reject) => pending.set(id, { resolve, reject }));
+    socket.send(JSON.stringify({ id, method, params }));
+    return result;
+  };
+
+  const evaluate = async <T>(expression: string): Promise<T> => {
+    const response = await send("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    }) as { result?: { value?: T }; exceptionDetails?: { text?: string } };
+    if (response.exceptionDetails) {
+      throw new Error(JSON.stringify(response.exceptionDetails) || "Browser evaluation failed");
+    }
+    return response.result?.value as T;
+  };
+
+  const waitForBrowser = (expression: string, description: string) =>
+    waitFor(() => evaluate<boolean>(expression), Boolean, description);
+
+  try {
+    const webEntry = fileURLToPath(new URL("../../node_modules/.bin/vite", import.meta.url));
+    const webServer = spawn(webEntry, [
+      "--config",
+      "vite.config.ts",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(webPort),
+    ], {
+      cwd: process.cwd(),
+      env: { ...process.env, PORT: String(webPort), BASE_PATH: "/", NODE_ENV: "test" },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    children.push(webServer);
+    webServer.stderr?.on("data", (chunk) => { chromeLog += chunk.toString(); });
+
+    await waitFor(async () => {
+      const response = await fetch(`http://127.0.0.1:${webPort}/`);
+      return response.ok;
+    }, Boolean, "Vite preview server");
+
+    const chrome = spawn(chromePath, [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-gpu",
+      "--disable-dev-shm-usage",
+      "--remote-allow-origins=*",
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      "about:blank",
+    ], { stdio: ["ignore", "ignore", "pipe"] });
+    children.push(chrome);
+    chrome.stderr?.on("data", (chunk) => { chromeLog += chunk.toString(); });
+
+    const version = await waitFor(async () => {
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/version`);
+      return response.ok ? response.json() as Promise<{ webSocketDebuggerUrl: string }> : null;
+    }, (value): value is { webSocketDebuggerUrl: string } => Boolean(value?.webSocketDebuggerUrl), "Chromium DevTools endpoint");
+    assert.ok(version.webSocketDebuggerUrl);
+
+    const targetResponse = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: "PUT" });
+    assert.equal(targetResponse.ok, true, "Chromium should create a page target");
+    const target = await targetResponse.json() as { webSocketDebuggerUrl: string };
+    socket = new WebSocket(target.webSocketDebuggerUrl);
+    await once(socket, "open");
+    socket.addEventListener("message", (event) => {
+      const message = JSON.parse(String(event.data)) as CdpMessage;
+      if (message.id === undefined) return;
+      const waiting = pending.get(message.id);
+      if (!waiting) return;
+      pending.delete(message.id);
+      if (message.error) waiting.reject(new Error(message.error.message));
+      else waiting.resolve(message.result);
+    });
+
+    await send("Page.enable");
+    await send("Runtime.enable");
+    const initialJson = JSON.stringify(initialPlan);
+    const mockScript = `
+      const initialPlan = ${initialJson};
+      const storageKey = "bauablaufplan-ui-test-plan";
+      window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = async (input, init = {}) => {
+        const url = new URL(typeof input === "string" ? input : input.url, location.origin);
+        const planPath = "/api/projects/${projectId}";
+        if (url.pathname === planPath && (!init.method || init.method === "GET")) {
+          return Response.json(window.__testPlan);
+        }
+        if (url.pathname === planPath + "/structures/wbs" || url.pathname === planPath + "/structures/lbs") {
+          const kind = url.pathname.endsWith("/wbs") ? "wbs" : "lbs";
+          const body = JSON.parse(String(init.body || "{}"));
+          window.__testPlan = {
+            ...window.__testPlan,
+            [kind === "wbs" ? "wbsNodes" : "lbsNodes"]: body.nodes,
+            tasks: window.__testPlan.tasks.map(task => ({
+              ...task,
+              [kind === "wbs" ? "wbsNodeId" : "lbsNodeId"]: body.assignments[task.uid] || null,
+            })),
+          };
+          localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
+          return Response.json({ kind, nodes: body.nodes, assignments: body.assignments });
+        }
+        const taskPath = new RegExp("^" + planPath + "/tasks/([^/]+)$");
+        const taskMatch = url.pathname.match(taskPath);
+        if (taskMatch && init.method === "PATCH") {
+          const body = JSON.parse(String(init.body || "{}"));
+          window.__testPlan = {
+            ...window.__testPlan,
+            tasks: window.__testPlan.tasks.map(task => task.uid === taskMatch[1] ? { ...task, ...body } : task),
+          };
+          localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
+          return Response.json(window.__testPlan);
+        }
+        return originalFetch(input, init);
+      };
+    `;
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: mockScript });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", {
+      url: `http://127.0.0.1:${webPort}/projects/${projectId}`,
+    });
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-task-a"]') !== null`,
+      "the project schedule",
+    );
+    await evaluate(`document.querySelector('[data-testid="gantt-task-a"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-task-editor"]') !== null`,
+      "the task editor dialog",
+    );
+
+    await evaluate(`(() => {
+      const setInput = (selector, value) => {
+        const input = document.querySelector(selector);
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const setSelect = (selector, value) => {
+        const select = document.querySelector(selector);
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+        setter.call(select, value);
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      setInput('[data-testid="input-task-name"]', "Montage abgeschlossen");
+      setInput('[data-testid="input-task-start-date"]', "2026-03-10");
+      setInput('[data-testid="input-task-finish-date"]', "2026-03-25");
+      setInput('[data-testid="input-task-duration"]', "15.5");
+      setInput('[data-testid="input-task-progress"]', "75");
+      setSelect('[data-testid="select-task-psp"]', "psp-1");
+      setSelect('[data-testid="select-task-lbs"]', "lbs-1");
+      document.querySelector('[data-testid="checkbox-predecessor-b"]').click();
+    })()`);
+    await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
+    await waitFor(async () => evaluate<boolean>(
+      `JSON.parse(localStorage.getItem("bauablaufplan-ui-test-plan") || "{}").tasks?.[0]?.name === "Montage abgeschlossen"`,
+    ), Boolean, "the editor save request");
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-task-editor"]') === null`,
+      "the editor to close after saving",
+    );
+
+    const reloadComplete = new Promise<void>((resolve) => {
+      const onMessage = (event: MessageEvent) => {
+        const message = JSON.parse(String(event.data)) as { method?: string };
+        if (message.method !== "Page.loadEventFired") return;
+        socket?.removeEventListener("message", onMessage);
+        resolve();
+      };
+      socket?.addEventListener("message", onMessage);
+    });
+    await send("Page.reload", { ignoreCache: true });
+    await reloadComplete;
+    await waitForBrowser(
+      `document.readyState === "complete" && document.querySelector('[data-testid="gantt-task-a"]') !== null`,
+      "the reloaded schedule",
+    );
+    await evaluate(`document.querySelector('[data-testid="gantt-task-a"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-task-editor"]') !== null`,
+      "the reloaded task editor",
+    );
+    const values = await evaluate<{
+      name: string;
+      startDate: string;
+      finishDate: string;
+      duration: string;
+      progress: string;
+      wbs: string;
+      lbs: string;
+      predecessor: boolean;
+    }>(`(() => ({
+      name: document.querySelector('[data-testid="input-task-name"]').value,
+      startDate: document.querySelector('[data-testid="input-task-start-date"]').value,
+      finishDate: document.querySelector('[data-testid="input-task-finish-date"]').value,
+      duration: document.querySelector('[data-testid="input-task-duration"]').value,
+      progress: document.querySelector('[data-testid="input-task-progress"]').value,
+      wbs: document.querySelector('[data-testid="select-task-psp"]').value,
+      lbs: document.querySelector('[data-testid="select-task-lbs"]').value,
+      predecessor: document.querySelector('[data-testid="checkbox-predecessor-b"]').checked,
+    }))()`);
+    assert.deepEqual(values, {
+      name: "Montage abgeschlossen",
+      startDate: "2026-03-10",
+      finishDate: "2026-03-25",
+      duration: "15.5",
+      progress: "75",
+      wbs: "psp-1",
+      lbs: "lbs-1",
+      predecessor: true,
+    }, chromeLog);
+  } finally {
+    socket?.close();
+    for (const child of children.reverse()) {
+      if (child.exitCode !== null || child.signalCode !== null) continue;
+      const exited = once(child, "exit");
+      child.kill("SIGTERM");
+      const didExit = await Promise.race([
+        exited.then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3_000)),
+      ]);
+      if (!didExit) {
+        const killed = once(child, "exit");
+        child.kill("SIGKILL");
+        await killed;
+      }
+    }
+    await rm(userDataDir, { recursive: true, force: true });
+  }
+});
