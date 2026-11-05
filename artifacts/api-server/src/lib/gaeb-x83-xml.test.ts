@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GaebX83Error, parseGaebX83Xml } from "./gaeb-x83-xml.ts";
 
@@ -126,4 +127,24 @@ test("returns blocking validation issues for missing ordinals and invalid quanti
   const result = parseGaebX83Xml(malformedPosition);
   assert.ok(result.issues.some((issue) => issue.code === "missing_ordinal_number" && issue.severity === "error"));
   assert.ok(result.issues.some((issue) => issue.code === "invalid_quantity" && issue.severity === "error"));
+});
+
+test("parses the official BVBS GAEB 3.3 construction-execution X83 test file", async () => {
+  const xml = await readFile(
+    new URL("./fixtures/bvbs-gaeb-3-3-bauausfuehrung-v04-04-2024.x83", import.meta.url),
+    "utf8",
+  );
+  const result = parseGaebX83Xml(xml);
+  const headings = result.document.entries.filter((entry) => entry.kind === "heading");
+  const positions = result.document.entries.filter((entry) => entry.kind === "position");
+
+  assert.equal(result.document.version, "3.3");
+  assert.equal(result.document.phase, "83");
+  assert.ok(headings.length > 0, "certification fixture should contain LV titles");
+  assert.ok(positions.length > 0, "certification fixture should contain positions");
+  assert.equal(result.issues.filter((issue) => issue.severity === "error").length, 0);
+  assert.ok(
+    result.issues.some((issue) => issue.code === "duplicate_ordinal_number" && issue.severity === "warning"),
+    "the certification fixture deliberately contains repeated ordinals",
+  );
 });

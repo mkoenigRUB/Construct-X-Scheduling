@@ -85,6 +85,49 @@ test("Task editor saves changes and shows them again after a full page reload", 
     tasks: [task("a", "Montage", 1), task("b", "Abnahme", 1)],
     wbsNodes: [{ id: "psp-1", name: "Rohbau", parentId: null }],
     lbsNodes: [{ id: "lbs-1", name: "Gebäude A", parentId: null }],
+    gaebDocument: {
+      version: "3.3",
+      schemaDate: "2024-04-04",
+      phase: "83",
+      projectName: "Test-Leistungsverzeichnis",
+      projectNumber: null,
+      currency: "EUR",
+      openingDate: null,
+      constructionStartDate: null,
+      constructionFinishDate: null,
+      entries: [
+        {
+          id: "bvbs-heading",
+          parentId: null,
+          depth: 0,
+          sortOrder: 0,
+          kind: "heading",
+          ordinalNumber: "01",
+          label: "Baustelleneinrichtung",
+          shortText: "Baustelleneinrichtung",
+          longText: null,
+          quantity: null,
+          unit: null,
+          positionType: null,
+        },
+        {
+          id: "bvbs-position",
+          parentId: "bvbs-heading",
+          depth: 1,
+          sortOrder: 1,
+          kind: "position",
+          ordinalNumber: "01.0010",
+          label: "Einrichten der Baustelle",
+          shortText: "Einrichten der Baustelle",
+          longText: "Langtext der Testposition",
+          quantity: 1,
+          unit: "psch",
+          positionType: "standard",
+        },
+      ],
+    },
+    gaebSourceFileName: "bvbs-test.x83",
+    gaebImportedAt: "2026-01-01T00:00:00.000Z",
   };
   const children: ChildProcess[] = [];
   let socket: WebSocket | undefined;
@@ -248,6 +291,25 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await waitForBrowser(
       `document.querySelector('[data-testid="gantt-task-a"]') !== null`,
       "the project schedule",
+    );
+    await waitForBrowser(
+      `document.querySelector('[data-testid="saved-gaeb-tree"]') !== null`,
+      "the saved GAEB hierarchy",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') !== null`),
+      false,
+      "the LV should start with its top-level title collapsed",
+    );
+    await evaluate(`document.querySelector('[data-testid="saved-gaeb-tree-toggle-all"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') !== null`,
+      "the expanded GAEB position",
+    );
+    await evaluate(`document.querySelector('[data-testid="gaeb-toggle-bvbs-heading"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') === null`,
+      "the collapsed GAEB position",
     );
     await evaluate(`document.querySelector('[data-testid="gantt-task-a"]').click()`);
     await waitForBrowser(

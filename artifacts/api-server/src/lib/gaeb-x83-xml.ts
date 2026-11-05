@@ -229,9 +229,9 @@ export function parseGaebX83Xml(xml: string): ParsedGaebX83 {
     ) {
       if (ordinals.has(value.ordinalNumber)) {
         issues.push({
-          severity: "error",
+          severity: "warning",
           code: "duplicate_ordinal_number",
-          message: `Die Ordnungszahl „${value.ordinalNumber}“ kommt mehrfach vor.`,
+          message: `Die Ordnungszahl „${value.ordinalNumber}“ kommt mehrfach vor. Die Positionen bleiben über ihre jeweilige Hierarchie unterscheidbar.`,
         });
       }
       ordinals.add(value.ordinalNumber);

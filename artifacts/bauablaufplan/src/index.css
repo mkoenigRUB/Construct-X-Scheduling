@@ -446,11 +446,21 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-panel { padding: 19px 21px 20px; margin-top: 14px; }
 .gaeb-validation-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #efcfca; border-radius: 3px; color: #873930; background: #fff8f7; font-size: 9px; }
 .gaeb-preview-tree { margin-top: 14px; border: 1px solid #e2ebf0; border-radius: 3px; overflow: hidden; }
-.gaeb-current { border-top: 1px solid #e5edf1; margin-top: 22px; padding-top: 19px; }
-.gaeb-current-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
-.gaeb-current-heading h3 { margin: 4px 0 2px; color: #123d59; font-family: var(--app-font-serif); font-size: 16px; }
-.gaeb-current-heading p { margin: 0; color: #617785; font-size: 9px; }
-.gaeb-current-count { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #d8e6ed; border-radius: 3px; color: #315f7b; background: #f7fbfd; font-size: 9px; white-space: nowrap; }
+.gaeb-structure .structure-icon { color: #07517c; background: #eef5f8; }
+.gaeb-structure-meta { justify-content: flex-start; gap: 18px; margin-top: 12px; min-height: 35px; padding-bottom: 7px; }
+.gaeb-structure-source { margin: 7px 0; overflow-wrap: anywhere; color: #687e8b; font-size: 8px; line-height: 1.45; }
+.gaeb-structure-empty { min-height: 90px; padding: 10px; text-align: center; flex-direction: column; }
+.gaeb-tree-shell { min-width: 0; border: 1px solid #e2ebf0; border-radius: 3px; overflow: hidden; }
+.gaeb-tree-shell .gaeb-tree-toolbar { min-height: 34px; padding: 7px 9px; font-size: 9px; }
+.gaeb-tree-shell .gaeb-tree-toolbar button { font-size: 8px; white-space: nowrap; }
+.gaeb-tree-shell .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto; gap: 5px; padding: 7px 8px; }
+.gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: minmax(56px,72px) minmax(0,1fr); gap: 3px; }
+.gaeb-tree-shell .gaeb-ordinal { font-size: 7px; }
+.gaeb-tree-shell .gaeb-entry-label { font-size: 9px; }
+.gaeb-tree-shell .gaeb-short-text, .gaeb-tree-shell .gaeb-long-text { margin-left: 20px; }
+.gaeb-tree-shell .gaeb-quantity { min-width: 52px; gap: 3px; font-size: 8px; }
+.gaeb-tree-shell .gaeb-quantity small { font-size: 7px; }
+.gaeb-empty { margin: 10px; color: #617785; font-size: 9px; }
 .gaeb-tree-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2ebf0; color: #456174; font-size: 10px; }
 .gaeb-tree-toolbar button { border: 0; padding: 3px 0; color: #005184; background: transparent; font-size: 9px; font-weight: 700; cursor: pointer; }
 .gaeb-entry-list { background: #fff; }
@@ -605,7 +615,7 @@ tbody tr:hover { background: #f7fafc; }
 .breakdown-section { margin-top: 34px; }
 .breakdown-title { margin-bottom: 15px; }
 .structure-count { color: #47677b; background: #eaf3f7; border: 1px solid #d5e5ed; padding: 7px 9px; font: 9px var(--app-font-mono); white-space: nowrap; }
-.structure-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 15px; }
+.structure-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 15px; }
 .structure-card { min-width: 0; padding: 17px; border: 1px solid #d8e5ec; border-radius: 5px; background: linear-gradient(145deg,#fff 0%,#fbfdfe 100%); box-shadow: 0 3px 9px rgba(22,62,83,.025); }
 .structure-card-head { display: flex; align-items: flex-start; gap: 11px; }
 .structure-icon { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; color: #07517c; background: #eaf4f8; border: 1px solid #dcebf1; border-radius: 4px; }
@@ -669,6 +679,7 @@ tbody tr:hover { background: #f7fafc; }
   .milestone-panel { min-height: auto; }
   .milestone-list { display: grid; grid-template-columns: 1fr 1fr; }
   .milestone-item:nth-child(2) { border-top: 0; }
+  .structure-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 767px) {
   .sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-102%); transition: transform .2s; width: min(290px,84vw); height: 100dvh; box-shadow: 10px 0 35px rgba(16,48,68,.12); }
@@ -718,7 +729,7 @@ tbody tr:hover { background: #f7fafc; }
   .preview-actions > span { flex-basis: 100%; margin-bottom: 4px; }
   .preview-actions button { flex: 1; padding-inline: 6px; font-size: 10px; }
   .gaeb-panel { padding: 16px 13px; }
-  .gaeb-current-heading { flex-direction: column; }
+  .structure-gaeb .gaeb-structure-meta { flex-wrap: wrap; }
   .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto; gap: 7px; padding: 8px; }
   .gaeb-entry-primary { grid-template-columns: 67px minmax(0,1fr); gap: 3px; }
   .gaeb-ordinal { font-size: 7px; }

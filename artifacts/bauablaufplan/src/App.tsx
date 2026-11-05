@@ -7,7 +7,7 @@ import {
   useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
   useListProjects, usePreviewProjectImport, getGetDashboardSummaryQueryKey,
   getGetProjectPlanQueryKey, getListProjectsQueryKey,
-  type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode,
+   type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode, type GaebDocument,
 } from '@workspace/api-client-react';
 import {
   Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
@@ -17,6 +17,7 @@ import {
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { GaebImportPanel } from '@/components/gaeb-import-panel';
+import { GaebStructureCard } from '@/components/gaeb-structure-card';
 import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
 import { getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
@@ -453,12 +454,16 @@ function collapsedTopLevelNodes(nodes: BreakdownNode[]): Set<string> {
     .map(node => node.id));
 }
 
-function BreakdownEditor({ projectId, scheduleRevision, tasks, wbsNodes, lbsNodes, editingTask, onEditTask }: {
+function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt, editingTask, onEditTask }: {
   projectId: string;
+  projectName: string;
   scheduleRevision: string;
   tasks: ScheduleTask[];
   wbsNodes: BreakdownNode[];
   lbsNodes: BreakdownNode[];
+  gaebDocument: GaebDocument | null;
+  gaebSourceFileName: string | null;
+  gaebImportedAt: string | null;
   editingTask: ScheduleTask | null;
   onEditTask: (task: ScheduleTask | null) => void;
 }) {
@@ -703,10 +708,16 @@ function BreakdownEditor({ projectId, scheduleRevision, tasks, wbsNodes, lbsNode
   };
 
   return <section className="breakdown-section">
-    <div className="schedule-title breakdown-title"><div><div className="eyebrow">PROJEKTSTRUKTUR</div><h2>Projektstruktur & Ortsstruktur</h2><p>Ordnen Sie das Projekt nach Arbeitspaketen und Ausführungsorten. Vorgangszuordnungen bearbeiten Sie im jeweiligen Vorgangs-Editor.</p></div><span className="structure-count">{tasks.length} Vorgänge</span></div>
+    <div className="schedule-title breakdown-title"><div><div className="eyebrow">PROJEKT- UND LEISTUNGSSTRUKTUR</div><h2>Projektstrukturen & Leistungsverzeichnis</h2><p>PSP, Ortsstrukturplan und GAEB-Leistungsverzeichnis in einer gemeinsamen Übersicht.</p></div><span className="structure-count">{tasks.length} Vorgänge</span></div>
     <div className="structure-columns">
       {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
       {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
+      <GaebStructureCard
+        projectName={projectName}
+        document={gaebDocument}
+        sourceFileName={gaebSourceFileName}
+        importedAt={gaebImportedAt}
+      />
     </div>
     <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending && !updateTaskMutation.isPending) onEditTask(null); }}>
       <DialogContent className="dialog-card task-editor-dialog" data-testid="dialog-task-editor">
@@ -782,8 +793,8 @@ function ProjectDetail() {
     <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span>}/>
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
     <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision}/>
-      <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} importedAt={gaebImportedAt}/>
-      <BreakdownEditor key={projectId} projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} editingTask={editingTask} onEditTask={setEditingTask}/>
+       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName}/>
+      <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask}/>
      <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
   </>;
 }

@@ -1,2 +1,3 @@
 - [Gantt-Abhängigkeiten](gantt-dependency-arrow-semantics.md) — Pfeile zeigen derzeit vom Vorgängerende zum Vorgangsbeginn; Beziehungstypen und Verzögerungen sind nicht modelliert.
 - [Headless-Browsertests](headless-browser-tests.md) — Vite-Launcher direkt starten und nach einem Reload auf das Ladeereignis warten, bevor DOM-Interaktionen beginnen.
+- [GAEB-LV-Anzeige](gaeb-lv-display.md) — Offizielle BVBS-X83-Prüfdaten enthalten doppelte Ordnungszahlen; im LV erhalten sie Warnungen statt Importblockaden.
