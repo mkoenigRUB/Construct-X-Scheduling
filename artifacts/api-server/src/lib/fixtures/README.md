@@ -8,3 +8,8 @@ Original download: https://www.bvbs.de/wp-content/uploads/2024/05/Pruefdatei-GAE
 
 Use this file only as a parser and hierarchy regression fixture; do not seed it
 into any user's project data.
+
+`campuslabor-msproject-test-lv.x83` is a generated test LV based on the
+Musterprojekt – Campuslabor schedule and its PSP/LBS names. It is intentionally
+imported into that test project. Its quantities are partly estimates and the
+file is not suitable as a tender or billing document.

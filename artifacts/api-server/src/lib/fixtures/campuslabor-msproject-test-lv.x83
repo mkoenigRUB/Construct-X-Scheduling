@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA83/3.3">
+  <GAEBInfo>
+    <Version>3.3</Version>
+    <VersDate>2021-05</VersDate>
+    <Date>2026-11-05</Date>
+    <ProgSystem>RUB Projektservice – Test-LV-Generator</ProgSystem>
+    <ProgName>Campuslabor</ProgName>
+  </GAEBInfo>
+  <PrjInfo>
+    <NamePrj>Musterprojekt – Campuslabor</NamePrj>
+    <LblPrj>DEMO-01 · Innenausbau Campuslabor, Bochum</LblPrj>
+    <PrjID>DEMO-01</PrjID>
+    <Cur>EUR</Cur>
+    <CurLbl>Euro</CurLbl>
+  </PrjInfo>
+  <Award>
+    <DP>83</DP>
+    <AwardInfo>
+      <Cur>EUR</Cur>
+      <CnstStart>2027-02-01</CnstStart>
+      <CnstEnd>2027-05-19</CnstEnd>
+    </AwardInfo>
+    <BoQ ID="CAMPUSLABOR-TEST-LV">
+      <BoQInfo>
+        <Name>Innenausbau Campuslabor</Name>
+        <LblBoQ>Test-Leistungsverzeichnis nach Rahmenterminplan</LblBoQ>
+        <Date>2026-11-05</Date>
+        <OutlCompl>AllTxt</OutlCompl>
+        <BoQBkdn><Type>BoQLevel</Type><Length>2</Length><Num>Yes</Num></BoQBkdn>
+        <BoQBkdn><Type>BoQLevel</Type><Length>2</Length><Num>Yes</Num></BoQBkdn>
+        <BoQBkdn><Type>BoQLevel</Type><Length>2</Length><Num>Yes</Num></BoQBkdn>
+        <BoQBkdn><Type>Item</Type><Length>4</Length><Num>Yes</Num></BoQBkdn>
+      </BoQInfo>
+      <BoQBody>
+        <Remark ID="CAMPUSLABOR-HINWEIS">
+          <Description>
+            <CompleteText>
+              <OutlineText><OutlTxt><TextOutlTxt><p><span>Test-LV zum Prüfen des GAEB-Imports und der LV-Hierarchie. Mengen sind teilweise aus den Flächenangaben des Rahmenterminplans abgeleitet; pauschale Mengen von 1 psch sind Platzhalter. Keine Ausschreibungs- oder Abrechnungsgrundlage.</span></p></TextOutlTxt></OutlTxt></OutlineText>
+            </CompleteText>
+          </Description>
+        </Remark>
+        <BoQCtgy ID="C01" RNoPart="01">
+          <LblTx><p><span>Campuslabor – Innenausbau (Test-LV)</span></p></LblTx>
+          <BoQBody>
+            <BoQCtgy ID="C0101" RNoPart="01">
+              <LblTx><p><span>Planung und Freigaben</span></p></LblTx>
+              <BoQBody>
+                <BoQCtgy ID="C010101" RNoPart="01">
+                  <LblTx><p><span>Ausführungsplanung Innenausbau</span></p></LblTx>
+                  <BoQBody>
+                    <Itemlist>
+                      <Item ID="T0001" RNoPart="0010"><TextItem/><QU/>
+                        <Description><OutlineText><OutlTxt><TextOutlTxt><p><span>Terminplanvorgang 1 – Ausführungsplanung Innenausbau freigegeben</span></p></TextOutlTxt></OutlTxt></OutlineText></Description>
+                      </Item>
+                    </Itemlist>
+                  </BoQBody>
+                </BoQCtgy>
+              </BoQBody>
+            </BoQCtgy>
+            <BoQCtgy ID="C0102" RNoPart="02">
+              <LblTx><p><span>Innenausbau Erdgeschoss – 10 Räume, ca. 500 m² BGF</span></p></LblTx>
+              <BoQBody>
+                <BoQCtgy ID="C010201" RNoPart="01">
+                  <LblTx><p><span>TGA-Rohinstallation und Trassen</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0002" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.1 – Rohinstallation TGA und Trassen – EG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010202" RNoPart="02">
+                  <LblTx><p><span>Innenwände und Trockenbau</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0003" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.2 – Innenwände, Trockenbau und Schließen – EG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010203" RNoPart="03">
+                  <LblTx><p><span>Estrich und Untergrund</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0004" RNoPart="0010"><Qty>500</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.3 – Estrich / Untergrundvorbereitung – EG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Testannahme auf Basis der ca. 500 m² BGF-Angabe für das Erdgeschoss; kein Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                    <Item ID="T0005" RNoPart="0020"><Qty>10</Qty><QU>d</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.4 – Trocknung und Freigabe Bodenuntergrund – EG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>10 Tage gemäß Terminplan. Zeitansatz zur Zuordnung des Vorgangs, keine abrechenbare Menge.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010204" RNoPart="04">
+                  <LblTx><p><span>Bodenbeläge und Doppelboden</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0006" RNoPart="0010"><Qty>140</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.5 – Lieferung und Einbau Doppelboden – EG, Räume E01–E04</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Ca. 140 m² gemäß Terminplanangabe; Testmenge ohne Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                    <Item ID="T0007" RNoPart="0020"><Qty>360</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.6 – Bodenbeläge übrige Räume – EG, Räume E05–E10</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Abgeleitete Testmenge: ca. 500 m² BGF abzüglich ca. 140 m² Doppelboden. Kein Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010205" RNoPart="05">
+                  <LblTx><p><span>Malerarbeiten, Türen und Endmontage</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0008" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.7 – Malerarbeiten, Türen, Endmontage – EG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010206" RNoPart="06">
+                  <LblTx><p><span>Qualitätskontrolle und Teilabnahme</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0009" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 2.8 – Qualitätskontrolle und Teilabnahme – EG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge zur Abbildung des Terminplanvorgangs; nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+              </BoQBody>
+            </BoQCtgy>
+            <BoQCtgy ID="C0103" RNoPart="03">
+              <LblTx><p><span>Innenausbau 1. Obergeschoss – 10 Räume, ca. 500 m² BGF</span></p></LblTx>
+              <BoQBody>
+                <BoQCtgy ID="C010301" RNoPart="01">
+                  <LblTx><p><span>TGA-Rohinstallation und Trassen</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0010" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.1 – Rohinstallation TGA und Trassen – 1. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010302" RNoPart="02">
+                  <LblTx><p><span>Innenwände und Trockenbau</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0011" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.2 – Innenwände, Trockenbau und Schließen – 1. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010303" RNoPart="03">
+                  <LblTx><p><span>Estrich und Untergrund</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0012" RNoPart="0010"><Qty>500</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.3 – Estrich / Untergrundvorbereitung – 1. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Testannahme auf Basis der ca. 500 m² BGF-Angabe für das 1. Obergeschoss; kein Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                    <Item ID="T0013" RNoPart="0020"><Qty>10</Qty><QU>d</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.4 – Trocknung und Freigabe Bodenuntergrund – 1. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>10 Tage gemäß Terminplan. Zeitansatz zur Zuordnung des Vorgangs, keine abrechenbare Menge.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010304" RNoPart="04">
+                  <LblTx><p><span>Bodenbeläge</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0014" RNoPart="0010"><Qty>500</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.5 – Bodenbeläge – 1. OG, alle 10 Räume</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Testannahme auf Basis der ca. 500 m² BGF-Angabe; kein Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010305" RNoPart="05">
+                  <LblTx><p><span>Malerarbeiten, Türen und Endmontage</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0015" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.6 – Malerarbeiten, Türen, Endmontage – 1. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010306" RNoPart="06">
+                  <LblTx><p><span>Qualitätskontrolle und Teilabnahme</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0016" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 11.7 – Qualitätskontrolle und Teilabnahme – 1. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge zur Abbildung des Terminplanvorgangs; nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+              </BoQBody>
+            </BoQCtgy>
+            <BoQCtgy ID="C0104" RNoPart="04">
+              <LblTx><p><span>Innenausbau 2. Obergeschoss – 10 Räume, ca. 500 m² BGF</span></p></LblTx>
+              <BoQBody>
+                <BoQCtgy ID="C010401" RNoPart="01">
+                  <LblTx><p><span>TGA-Rohinstallation und Trassen</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0017" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.1 – Rohinstallation TGA und Trassen – 2. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010402" RNoPart="02">
+                  <LblTx><p><span>Innenwände und Trockenbau</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0018" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.2 – Innenwände, Trockenbau und Schließen – 2. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010403" RNoPart="03">
+                  <LblTx><p><span>Estrich und Untergrund</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0019" RNoPart="0010"><Qty>500</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.3 – Estrich / Untergrundvorbereitung – 2. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Testannahme auf Basis der ca. 500 m² BGF-Angabe für das 2. Obergeschoss; kein Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                    <Item ID="T0020" RNoPart="0020"><Qty>10</Qty><QU>d</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.4 – Trocknung und Freigabe Bodenuntergrund – 2. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>10 Tage gemäß Terminplan. Zeitansatz zur Zuordnung des Vorgangs, keine abrechenbare Menge.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010404" RNoPart="04">
+                  <LblTx><p><span>Bodenbeläge</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0021" RNoPart="0010"><Qty>500</Qty><QU>m²</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.5 – Bodenbeläge – 2. OG, alle 10 Räume</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Testannahme auf Basis der ca. 500 m² BGF-Angabe; kein Aufmaß.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010405" RNoPart="05">
+                  <LblTx><p><span>Malerarbeiten, Türen und Endmontage</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0022" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.6 – Malerarbeiten, Türen, Endmontage – 2. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge, da der Terminplan keine Aufmaßmenge enthält. Nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+                <BoQCtgy ID="C010406" RNoPart="06">
+                  <LblTx><p><span>Qualitätskontrolle und Teilabnahme</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0023" RNoPart="0010"><Qty>1</Qty><QU>psch</QU>
+                      <Description><CompleteText><OutlineText><OutlTxt><TextOutlTxt><p><span>Vorgang 19.7 – Qualitätskontrolle und Teilabnahme – 2. OG</span></p></TextOutlTxt></OutlTxt></OutlineText><DetailTxt><p><span>Pauschale Testmenge zur Abbildung des Terminplanvorgangs; nicht ausschreibungsreif.</span></p></DetailTxt></CompleteText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+              </BoQBody>
+            </BoQCtgy>
+            <BoQCtgy ID="C0105" RNoPart="05">
+              <LblTx><p><span>Projektabschluss</span></p></LblTx>
+              <BoQBody>
+                <BoQCtgy ID="C010501" RNoPart="01">
+                  <LblTx><p><span>Gesamtabnahme Innenausbau</span></p></LblTx>
+                  <BoQBody><Itemlist>
+                    <Item ID="T0024" RNoPart="0010"><TextItem/><QU/>
+                      <Description><OutlineText><OutlTxt><TextOutlTxt><p><span>Terminplanvorgang 27 – Gesamtabnahme Innenausbau</span></p></TextOutlTxt></OutlTxt></OutlineText></Description>
+                    </Item>
+                  </Itemlist></BoQBody>
+                </BoQCtgy>
+              </BoQBody>
+            </BoQCtgy>
+          </BoQBody>
+        </BoQCtgy>
+      </BoQBody>
+    </BoQ>
+  </Award>
+</GAEB>

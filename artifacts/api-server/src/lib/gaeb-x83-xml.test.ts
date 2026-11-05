@@ -148,3 +148,28 @@ test("parses the official BVBS GAEB 3.3 construction-execution X83 test file", a
     "the certification fixture deliberately contains repeated ordinals",
   );
 });
+
+test("parses the Campuslabor test LV with its PSP/LBS-aligned hierarchy", async () => {
+  const xml = await readFile(
+    new URL("./fixtures/campuslabor-msproject-test-lv.x83", import.meta.url),
+    "utf8",
+  );
+  const result = parseGaebX83Xml(xml);
+  const headings = result.document.entries.filter((entry) => entry.kind === "heading");
+  const positions = result.document.entries.filter((entry) => entry.kind === "position");
+
+  assert.equal(result.document.version, "3.3");
+  assert.equal(result.document.phase, "83");
+  assert.equal(result.document.projectName, "Musterprojekt – Campuslabor");
+  assert.equal(result.document.projectNumber, "DEMO-01");
+  assert.equal(result.document.constructionStartDate, "2027-02-01");
+  assert.equal(result.document.constructionFinishDate, "2027-05-19");
+  assert.ok(headings.some((entry) => entry.label.includes("Erdgeschoss")));
+  assert.ok(headings.some((entry) => entry.label.includes("1. Obergeschoss")));
+  assert.ok(headings.some((entry) => entry.label.includes("2. Obergeschoss")));
+  assert.equal(positions.length, 24);
+  assert.ok(positions.some((entry) => entry.shortText?.includes("Vorgang 2.5")));
+  assert.ok(positions.some((entry) => entry.shortText?.includes("Vorgang 11.5")));
+  assert.ok(positions.some((entry) => entry.shortText?.includes("Vorgang 19.5")));
+  assert.equal(result.issues.filter((issue) => issue.severity === "error").length, 0);
+});
