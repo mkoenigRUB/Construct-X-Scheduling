@@ -336,6 +336,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the saved GAEB hierarchy",
     );
     assert.equal(
+      await evaluate<number>(`document.querySelectorAll(".structure-columns .structure-node-marker").length`),
+      0,
+      "PSP, LBS, and LV rows should not render decorative marker dots",
+    );
+    assert.equal(
       await evaluate<number>(`getComputedStyle(document.querySelector(".structure-columns")).gridTemplateColumns.trim().split(/\\s+/).length`),
       1,
       "PSP, LBS, and GAEB cards should be stacked on desktop",

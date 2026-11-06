@@ -189,7 +189,6 @@ function GaebEntryRows({
                 className="gaeb-entry-primary"
                 style={{ paddingLeft: `${level * 17}px` }}
               >
-                <span className="structure-node-marker"><i/></span>
                 {canExpand ? (
                   <button
                     type="button"

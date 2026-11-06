@@ -470,7 +470,7 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-tree-toolbar-actions .button { height: 28px; gap: 5px; font-size: 9px; }
 .gaeb-tree-shell .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto auto; gap: 7px; align-items: center; padding: 3px 0; }
 .gaeb-tree-shell:not(.gaeb-editable) .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto; }
-.gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 17px 19px minmax(36px,62px) minmax(0,1fr); gap: 5px; align-items: center; }
+.gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 19px minmax(36px,62px) minmax(0,1fr); gap: 5px; align-items: center; }
 .gaeb-tree-shell .gaeb-ordinal { font-size: 7px; }
 .gaeb-tree-shell .gaeb-entry-label { font-size: 9px; }
 .gaeb-tree-shell .gaeb-short-text, .gaeb-tree-shell .gaeb-long-text { margin-left: 20px; }
@@ -484,7 +484,7 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-entry:last-child { border-bottom: 0; }
 .gaeb-entry-line { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; min-height: 35px; padding: 2px 0; }
 .gaeb-entry-heading { background: #fbfdfe; }
-.gaeb-entry-primary { display: grid; grid-template-columns: 17px 19px minmax(48px,74px) minmax(0,1fr); gap: 6px; min-width: 0; align-items: center; }
+.gaeb-entry-primary { display: grid; grid-template-columns: 19px minmax(48px,74px) minmax(0,1fr); gap: 6px; min-width: 0; align-items: center; }
 .gaeb-entry-line > .gaeb-quantity { grid-column: 2; }
 .gaeb-entry-line > .gaeb-entry-actions { grid-column: 3; }
 .gaeb-ordinal { padding-top: 3px; color: #678295; font-family: var(--app-font-mono); font-size: 8px; overflow-wrap: anywhere; }
@@ -702,10 +702,8 @@ tbody tr:hover { background: #f7fafc; }
 .structure-node-wrap { position: relative; }
 .structure-node { min-height: 35px; display: flex; align-items: center; gap: 8px; padding: 3px 2px 3px calc(3px + var(--node-depth) * 17px); }
 .structure-node-wrap:not(:first-child) > .structure-node:before { content: ''; position: absolute; left: calc(10px + (var(--node-depth) - 1) * 17px); top: -7px; height: 24px; border-left: 1px solid #d7e4eb; }
-.structure-node-marker { position: relative; z-index: 1; width: 17px; height: 17px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #cbdde6; border-radius: 3px; background: #f5fafc; }
-.structure-node-marker i { width: 5px; height: 5px; background: #397895; border-radius: 50%; }
-.structure-lbs .structure-node-marker i { background: #b17a43; }
 .structure-collapse-toggle { width: 19px; height: 19px; flex: 0 0 19px; display: grid; place-items: center; padding: 0; border: 1px solid #d8e5ec; border-radius: 3px; color: #557486; background: #fff; cursor: pointer; }
+.structure-collapse-spacer { display: block; width: 19px; height: 19px; flex: 0 0 19px; }
 .structure-collapse-toggle:hover { color: #064c74; border-color: #9dbbca; background: #edf6fa; }
 .structure-collapse-toggle:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
 .structure-node-select { min-width: 0; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border: 1px solid transparent; border-radius: 3px; color: #35566a; background: transparent; font-size: 10px; font-weight: 600; text-align: left; cursor: pointer; }
@@ -823,7 +821,7 @@ tbody tr:hover { background: #f7fafc; }
   .gaeb-tree-shell.gaeb-editable .gaeb-entry-line > .gaeb-quantity { grid-column: 1; min-width: 0; flex-direction: row; justify-self: end; }
   .gaeb-tree-shell.gaeb-editable .gaeb-entry-line > .gaeb-entry-actions { grid-column: 2; justify-self: end; }
   .gaeb-entry-primary { grid-template-columns: 19px minmax(38px,52px) minmax(0,1fr); gap: 4px; }
-  .gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 17px 19px minmax(36px,48px) minmax(0,1fr); gap: 4px; }
+  .gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 19px minmax(36px,48px) minmax(0,1fr); gap: 4px; }
   .gaeb-ordinal { font-size: 7px; }
   .gaeb-entry-label { font-size: 9px; }
   .gaeb-short-text, .gaeb-long-text { margin-left: 19px; }

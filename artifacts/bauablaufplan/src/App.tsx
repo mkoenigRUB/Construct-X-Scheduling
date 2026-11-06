@@ -576,8 +576,9 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         const collapsed = collapsedStructureNodes[kind].has(node.id);
         return <>
       <div className={cls('structure-node', structureSelection?.kind === kind && structureSelection.nodeId === node.id && 'structure-node-active')} style={{ '--node-depth': depth } as CSSProperties}>
-        <span className="structure-node-marker"><i/></span>
-        {hasChildren && <button type="button" className="structure-collapse-toggle" onClick={() => toggleStructureNode(kind, node.id)} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'}: ${node.name}`} title={collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'} data-testid={`button-toggle-structure-${kind}-${node.id}`}>{collapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}</button>}
+        {hasChildren
+          ? <button type="button" className="structure-collapse-toggle" onClick={() => toggleStructureNode(kind, node.id)} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'}: ${node.name}`} title={collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'} data-testid={`button-toggle-structure-${kind}-${node.id}`}>{collapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}</button>
+          : <span className="structure-collapse-spacer" aria-hidden="true"/>}
         {editing?.kind === kind && editing.id === node.id ? <form className="structure-rename" onSubmit={event => {
           event.preventDefault();
           const value = editName.trim();
