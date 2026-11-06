@@ -486,6 +486,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const [wbsAssignments, setWbsAssignments] = useState<Record<string, string>>({});
   const [lbsAssignments, setLbsAssignments] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState<Record<StructureKind, boolean>>({ wbs: false, lbs: false });
+  const [structureEditMode, setStructureEditMode] = useState<Record<StructureKind, boolean>>({ wbs: false, lbs: false });
   const [collapsedStructureNodes, setCollapsedStructureNodes] = useState<Record<StructureKind, Set<string>>>(() => ({
     wbs: collapsedTopLevelNodes(wbsNodes),
     lbs: collapsedTopLevelNodes(lbsNodes),
@@ -584,14 +585,14 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         {hasChildren
           ? <button type="button" className="structure-collapse-toggle" onClick={() => toggleStructureNode(kind, node.id)} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'}: ${node.name}`} title={collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'} data-testid={`button-toggle-structure-${kind}-${node.id}`}>{collapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}</button>
           : <span className="structure-collapse-spacer" aria-hidden="true"/>}
-        {editing?.kind === kind && editing.id === node.id ? <form className="structure-rename" onSubmit={event => {
+        {structureEditMode[kind] && editing?.kind === kind && editing.id === node.id ? <form className="structure-rename" onSubmit={event => {
           event.preventDefault();
           const value = editName.trim();
           if (!value) return;
           setNodesFor(kind, nodesFor(kind).map(item => item.id === node.id ? { ...item, name: value.slice(0, 160) } : item));
           setEditing(null);
         }}><Input autoFocus value={editName} maxLength={160} aria-label="Bezeichnung bearbeiten" onChange={event => setEditName(event.target.value)}/><button aria-label="Änderung übernehmen" type="submit" className="icon-action"><Check size={15}/></button><button aria-label="Bearbeitung abbrechen" type="button" className="icon-action" onClick={() => setEditing(null)}><X size={15}/></button></form> : <button type="button" className="structure-node-select" onClick={() => onSelectStructure(kind, node.id)} aria-pressed={structureSelection?.kind === kind && structureSelection.nodeId === node.id} data-testid={`button-select-structure-${kind}-${node.id}`} title="Vorgänge im Bauablauf filtern">{node.name}<small>{createStructureTaskFilter(kind, node.id, nodesFor(kind), tasks)?.matchTaskUids.size ?? 0}</small></button>}
-        <span className="structure-node-actions">
+        {structureEditMode[kind] && <span className="structure-node-actions">
           <button className="icon-action" aria-label={`${node.name}: Unterpunkt hinzufügen`} title="Unterpunkt hinzufügen" onClick={() => { setEditing(null); expandStructureNode(kind, node.id); setAdding({ kind, parentId: node.id }); setNewName(''); }}><Plus size={14}/></button>
           <button className="icon-action" aria-label={`${node.name}: umbenennen`} title="Umbenennen" onClick={() => { setEditing({ kind, id: node.id }); setEditName(node.name); setAdding(null); }}><Pencil size={13}/></button>
           <button className="icon-action danger-action" aria-label={`${node.name}: löschen`} title="Löschen" onClick={() => {
@@ -613,9 +614,9 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
             });
             setAssignmentMap(kind, current => Object.fromEntries(Object.entries(current).filter(([, id]) => !descendants.has(id))));
           }}><Trash2 size={13}/></button>
-        </span>
+        </span>}
       </div>
-      {adding?.kind === kind && adding.parentId === node.id && <form className="structure-add-child" style={{ '--node-depth': depth } as CSSProperties} onSubmit={event => {
+      {structureEditMode[kind] && adding?.kind === kind && adding.parentId === node.id && <form className="structure-add-child" style={{ '--node-depth': depth } as CSSProperties} onSubmit={event => {
         event.preventDefault(); const name = newName.trim(); if (!name) return;
         setNodesFor(kind, [...nodesFor(kind), { id: crypto.randomUUID(), name: name.slice(0, 160), parentId: node.id }]);
         setAdding(null); setNewName('');
@@ -730,15 +731,33 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const structureColumn = (kind: StructureKind, title: string, subtitle: string, icon: ReactNode) => {
     const nodes = nodesFor(kind);
     const assignments = assignmentMap(kind);
+    const editingEnabled = structureEditMode[kind];
+    const activeForm = editing?.kind === kind || adding?.kind === kind;
     const expandableNodeIds = nodes
       .filter(node => nodes.some(child => child.parentId === node.id))
       .map(node => node.id);
     const allExpanded = expandableNodeIds.length > 0
       && expandableNodeIds.every(nodeId => !collapsedStructureNodes[kind].has(nodeId));
     return <section className={`structure-card structure-${kind}`} aria-label={title}>
-      <div className="structure-card-head"><div className="structure-icon">{icon}</div><div><span className="eyebrow">{kind === 'wbs' ? 'PROJEKTSTRUKTURPLAN' : 'ORTSSTRUKTURPLAN'}</span><h3>{title}</h3><p>{subtitle}</p></div></div>
-      <div className="structure-toolbar"><span><b>{nodes.length}</b> {nodes.length === 1 ? 'Eintrag' : 'Einträge'}</span><Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button></div>
-      {adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
+      <div className="structure-card-head">
+        <div className="structure-icon">{icon}</div>
+        <div className="structure-card-head-copy"><span className="eyebrow">{kind === 'wbs' ? 'PROJEKTSTRUKTURPLAN' : 'ORTSSTRUKTURPLAN'}</span><h3>{title}</h3><p>{subtitle}</p></div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cls('structure-edit-toggle', editingEnabled && 'is-active')}
+          aria-pressed={editingEnabled}
+          disabled={editingEnabled && activeForm}
+          title={activeForm ? 'Schließen oder übernehmen Sie zuerst die offene Eingabe.' : editingEnabled ? 'Bearbeitung beenden' : 'Bearbeitung aktivieren'}
+          onClick={() => setStructureEditMode(current => ({ ...current, [kind]: !current[kind] }))}
+          data-testid={`button-toggle-edit-${kind}`}
+        >
+          <Pencil size={13}/>{editingEnabled ? 'Bearbeitung beenden' : 'Bearbeiten'}
+        </Button>
+      </div>
+      <div className="structure-toolbar"><span><b>{nodes.length}</b> {nodes.length === 1 ? 'Eintrag' : 'Einträge'}</span>{editingEnabled && <Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button>}</div>
+      {editingEnabled && adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
       <div className="gaeb-tree-toolbar structure-tree-toolbar" data-testid={`structure-${kind}-list-toolbar`}>
         <b>Strukturpunkte</b>
         <button type="button" disabled={expandableNodeIds.length === 0} onClick={() => toggleAllStructureNodes(kind, expandableNodeIds, allExpanded)} data-testid={`button-toggle-all-structure-${kind}`}>
@@ -747,7 +766,10 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
       </div>
       <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
       <div className="structure-assigned-count">{Object.values(assignments).length} Vorgänge zugeordnet</div>
-      <Button className="structure-save" onClick={() => save(kind)} disabled={saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>
+      {(editingEnabled || dirty[kind]) && <>
+        {dirty[kind] && <p className="structure-unsaved-note" role="status">Ungespeicherte Änderungen</p>}
+        <Button className="structure-save" onClick={() => save(kind)} disabled={!dirty[kind] || saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>
+      </>}
       {saveMutation.isError && <div className="structure-error" role="alert">{isScheduleConflict(saveMutation.error) ? <><span>Eine andere Person hat den Plan inzwischen geändert. Laden Sie den aktuellen Plan neu, bevor Sie erneut speichern.</span><Button variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button></> : <span>{title} konnte nicht gespeichert werden. Bitte erneut versuchen.</span>}</div>}
     </section>;
   };

@@ -107,20 +107,20 @@ function QuantitySplits({
       {draft.map((split, index) => {
         const assigned = (allocations.get(split.id) ?? []).reduce((sum, item) => sum + item.quantity, 0);
         return <div className="gaeb-split-input-row" key={split.id}>
-          <Input aria-label={`Bezeichnung Mengensplit ${index + 1}`} placeholder="Bereich, Raum oder Abschnitt" maxLength={120} value={split.label} onChange={event => updateSplit(split.id, "label", event.target.value)} data-testid={`input-split-label-${node.id}-${index}`}/>
-          <Input aria-label={`Menge Mengensplit ${index + 1}`} type="number" min={assigned || 0.001} max={node.quantity ?? undefined} step="any" value={split.quantity || ""} onChange={event => updateSplit(split.id, "quantity", event.target.value)} data-testid={`input-split-quantity-${node.id}-${index}`}/>
+          <Input aria-label={`Bezeichnung Mengensplit ${index + 1}`} placeholder="Bereich, Raum oder Abschnitt" maxLength={120} value={split.label} disabled={!editable || saving} onChange={event => updateSplit(split.id, "label", event.target.value)} data-testid={`input-split-label-${node.id}-${index}`}/>
+          <Input aria-label={`Menge Mengensplit ${index + 1}`} type="number" min={assigned || 0.001} max={node.quantity ?? undefined} step="any" value={split.quantity || ""} disabled={!editable || saving} onChange={event => updateSplit(split.id, "quantity", event.target.value)} data-testid={`input-split-quantity-${node.id}-${index}`}/>
           <small>{node.unit || ""}{assigned > 0 ? ` · ${formatter.format(assigned)} zugeordnet` : ""}</small>
-          <button type="button" className="icon-action danger-action" aria-label={`Mengensplit ${split.label || index + 1} entfernen`} title="Split entfernen" disabled={assigned > 0} onClick={() => setDraft(current => current.filter(item => item.id !== split.id))}><Trash2 size={13}/></button>
+          <button type="button" className="icon-action danger-action" aria-label={`Mengensplit ${split.label || index + 1} entfernen`} title="Split entfernen" disabled={!editable || saving || assigned > 0} onClick={() => setDraft(current => current.filter(item => item.id !== split.id))}><Trash2 size={13}/></button>
         </div>;
       })}
       <div className="gaeb-split-editor-actions">
-        <button type="button" className="gaeb-split-edit" onClick={addSplit}><Plus size={12}/> Split hinzufügen</button>
+        <button type="button" className="gaeb-split-edit" disabled={!editable || saving} onClick={addSplit}><Plus size={12}/> Split hinzufügen</button>
         <span>{formatter.format(draft.reduce((sum, split) => sum + (Number.isFinite(split.quantity) ? split.quantity : 0), 0))} / {node.quantity === null ? "—" : formatter.format(node.quantity)} {node.unit || ""}</span>
       </div>
       {error && <p className="gaeb-split-error" role="alert">{error}</p>}
       <div className="gaeb-split-editor-actions">
         <Button size="sm" variant="outline" type="button" onClick={() => setEditing(false)}><X size={13}/> Abbrechen</Button>
-        <Button size="sm" type="button" disabled={saving || draft.some(split => !split.label.trim() || !Number.isFinite(split.quantity) || split.quantity <= 0)} onClick={async () => {
+        <Button size="sm" type="button" disabled={!editable || saving || draft.some(split => !split.label.trim() || !Number.isFinite(split.quantity) || split.quantity <= 0)} onClick={async () => {
           setSaving(true);
           setError("");
           try {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getGetProjectPlanQueryKey, type GaebDocument, type GaebEntry, type GaebQuantitySplit, type ProjectPlan, type ScheduleTask, useUpdateGaebEntries, useUpdateGaebQuantitySplits } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Save } from "lucide-react";
+import { ClipboardList, Pencil, Save } from "lucide-react";
 import { GaebEntryTree } from "@/components/gaeb-entry-tree";
 import { Button } from "@/components/ui/button";
 
@@ -28,6 +28,7 @@ export function GaebStructureCard({
   const entries = document?.entries ?? [];
   const [draftEntries, setDraftEntries] = useState<GaebEntry[]>(entries);
   const [dirty, setDirty] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const [revision, setRevision] = useState(scheduleRevision);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -80,7 +81,7 @@ export function GaebStructureCard({
     <section className="structure-card structure-gaeb" aria-label="Leistungsverzeichnis">
       <div className="structure-card-head">
         <div className="structure-icon"><ClipboardList size={18} /></div>
-        <div>
+        <div className="structure-card-head-copy">
           <span className="eyebrow">GAEB-LEISTUNGSVERZEICHNIS</span>
           <h3>{document?.projectName || projectName}</h3>
           <p>
@@ -93,6 +94,19 @@ export function GaebStructureCard({
               : "Importieren Sie oben eine GAEB-X83-Datei."}
           </p>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={`structure-edit-toggle${editMode ? " is-active" : ""}`}
+          aria-pressed={editMode}
+          disabled={!document}
+          title={document ? (editMode ? "Bearbeitung beenden" : "Bearbeitung aktivieren") : "Importieren Sie zuerst ein Leistungsverzeichnis."}
+          onClick={() => setEditMode(current => !current)}
+          data-testid="button-toggle-edit-gaeb"
+        >
+          <Pencil size={13}/>{editMode ? "Bearbeitung beenden" : "Bearbeiten"}
+        </Button>
       </div>
       {document ? (
         <>
@@ -105,8 +119,8 @@ export function GaebStructureCard({
             title="Titel und Positionen"
             testId="saved-gaeb-tree"
             tasks={tasks}
-            editableSplits
-            editableEntries
+            editableSplits={editMode}
+            editableEntries={editMode}
             onEntriesChange={(nextEntries) => {
               setDraftEntries(nextEntries);
               setDirty(true);
@@ -126,9 +140,12 @@ export function GaebStructureCard({
               await queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
             }}
           />
-          <Button className="structure-save" onClick={() => void saveEntries()} disabled={!dirty || saving} data-testid="button-save-gaeb">
-            <Save size={15}/>{saving ? "Wird gespeichert …" : "Leistungsverzeichnis speichern"}
-          </Button>
+          {(editMode || dirty) && <>
+            {dirty && <p className="structure-unsaved-note" role="status">Ungespeicherte Änderungen</p>}
+            <Button className="structure-save" onClick={() => void saveEntries()} disabled={!dirty || saving} data-testid="button-save-gaeb">
+              <Save size={15}/>{saving ? "Wird gespeichert …" : "Leistungsverzeichnis speichern"}
+            </Button>
+          </>}
           {saveError && <div className="structure-error" role="alert">
             <span>{saveError}</span>
             {saveError.startsWith("Eine andere Person") && <Button variant="outline" size="sm" onClick={() => {

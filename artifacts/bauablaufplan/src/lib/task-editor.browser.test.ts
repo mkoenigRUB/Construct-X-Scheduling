@@ -372,6 +372,27 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "PSP, LBS, and LV rows should not render decorative marker dots",
     );
     assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-add-wbs-root"]') !== null && document.querySelector('[data-testid="button-add-lbs-root"]') !== null`),
+      false,
+      "PSP and LBS edit actions should be hidden until their edit modes are enabled",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-edit-wbs"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-add-wbs-root"]') !== null`,
+      "the enabled PSP edit mode",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-add-lbs-root"]') !== null`),
+      false,
+      "PSP and LBS edit modes should be independent",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-edit-wbs"]').click(); document.querySelector('[data-testid="button-toggle-edit-lbs"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-add-lbs-root"]') !== null`,
+      "the enabled LBS edit mode",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-edit-lbs"]').click()`);
+    assert.equal(
       await evaluate<number>(`getComputedStyle(document.querySelector(".structure-columns")).gridTemplateColumns.trim().split(/\\s+/).length`),
       1,
       "PSP, LBS, and GAEB cards should be stacked on desktop",
@@ -415,6 +436,16 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the collapsed GAEB position",
     );
     await evaluate(`document.querySelector('[data-testid="saved-gaeb-tree-toggle-all"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-edit-gaeb-entry-bvbs-position"]') !== null`),
+      false,
+      "GAEB entry edit actions should be hidden until edit mode is enabled",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-edit-gaeb"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-edit-gaeb-entry-bvbs-position"]') !== null && document.querySelector('[data-testid="saved-gaeb-tree-add-root"]') !== null`,
+      "the enabled GAEB edit mode",
+    );
     await evaluate(`document.querySelector('[data-testid="button-edit-gaeb-entry-bvbs-position"]').click()`);
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-gaeb-entry"]') !== null`,
@@ -567,6 +598,15 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await waitForBrowser(
       `window.innerWidth === 390`,
       "the mobile project viewport",
+    );
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-save-gaeb"]') === null`,
+      "the default read-only GAEB view after reload",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-edit-gaeb"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-save-gaeb"]') !== null`,
+      "the GAEB save action in mobile edit mode",
     );
     const mobileGaebLayout = await evaluate<{
       pageWidth: number;
