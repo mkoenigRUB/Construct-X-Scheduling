@@ -19,6 +19,9 @@ import {
   PreviewGaebX83ImportBody,
   PreviewGaebX83ImportParams,
   PreviewGaebX83ImportResponse,
+  UpdateGaebQuantitySplitsBody,
+  UpdateGaebQuantitySplitsParams,
+  UpdateGaebQuantitySplitsResponse,
   UpdateProjectBreakdownStructureBody,
   UpdateProjectBreakdownStructureParams,
   UpdateProjectBreakdownStructureResponse,
@@ -34,6 +37,10 @@ import {
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
 import { GaebX83Error, parseGaebX83Xml } from "../lib/gaeb-x83-xml";
 import { updateProjectTaskEdit } from "../lib/project-task-edit";
+import {
+  validateQuantitySplits,
+  validateTaskGaebAllocations,
+} from "../lib/gaeb-quantity-links";
 import {
   getScheduleRevision,
   matchesScheduleRevision,
@@ -58,16 +65,26 @@ function projectResponse(project: typeof projectsTable.$inferSelect) {
 }
 
 function planResponse(project: typeof projectsTable.$inferSelect) {
+  const gaebDocument = project.gaebDocument
+    ? {
+        ...project.gaebDocument,
+        entries: project.gaebDocument.entries.map((entry) => ({
+          ...entry,
+          quantitySplits: entry.quantitySplits ?? [],
+        })),
+      }
+    : null;
   return {
     project: projectResponse(project),
     tasks: project.tasks.map((task) => ({
       ...task,
       wbsNodeId: task.wbsNodeId ?? null,
       lbsNodeId: task.lbsNodeId ?? null,
+      gaebAllocations: task.gaebAllocations ?? [],
     })),
     wbsNodes: project.wbsNodes ?? [],
     lbsNodes: project.lbsNodes ?? [],
-    gaebDocument: project.gaebDocument ?? null,
+    gaebDocument,
     gaebSourceFileName: project.gaebSourceFileName ?? null,
     gaebImportedAt: project.gaebImportedAt?.toISOString() ?? null,
   };
@@ -324,6 +341,11 @@ router.post(
     const previousTasks = new Map(project.tasks.map((task) => [task.uid, task]));
     const wbsNodeIds = new Set((project.wbsNodes ?? []).map((node) => node.id));
     const lbsNodeIds = new Set((project.lbsNodes ?? []).map((node) => node.id));
+    const activeGaebSplitIds = new Set(
+      (project.gaebDocument?.entries ?? []).flatMap((entry) =>
+        (entry.quantitySplits ?? []).map((split) => split.id),
+      ),
+    );
     const importedTasks = parsedXml.tasks.map((task) => {
       const previous = previousTasks.get(task.uid);
       return {
@@ -336,6 +358,9 @@ router.post(
           previous?.lbsNodeId && lbsNodeIds.has(previous.lbsNodeId)
             ? previous.lbsNodeId
             : null,
+        gaebAllocations: (previous?.gaebAllocations ?? []).filter(
+          (allocation) => activeGaebSplitIds.has(allocation.splitId),
+        ),
       };
     });
 
@@ -354,6 +379,7 @@ router.post(
           eq(projectsTable.tasks, project.tasks),
           eq(projectsTable.wbsNodes, project.wbsNodes),
           eq(projectsTable.lbsNodes, project.lbsNodes),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
         ),
       )
       .returning();
@@ -449,17 +475,134 @@ router.post(
       return;
     }
 
+    const previousSplitsByEntryId = new Map(
+      (project.gaebDocument?.entries ?? []).map((entry) => [
+        entry.id,
+        entry.quantitySplits ?? [],
+      ]),
+    );
+    const preservedDocument = {
+      ...parsedGaeb.document,
+      entries: parsedGaeb.document.entries.map((entry) => {
+        const previousSplits = previousSplitsByEntryId.get(entry.id) ?? [];
+        let splitTotal = 0;
+        const quantitySplits =
+          entry.kind === "position" && entry.quantity !== null
+            ? previousSplits.filter((split) => {
+                if (splitTotal + split.quantity > entry.quantity! + 1e-8) return false;
+                splitTotal += split.quantity;
+                return true;
+              })
+            : [];
+        return { ...entry, quantitySplits };
+      }),
+    };
+    const keptSplitIds = new Set(
+      preservedDocument.entries.flatMap((entry) =>
+        entry.quantitySplits.map((split) => split.id),
+      ),
+    );
+    const tasksWithValidAllocations = project.tasks.map((task) => ({
+      ...task,
+      gaebAllocations: (task.gaebAllocations ?? []).filter((allocation) =>
+        keptSplitIds.has(allocation.splitId),
+      ),
+    }));
+
     const [updatedProject] = await db
       .update(projectsTable)
       .set({
-        gaebDocument: parsedGaeb.document,
+        gaebDocument: preservedDocument,
+        tasks: tasksWithValidAllocations,
         gaebSourceFileName: body.data.sourceFileName,
         gaebImportedAt: new Date(),
       })
-      .where(eq(projectsTable.id, params.data.projectId))
+      .where(
+        and(
+          eq(projectsTable.id, params.data.projectId),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
+        ),
+      )
       .returning();
 
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
+
     res.json(ImportProjectGaebX83Response.parse(planResponse(updatedProject)));
+  },
+);
+
+router.put(
+  "/projects/:projectId/gaeb-entries/:entryId/quantity-splits",
+  async (req, res): Promise<void> => {
+    const params = UpdateGaebQuantitySplitsParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateGaebQuantitySplitsBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    if (!matchesScheduleRevision(project, body.data.expectedRevision)) {
+      sendScheduleConflict(res);
+      return;
+    }
+    const document = project.gaebDocument;
+    const entry = document?.entries.find((candidate) => candidate.id === params.data.entryId);
+    if (!document || !entry || entry.kind !== "position") {
+      res.status(404).json({ error: "GAEB-Position nicht gefunden." });
+      return;
+    }
+    const splitError = validateQuantitySplits(entry.quantity, body.data.splits, project.tasks);
+    if (splitError) {
+      res.status(400).json({ error: splitError });
+      return;
+    }
+    const splitIdsUsedByOtherPositions = new Set(
+      document.entries
+        .filter((candidate) => candidate.id !== entry.id)
+        .flatMap((candidate) => (candidate.quantitySplits ?? []).map((split) => split.id)),
+    );
+    if (body.data.splits.some((split) => splitIdsUsedByOtherPositions.has(split.id))) {
+      res.status(400).json({ error: "Eine Mengensplit-ID wird bereits in einer anderen Position verwendet." });
+      return;
+    }
+    const gaebDocument = {
+      ...document,
+      entries: document.entries.map((candidate) =>
+        candidate.id === entry.id
+          ? { ...candidate, quantitySplits: body.data.splits }
+          : candidate,
+      ),
+    };
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ gaebDocument })
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
+        ),
+      )
+      .returning();
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
+    res.json(UpdateGaebQuantitySplitsResponse.parse(planResponse(updatedProject)));
   },
 );
 
@@ -603,6 +746,16 @@ router.patch(
       res.status(400).json({ error: update.error });
       return;
     }
+    const allocationError = validateTaskGaebAllocations(
+      project.tasks,
+      currentTask.uid,
+      body.data.gaebAllocations,
+      project.gaebDocument,
+    );
+    if (allocationError) {
+      res.status(400).json({ error: allocationError });
+      return;
+    }
 
     const [updatedProject] = await db
       .update(projectsTable)
@@ -619,6 +772,7 @@ router.patch(
           eq(projectsTable.tasks, project.tasks),
           eq(projectsTable.wbsNodes, project.wbsNodes),
           eq(projectsTable.lbsNodes, project.lbsNodes),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
         ),
       )
       .returning();

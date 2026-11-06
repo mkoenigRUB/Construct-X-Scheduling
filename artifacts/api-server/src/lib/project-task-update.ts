@@ -11,6 +11,7 @@ export type TaskUpdateInput = Pick<
   | "predecessorUids"
   | "wbsNodeId"
   | "lbsNodeId"
+  | "gaebAllocations"
 >;
 
 export type TaskUpdateResult =
@@ -115,6 +116,7 @@ export function updateProjectTask(
     predecessorUids: [...input.predecessorUids],
     wbsNodeId: input.wbsNodeId,
     lbsNodeId: input.lbsNodeId,
+    gaebAllocations: [...input.gaebAllocations],
   };
   const nextTasks = tasks.map((task) =>
     task.uid === currentTask.uid ? updatedTask : task,

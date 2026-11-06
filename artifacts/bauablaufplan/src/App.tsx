@@ -488,6 +488,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const [editDurationDays, setEditDurationDays] = useState('');
   const [editPercentComplete, setEditPercentComplete] = useState('0');
   const [editIsMilestone, setEditIsMilestone] = useState(false);
+  const [editGaebAllocations, setEditGaebAllocations] = useState<Array<{ splitId: string; quantity: string }>>([]);
   const [editPredecessors, setEditPredecessors] = useState<string[]>([]);
   const [editTaskError, setEditTaskError] = useState('');
   const [editTaskConflict, setEditTaskConflict] = useState(false);
@@ -515,6 +516,10 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     setEditPercentComplete(String(editingTask.percentComplete));
     setEditIsMilestone(editingTask.isMilestone);
     setEditPredecessors(editingTask.predecessorUids);
+    setEditGaebAllocations((editingTask.gaebAllocations ?? []).map(allocation => ({
+      splitId: allocation.splitId,
+      quantity: String(allocation.quantity),
+    })));
     setEditTaskError('');
   }, [editingTask?.uid]);
 
@@ -650,6 +655,14 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
       setEditTaskError(taskPayload.error);
       return;
     }
+    const gaebAllocations = editGaebAllocations.map(allocation => ({
+      splitId: allocation.splitId,
+      quantity: Number(allocation.quantity),
+    }));
+    if (gaebAllocations.some(allocation => !Number.isFinite(allocation.quantity) || allocation.quantity <= 0)) {
+      setEditTaskError('Bitte geben Sie für jeden zugeordneten Mengensplit eine Menge größer als 0 ein.');
+      return;
+    }
 
     const nextWbs = { ...wbsAssignments };
     const nextLbs = { ...lbsAssignments };
@@ -665,6 +678,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         taskUid: editingTask.uid,
         data: {
           ...taskPayload.data,
+          gaebAllocations,
           expectedRevision: scheduleRevision,
           ...(dirty.wbs
              ? { wbsStructure: { expectedRevision: scheduleRevision, nodes: wbs, assignments: nextWbs } }
@@ -713,10 +727,13 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
       {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
       {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
       <GaebStructureCard
+        projectId={projectId}
+        scheduleRevision={scheduleRevision}
         projectName={projectName}
         document={gaebDocument}
         sourceFileName={gaebSourceFileName}
         importedAt={gaebImportedAt}
+        tasks={tasks}
       />
     </div>
     <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending && !updateTaskMutation.isPending) onEditTask(null); }}>
@@ -754,6 +771,29 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
             <label className="task-editor-field task-editor-select-lbs"><span>Ortsstrukturplan (LBS)</span><select value={editLbsAssignment} onChange={event => setEditLbsAssignment(event.target.value)} data-testid="select-task-lbs">
               <option value="">Nicht zugeordnet</option>{lbs.map(node => <option value={node.id} key={node.id}>{getLabel('lbs', node.id)}</option>)}
             </select></label>
+            <div className="task-editor-field task-editor-wide">
+              <div><span>Leistungsverzeichnis · Mengensplits</span><small>Ordnen Sie dem Vorgang eine Teilmenge einer GAEB-Position zu.</small></div>
+              {editingTask?.isSummary || editingTask?.isMilestone
+                ? <div className="task-editor-static">Mengensplits sind nur normalen Vorgängen zuordenbar.</div>
+                : <div className="task-gaeb-allocation-list" role="group" aria-label="GAEB-Mengensplits auswählen">
+                  {(gaebDocument?.entries ?? []).filter(entry => entry.kind === 'position').flatMap(entry => (entry.quantitySplits ?? []).map(split => ({ entry, split }))).map(({ entry, split }) => {
+                    const selected = editGaebAllocations.find(allocation => allocation.splitId === split.id);
+                    const usedElsewhere = tasks.filter(task => task.uid !== editingTask?.uid).flatMap(task => task.gaebAllocations ?? []).filter(allocation => allocation.splitId === split.id).reduce((sum, allocation) => sum + allocation.quantity, 0);
+                    const remaining = Math.max(0, split.quantity - usedElsewhere);
+                    return <div className="task-gaeb-allocation-option" key={split.id}>
+                      <label className="task-gaeb-allocation-check">
+                        <input type="checkbox" checked={!!selected} disabled={!selected && remaining <= 0} onChange={event => {
+                          if (event.target.checked) setEditGaebAllocations(current => [...current, { splitId: split.id, quantity: String(remaining || split.quantity) }]);
+                          else setEditGaebAllocations(current => current.filter(allocation => allocation.splitId !== split.id));
+                        }} data-testid={`checkbox-gaeb-split-${split.id}`}/>
+                        <span><small>{entry.ordinalNumber || 'LV'} · {entry.label}</small><b>{split.label}</b></span>
+                      </label>
+                      {selected && <div className="task-gaeb-quantity"><Input type="number" min="0.001" max={remaining + Number(selected.quantity || 0)} step="any" value={selected.quantity} aria-label={`Zugeordnete Menge für ${split.label}`} onChange={event => setEditGaebAllocations(current => current.map(allocation => allocation.splitId === split.id ? { ...allocation, quantity: event.target.value } : allocation))} data-testid={`input-gaeb-quantity-${split.id}`}/><span>{entry.unit || 'Einheit'} · verfügbar: {new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(remaining + Number(selected.quantity || 0))}</span></div>}
+                    </div>;
+                  })}
+                  {!(gaebDocument?.entries ?? []).some(entry => entry.kind === 'position' && (entry.quantitySplits ?? []).length > 0) && <span className="task-predecessor-empty">Im Leistungsverzeichnis sind noch keine Mengensplits angelegt.</span>}
+                </div>}
+            </div>
             <div className="task-editor-field task-editor-wide">
               <div><span>Vorgänger</span><small>Die Pfeile im Gantt zeigen jeweils vom Vorgänger zum Vorgang.</small></div>
               <div className="task-predecessor-list" role="group" aria-label="Vorgänger auswählen">

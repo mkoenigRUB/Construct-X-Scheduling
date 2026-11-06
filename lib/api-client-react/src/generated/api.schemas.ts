@@ -52,6 +52,16 @@ export interface ProjectInput {
   location?: string | null;
 }
 
+export interface GaebTaskAllocation {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  splitId: string;
+  /** @exclusiveMinimum 0 */
+  quantity: number;
+}
+
 export interface ScheduleTask {
   uid: string;
   id: string;
@@ -73,6 +83,7 @@ export interface ScheduleTask {
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
+  gaebAllocations: GaebTaskAllocation[];
 }
 
 export interface BreakdownNode {
@@ -137,8 +148,36 @@ export interface ScheduleTaskUpdate {
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
+  /** @maxItems 500 */
+  gaebAllocations: GaebTaskAllocation[];
   wbsStructure?: BreakdownStructureInput;
   lbsStructure?: BreakdownStructureInput;
+}
+
+export interface GaebQuantitySplit {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  label: string;
+  /** @exclusiveMinimum 0 */
+  quantity: number;
+}
+
+export interface GaebQuantitySplitsUpdate {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
+  /** @maxItems 500 */
+  splits: GaebQuantitySplit[];
 }
 
 export type BreakdownStructureKind = typeof BreakdownStructureKind[keyof typeof BreakdownStructureKind];
@@ -217,6 +256,7 @@ export interface GaebEntry {
   longText: string | null;
   /** @nullable */
   quantity: number | null;
+  quantitySplits: GaebQuantitySplit[];
   /** @nullable */
   unit: string | null;
   positionType: GaebEntryPositionType;

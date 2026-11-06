@@ -5,6 +5,7 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
+import type { GaebTaskAllocation } from './gaebTaskAllocation';
 
 export interface ScheduleTask {
   uid: string;
@@ -27,4 +28,5 @@ export interface ScheduleTask {
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
+  gaebAllocations: GaebTaskAllocation[];
 }

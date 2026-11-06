@@ -30,6 +30,7 @@ import type {
   DashboardSummary,
   GaebImportInput,
   GaebImportPreview,
+  GaebQuantitySplitsUpdate,
   HealthStatus,
   ImportPreview,
   Project,
@@ -1096,5 +1097,96 @@ export const useUpdateProjectTask = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateProjectTaskMutationOptions(options), queryClient);
+    }
+
+export const getUpdateGaebQuantitySplitsUrl = (projectId: string,
+    entryId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/gaeb-entries/${entryId}/quantity-splits`
+}
+
+/**
+ * @summary Save quantity splits for a GAEB position
+ */
+export const updateGaebQuantitySplits = async (projectId: string,
+    entryId: string,
+    gaebQuantitySplitsUpdate: GaebQuantitySplitsUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getUpdateGaebQuantitySplitsUrl(projectId,entryId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(gaebQuantitySplitsUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateGaebQuantitySplitsMutationKey = () => ['updateGaebQuantitySplits'] as const;
+
+export const getUpdateGaebQuantitySplitsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGaebQuantitySplits>>, TError,UpdateGaebQuantitySplitsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGaebQuantitySplits>>, TError,UpdateGaebQuantitySplitsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGaebQuantitySplitsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGaebQuantitySplits>>, UpdateGaebQuantitySplitsMutationVariables> = (props) => {
+          const {projectId,entryId,data} = props ?? {};
+
+          return  updateGaebQuantitySplits(projectId,entryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGaebQuantitySplitsMutationResult = NonNullable<Awaited<ReturnType<typeof updateGaebQuantitySplits>>>
+    export type UpdateGaebQuantitySplitsMutationBody = BodyType<GaebQuantitySplitsUpdate>
+    export type UpdateGaebQuantitySplitsMutationError = ErrorType<void>
+    export type UpdateGaebQuantitySplitsMutationVariables = {projectId: string;entryId: string;data: BodyType<GaebQuantitySplitsUpdate>}
+
+    /**
+ * @summary Save quantity splits for a GAEB position
+ */
+export const useUpdateGaebQuantitySplits = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGaebQuantitySplits>>, TError,UpdateGaebQuantitySplitsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateGaebQuantitySplits>>,
+        TError,
+        UpdateGaebQuantitySplitsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGaebQuantitySplitsMutationOptions(options), queryClient);
     }
 

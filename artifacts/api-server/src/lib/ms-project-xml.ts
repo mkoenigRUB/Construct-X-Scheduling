@@ -280,6 +280,9 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
       isMilestone: truthy(getField(rawTask, "Milestone")),
       isSummary: truthy(getField(rawTask, "Summary")),
       predecessorUids: rawPredecessors,
+      wbsNodeId: null,
+      lbsNodeId: null,
+      gaebAllocations: [],
     };
   });
 

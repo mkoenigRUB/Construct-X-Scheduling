@@ -29,3 +29,19 @@ test("a stale schedule edit cannot replace a newer saved schedule", () => {
     { uid: "task-a", name: "Neuere Änderung" },
   ]);
 });
+
+test("GAEB quantity changes invalidate editors holding an earlier project revision", () => {
+  const initial = {
+    tasks: [{ uid: "task-a", name: "Montage" }],
+    wbsNodes: [],
+    lbsNodes: [],
+    gaebDocument: { entries: [{ id: "position-1", quantity: 100 }] },
+  };
+  const revision = getScheduleRevision(initial);
+  const changedQuantities = {
+    ...initial,
+    gaebDocument: { entries: [{ id: "position-1", quantity: 80 }] },
+  };
+
+  assert.equal(matchesScheduleRevision(changedQuantities, revision), false);
+});

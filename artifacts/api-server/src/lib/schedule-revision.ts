@@ -4,6 +4,7 @@ export type ScheduleSnapshot = {
   tasks: unknown;
   wbsNodes: unknown;
   lbsNodes: unknown;
+  gaebDocument?: unknown;
 };
 
 export function getScheduleRevision(snapshot: ScheduleSnapshot): string {
@@ -13,6 +14,7 @@ export function getScheduleRevision(snapshot: ScheduleSnapshot): string {
         tasks: snapshot.tasks,
         wbsNodes: snapshot.wbsNodes,
         lbsNodes: snapshot.lbsNodes,
+        gaebDocument: snapshot.gaebDocument ?? null,
       }),
     )
     .digest("hex");

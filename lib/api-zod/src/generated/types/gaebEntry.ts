@@ -7,6 +7,7 @@
  */
 import type { GaebEntryKind } from './gaebEntryKind';
 import type { GaebEntryPositionType } from './gaebEntryPositionType';
+import type { GaebQuantitySplit } from './gaebQuantitySplit';
 
 export interface GaebEntry {
   id: string;
@@ -26,6 +27,7 @@ export interface GaebEntry {
   longText: string | null;
   /** @nullable */
   quantity: number | null;
+  quantitySplits: GaebQuantitySplit[];
   /** @nullable */
   unit: string | null;
   positionType: GaebEntryPositionType;

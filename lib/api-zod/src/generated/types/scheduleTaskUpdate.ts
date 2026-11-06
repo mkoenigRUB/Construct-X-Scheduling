@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BreakdownStructureInput } from './breakdownStructureInput';
+import type { GaebTaskAllocation } from './gaebTaskAllocation';
 
 export interface ScheduleTaskUpdate {
   /**
@@ -40,6 +41,8 @@ export interface ScheduleTaskUpdate {
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
+  /** @maxItems 500 */
+  gaebAllocations: GaebTaskAllocation[];
   wbsStructure?: BreakdownStructureInput;
   lbsStructure?: BreakdownStructureInput;
 }

@@ -17,6 +17,12 @@ export type StoredScheduleTask = {
   predecessorUids: string[];
   wbsNodeId: string | null;
   lbsNodeId: string | null;
+  gaebAllocations: GaebTaskAllocation[];
+};
+
+export type GaebTaskAllocation = {
+  splitId: string;
+  quantity: number;
 };
 
 export type BreakdownNode = {
@@ -36,6 +42,7 @@ export type StoredGaebEntry = {
   shortText: string | null;
   longText: string | null;
   quantity: number | null;
+  quantitySplits: GaebQuantitySplit[];
   unit: string | null;
   positionType:
     | "standard"
@@ -46,6 +53,12 @@ export type StoredGaebEntry = {
     | "hourly"
     | "markup"
     | null;
+};
+
+export type GaebQuantitySplit = {
+  id: string;
+  label: string;
+  quantity: number;
 };
 
 export type StoredGaebDocument = {

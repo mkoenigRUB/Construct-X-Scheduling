@@ -28,6 +28,7 @@ function task(uid: string, name: string, outlineLevel: number) {
     predecessorUids: [],
     wbsNodeId: null,
     lbsNodeId: null,
+    gaebAllocations: [],
   };
 }
 
@@ -107,6 +108,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
           shortText: "Baustelleneinrichtung",
           longText: null,
           quantity: null,
+          quantitySplits: [],
           unit: null,
           positionType: null,
         },
@@ -121,6 +123,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
           shortText: "Einrichten der Baustelle",
           longText: "Langtext der Testposition",
           quantity: 1,
+          quantitySplits: [{ id: "split-eg", label: "Bereich EG", quantity: 1 }],
           unit: "psch",
           positionType: "standard",
         },
@@ -338,6 +341,8 @@ test("Task editor saves changes and shows them again after a full page reload", 
       setInput('[data-testid="input-task-progress"]', "75");
       setSelect('[data-testid="select-task-psp"]', "psp-1");
       setSelect('[data-testid="select-task-lbs"]', "lbs-1");
+      document.querySelector('[data-testid="checkbox-gaeb-split-split-eg"]').click();
+      setInput('[data-testid="input-gaeb-quantity-split-eg"]', "0.75");
       document.querySelector('[data-testid="checkbox-predecessor-b"]').click();
     })()`);
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
@@ -365,6 +370,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(failedRequestBody.name, "Montage abgeschlossen");
     assert.equal(failedRequestBody.wbsNodeId, "psp-1");
     assert.equal(failedRequestBody.lbsNodeId, "lbs-1");
+    assert.deepEqual(failedRequestBody.gaebAllocations, [{ splitId: "split-eg", quantity: 0.75 }]);
     assert.equal(failedRequestBody.expectedRevision, "1".repeat(64));
 
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
@@ -414,6 +420,8 @@ test("Task editor saves changes and shows them again after a full page reload", 
       wbs: document.querySelector('[data-testid="select-task-psp"]').value,
       lbs: document.querySelector('[data-testid="select-task-lbs"]').value,
       predecessor: document.querySelector('[data-testid="checkbox-predecessor-b"]').checked,
+      gaebSplit: document.querySelector('[data-testid="checkbox-gaeb-split-split-eg"]').checked,
+      gaebQuantity: document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]').value,
     }))()`);
     assert.deepEqual(values, {
       name: "Montage abgeschlossen",
@@ -424,6 +432,8 @@ test("Task editor saves changes and shows them again after a full page reload", 
       wbs: "psp-1",
       lbs: "lbs-1",
       predecessor: true,
+      gaebSplit: true,
+      gaebQuantity: "0.75",
     }, chromeLog);
 
     await evaluate(`(() => {

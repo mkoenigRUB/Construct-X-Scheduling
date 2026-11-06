@@ -263,6 +263,7 @@ export function parseGaebX83Xml(xml: string): ParsedGaebX83 {
       shortText,
       longText,
       quantity: null,
+      quantitySplits: [],
       unit: null,
       positionType: null,
     });
@@ -326,6 +327,7 @@ export function parseGaebX83Xml(xml: string): ParsedGaebX83 {
       shortText: texts.shortText,
       longText: texts.longText,
       quantity,
+      quantitySplits: [],
       unit: childText(node, "QU"),
       positionType,
     });
@@ -384,6 +386,7 @@ export function parseGaebX83Xml(xml: string): ParsedGaebX83 {
           shortText: label,
           longText: null,
           quantity: null,
+          quantitySplits: [],
           unit: null,
           positionType: null,
         });
@@ -418,6 +421,7 @@ export function parseGaebX83Xml(xml: string): ParsedGaebX83 {
         shortText: label,
         longText: null,
         quantity: null,
+        quantitySplits: [],
         unit: null,
         positionType: null,
       });

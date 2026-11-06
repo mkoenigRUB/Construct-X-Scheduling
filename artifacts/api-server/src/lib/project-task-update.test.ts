@@ -18,6 +18,7 @@ const task = (uid: string, predecessorUids: string[] = []): StoredScheduleTask =
   predecessorUids,
   wbsNodeId: null,
   lbsNodeId: null,
+  gaebAllocations: [],
 });
 
 const input: TaskUpdateInput = {
@@ -30,6 +31,7 @@ const input: TaskUpdateInput = {
   predecessorUids: ["a"],
   wbsNodeId: "psp-1",
   lbsNodeId: "lbs-1",
+  gaebAllocations: [],
 };
 
 const wbsNodes: BreakdownNode[] = [{ id: "psp-1", name: "Rohbau", parentId: null }];

@@ -1,18 +1,27 @@
-import type { GaebDocument } from "@workspace/api-client-react";
+import { getGetProjectPlanQueryKey, type GaebDocument, type GaebQuantitySplit, type ProjectPlan, type ScheduleTask, useUpdateGaebQuantitySplits } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardList } from "lucide-react";
 import { GaebEntryTree } from "@/components/gaeb-entry-tree";
 
 export function GaebStructureCard({
+  projectId,
+  scheduleRevision,
   projectName,
   document,
   sourceFileName,
   importedAt,
+  tasks,
 }: {
+  projectId: string;
+  scheduleRevision: string;
   projectName: string;
   document: GaebDocument | null;
   sourceFileName: string | null;
   importedAt: string | null;
+  tasks: ScheduleTask[];
 }) {
+  const updateSplits = useUpdateGaebQuantitySplits();
+  const queryClient = useQueryClient();
   const entries = document?.entries ?? [];
   const titleCount = entries.filter((entry) => entry.kind === "heading").length;
   const positionCount = entries.filter((entry) => entry.kind === "position").length;
@@ -45,7 +54,22 @@ export function GaebStructureCard({
               {[sourceFileName, importedDate ? `Importiert ${importedDate}` : null].filter(Boolean).join(" · ")}
             </p>
           )}
-          <GaebEntryTree entries={entries} title="Titel und Positionen" testId="saved-gaeb-tree" />
+          <GaebEntryTree
+            entries={entries}
+            title="Titel und Positionen"
+            testId="saved-gaeb-tree"
+            tasks={tasks}
+            editableSplits
+            onSaveSplits={async (entryId, splits: GaebQuantitySplit[]) => {
+              const updated = await updateSplits.mutateAsync({
+                projectId,
+                entryId,
+                data: { expectedRevision: scheduleRevision, splits },
+              });
+              queryClient.setQueryData<ProjectPlan>(getGetProjectPlanQueryKey(projectId), updated);
+              await queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
+            }}
+          />
         </>
       ) : (
         <div className="structure-empty gaeb-structure-empty" data-testid="saved-gaeb-empty">

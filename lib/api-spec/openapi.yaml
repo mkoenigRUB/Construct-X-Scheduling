@@ -281,6 +281,42 @@ paths:
           description: Project or task not found
         "409":
           description: Schedule changed since it was loaded
+  /projects/{projectId}/gaeb-entries/{entryId}/quantity-splits:
+    put:
+      operationId: updateGaebQuantitySplits
+      tags: [projects]
+      summary: Save quantity splits for a GAEB position
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GaebQuantitySplitsUpdate"
+      responses:
+        "200":
+          description: Updated project with quantity splits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid quantity split
+        "404":
+          description: Project or GAEB position not found
+        "409":
+          description: Project changed since it was loaded
 components:
   schemas:
     HealthStatus:
@@ -373,7 +409,11 @@ components:
           type: ["string", "null"]
         lbsNodeId:
           type: ["string", "null"]
-      required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, wbsNodeId, lbsNodeId]
+        gaebAllocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/GaebTaskAllocation"
+      required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, wbsNodeId, lbsNodeId, gaebAllocations]
     ScheduleTaskUpdate:
       type: object
       properties:
@@ -411,11 +451,56 @@ components:
           type: ["string", "null"]
         lbsNodeId:
           type: ["string", "null"]
+        gaebAllocations:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/GaebTaskAllocation"
         wbsStructure:
           $ref: "#/components/schemas/BreakdownStructureInput"
         lbsStructure:
           $ref: "#/components/schemas/BreakdownStructureInput"
-      required: [expectedRevision, name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId]
+      required: [expectedRevision, name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId, gaebAllocations]
+    GaebTaskAllocation:
+      type: object
+      properties:
+        splitId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+      required: [splitId, quantity]
+    GaebQuantitySplit:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 100
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+      required: [id, label, quantity]
+    GaebQuantitySplitsUpdate:
+      type: object
+      properties:
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+        splits:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/GaebQuantitySplit"
+      required: [expectedRevision, splits]
     BreakdownNode:
       type: object
       properties:
@@ -544,6 +629,10 @@ components:
           type: ["string", "null"]
         quantity:
           type: ["number", "null"]
+        quantitySplits:
+          type: array
+          items:
+            $ref: "#/components/schemas/GaebQuantitySplit"
         unit:
           type: ["string", "null"]
         positionType:
@@ -551,7 +640,7 @@ components:
             - type: string
               enum: [standard, text, alternative, provisional, lump_sum, hourly, markup]
             - type: "null"
-      required: [id, parentId, depth, sortOrder, kind, ordinalNumber, label, shortText, longText, quantity, unit, positionType]
+      required: [id, parentId, depth, sortOrder, kind, ordinalNumber, label, shortText, longText, quantity, quantitySplits, unit, positionType]
     GaebDocument:
       type: object
       properties:

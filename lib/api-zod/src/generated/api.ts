@@ -133,6 +133,10 @@ export const getProjectPlanResponseProjectScheduleRevisionMax = 64;
 
 
 export const getProjectPlanResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const getProjectPlanResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const getProjectPlanResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
 export const getProjectPlanResponseWbsNodesItemIdMax = 100;
 
 export const getProjectPlanResponseWbsNodesItemNameMax = 160;
@@ -144,6 +148,12 @@ export const getProjectPlanResponseLbsNodesItemNameMax = 160;
 export const getProjectPlanResponseGaebDocumentOneEntriesItemDepthMin = 0;
 
 export const getProjectPlanResponseGaebDocumentOneEntriesItemSortOrderMin = 0;
+
+export const getProjectPlanResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const getProjectPlanResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const getProjectPlanResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
 
 
 
@@ -175,7 +185,11 @@ export const GetProjectPlanResponse = zod.object({
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
   "wbsNodeId": zod.string().nullable(),
-  "lbsNodeId": zod.string().nullable()
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(getProjectPlanResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(getProjectPlanResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+}))
 })),
   "wbsNodes": zod.array(zod.object({
   "id": zod.string().min(1).max(getProjectPlanResponseWbsNodesItemIdMax),
@@ -208,6 +222,11 @@ export const GetProjectPlanResponse = zod.object({
   "shortText": zod.string().nullable(),
   "longText": zod.string().nullable(),
   "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(getProjectPlanResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(getProjectPlanResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(getProjectPlanResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
   "unit": zod.string().nullable(),
   "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
 }))
@@ -234,6 +253,12 @@ export const PreviewProjectImportBody = zod.object({
   "xmlContent": zod.string().min(1)
 })
 
+export const previewProjectImportResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const previewProjectImportResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
+
+
 export const PreviewProjectImportResponse = zod.object({
   "sourceFileName": zod.string(),
   "projectName": zod.string().nullable(),
@@ -254,7 +279,11 @@ export const PreviewProjectImportResponse = zod.object({
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
   "wbsNodeId": zod.string().nullable(),
-  "lbsNodeId": zod.string().nullable()
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(previewProjectImportResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(previewProjectImportResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+}))
 })),
   "issues": zod.array(zod.object({
   "severity": zod.enum(['warning', 'error']),
@@ -293,6 +322,10 @@ export const importProjectXmlResponseProjectScheduleRevisionMax = 64;
 
 
 export const importProjectXmlResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectXmlResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const importProjectXmlResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
 export const importProjectXmlResponseWbsNodesItemIdMax = 100;
 
 export const importProjectXmlResponseWbsNodesItemNameMax = 160;
@@ -304,6 +337,12 @@ export const importProjectXmlResponseLbsNodesItemNameMax = 160;
 export const importProjectXmlResponseGaebDocumentOneEntriesItemDepthMin = 0;
 
 export const importProjectXmlResponseGaebDocumentOneEntriesItemSortOrderMin = 0;
+
+export const importProjectXmlResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const importProjectXmlResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const importProjectXmlResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
 
 
 
@@ -335,7 +374,11 @@ export const ImportProjectXmlResponse = zod.object({
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
   "wbsNodeId": zod.string().nullable(),
-  "lbsNodeId": zod.string().nullable()
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(importProjectXmlResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(importProjectXmlResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+}))
 })),
   "wbsNodes": zod.array(zod.object({
   "id": zod.string().min(1).max(importProjectXmlResponseWbsNodesItemIdMax),
@@ -368,6 +411,11 @@ export const ImportProjectXmlResponse = zod.object({
   "shortText": zod.string().nullable(),
   "longText": zod.string().nullable(),
   "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectXmlResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(importProjectXmlResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(importProjectXmlResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
   "unit": zod.string().nullable(),
   "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
 }))
@@ -398,6 +446,12 @@ export const previewGaebX83ImportResponseDocumentEntriesItemDepthMin = 0;
 
 export const previewGaebX83ImportResponseDocumentEntriesItemSortOrderMin = 0;
 
+export const previewGaebX83ImportResponseDocumentEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const previewGaebX83ImportResponseDocumentEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const previewGaebX83ImportResponseDocumentEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
+
 
 
 export const PreviewGaebX83ImportResponse = zod.object({
@@ -423,6 +477,11 @@ export const PreviewGaebX83ImportResponse = zod.object({
   "shortText": zod.string().nullable(),
   "longText": zod.string().nullable(),
   "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(previewGaebX83ImportResponseDocumentEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(previewGaebX83ImportResponseDocumentEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(previewGaebX83ImportResponseDocumentEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
   "unit": zod.string().nullable(),
   "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
 }))
@@ -460,6 +519,10 @@ export const importProjectGaebX83ResponseProjectScheduleRevisionMax = 64;
 
 
 export const importProjectGaebX83ResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectGaebX83ResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const importProjectGaebX83ResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
 export const importProjectGaebX83ResponseWbsNodesItemIdMax = 100;
 
 export const importProjectGaebX83ResponseWbsNodesItemNameMax = 160;
@@ -471,6 +534,12 @@ export const importProjectGaebX83ResponseLbsNodesItemNameMax = 160;
 export const importProjectGaebX83ResponseGaebDocumentOneEntriesItemDepthMin = 0;
 
 export const importProjectGaebX83ResponseGaebDocumentOneEntriesItemSortOrderMin = 0;
+
+export const importProjectGaebX83ResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const importProjectGaebX83ResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const importProjectGaebX83ResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
 
 
 
@@ -502,7 +571,11 @@ export const ImportProjectGaebX83Response = zod.object({
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
   "wbsNodeId": zod.string().nullable(),
-  "lbsNodeId": zod.string().nullable()
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(importProjectGaebX83ResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(importProjectGaebX83ResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+}))
 })),
   "wbsNodes": zod.array(zod.object({
   "id": zod.string().min(1).max(importProjectGaebX83ResponseWbsNodesItemIdMax),
@@ -535,6 +608,11 @@ export const ImportProjectGaebX83Response = zod.object({
   "shortText": zod.string().nullable(),
   "longText": zod.string().nullable(),
   "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectGaebX83ResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(importProjectGaebX83ResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(importProjectGaebX83ResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
   "unit": zod.string().nullable(),
   "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
 }))
@@ -622,6 +700,12 @@ export const updateProjectTaskBodyPercentCompleteMax = 100;
 
 export const updateProjectTaskBodyPredecessorUidsMax = 500;
 
+export const updateProjectTaskBodyGaebAllocationsItemSplitIdMax = 100;
+
+export const updateProjectTaskBodyGaebAllocationsItemQuantityExclusiveMin = 0;
+
+export const updateProjectTaskBodyGaebAllocationsMax = 500;
+
 export const updateProjectTaskBodyWbsStructureExpectedRevisionMin = 64;
 export const updateProjectTaskBodyWbsStructureExpectedRevisionMax = 64;
 
@@ -657,6 +741,10 @@ export const UpdateProjectTaskBody = zod.object({
   "predecessorUids": zod.array(zod.string()).max(updateProjectTaskBodyPredecessorUidsMax),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(updateProjectTaskBodyGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(updateProjectTaskBodyGaebAllocationsItemQuantityExclusiveMin)
+})).max(updateProjectTaskBodyGaebAllocationsMax),
   "wbsStructure": zod.object({
   "expectedRevision": zod.string().min(updateProjectTaskBodyWbsStructureExpectedRevisionMin).max(updateProjectTaskBodyWbsStructureExpectedRevisionMax).regex(updateProjectTaskBodyWbsStructureExpectedRevisionRegExp),
   "nodes": zod.array(zod.object({
@@ -682,6 +770,10 @@ export const updateProjectTaskResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateProjectTaskResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateProjectTaskResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const updateProjectTaskResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
 export const updateProjectTaskResponseWbsNodesItemIdMax = 100;
 
 export const updateProjectTaskResponseWbsNodesItemNameMax = 160;
@@ -693,6 +785,12 @@ export const updateProjectTaskResponseLbsNodesItemNameMax = 160;
 export const updateProjectTaskResponseGaebDocumentOneEntriesItemDepthMin = 0;
 
 export const updateProjectTaskResponseGaebDocumentOneEntriesItemSortOrderMin = 0;
+
+export const updateProjectTaskResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const updateProjectTaskResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const updateProjectTaskResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
 
 
 
@@ -724,7 +822,11 @@ export const UpdateProjectTaskResponse = zod.object({
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
   "wbsNodeId": zod.string().nullable(),
-  "lbsNodeId": zod.string().nullable()
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(updateProjectTaskResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(updateProjectTaskResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+}))
 })),
   "wbsNodes": zod.array(zod.object({
   "id": zod.string().min(1).max(updateProjectTaskResponseWbsNodesItemIdMax),
@@ -757,6 +859,151 @@ export const UpdateProjectTaskResponse = zod.object({
   "shortText": zod.string().nullable(),
   "longText": zod.string().nullable(),
   "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectTaskResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(updateProjectTaskResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(updateProjectTaskResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
+  "unit": zod.string().nullable(),
+  "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
+}))
+}),zod.null()]),
+  "gaebSourceFileName": zod.string().nullable(),
+  "gaebImportedAt": zod.string().datetime({"offset":true}).nullable()
+})
+
+
+/**
+ * @summary Save quantity splits for a GAEB position
+ */
+export const UpdateGaebQuantitySplitsParams = zod.object({
+  "projectId": zod.coerce.string().uuid(),
+  "entryId": zod.coerce.string()
+})
+
+export const updateGaebQuantitySplitsBodyExpectedRevisionMin = 64;
+export const updateGaebQuantitySplitsBodyExpectedRevisionMax = 64;
+
+
+export const updateGaebQuantitySplitsBodyExpectedRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateGaebQuantitySplitsBodySplitsItemIdMax = 100;
+
+export const updateGaebQuantitySplitsBodySplitsItemLabelMax = 120;
+
+export const updateGaebQuantitySplitsBodySplitsItemQuantityExclusiveMin = 0;
+
+export const updateGaebQuantitySplitsBodySplitsMax = 500;
+
+
+
+export const UpdateGaebQuantitySplitsBody = zod.object({
+  "expectedRevision": zod.string().min(updateGaebQuantitySplitsBodyExpectedRevisionMin).max(updateGaebQuantitySplitsBodyExpectedRevisionMax).regex(updateGaebQuantitySplitsBodyExpectedRevisionRegExp),
+  "splits": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateGaebQuantitySplitsBodySplitsItemIdMax),
+  "label": zod.string().min(1).max(updateGaebQuantitySplitsBodySplitsItemLabelMax),
+  "quantity": zod.number().gt(updateGaebQuantitySplitsBodySplitsItemQuantityExclusiveMin)
+})).max(updateGaebQuantitySplitsBodySplitsMax)
+})
+
+export const updateGaebQuantitySplitsResponseProjectScheduleRevisionMin = 64;
+export const updateGaebQuantitySplitsResponseProjectScheduleRevisionMax = 64;
+
+
+export const updateGaebQuantitySplitsResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateGaebQuantitySplitsResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const updateGaebQuantitySplitsResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
+export const updateGaebQuantitySplitsResponseWbsNodesItemIdMax = 100;
+
+export const updateGaebQuantitySplitsResponseWbsNodesItemNameMax = 160;
+
+export const updateGaebQuantitySplitsResponseLbsNodesItemIdMax = 100;
+
+export const updateGaebQuantitySplitsResponseLbsNodesItemNameMax = 160;
+
+export const updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemDepthMin = 0;
+
+export const updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemSortOrderMin = 0;
+
+export const updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
+
+
+
+export const UpdateGaebQuantitySplitsResponse = zod.object({
+  "project": zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "projectCode": zod.string().nullable(),
+  "location": zod.string().nullable(),
+  "taskCount": zod.number().int(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "sourceFileName": zod.string().nullable(),
+  "importedAt": zod.string().datetime({"offset":true}).nullable(),
+  "updatedAt": zod.string().datetime({"offset":true}),
+  "scheduleRevision": zod.string().min(updateGaebQuantitySplitsResponseProjectScheduleRevisionMin).max(updateGaebQuantitySplitsResponseProjectScheduleRevisionMax).regex(updateGaebQuantitySplitsResponseProjectScheduleRevisionRegExp)
+}),
+  "tasks": zod.array(zod.object({
+  "uid": zod.string(),
+  "id": zod.string(),
+  "outlineNumber": zod.string().nullable(),
+  "outlineLevel": zod.number().int(),
+  "name": zod.string(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "durationDays": zod.number().nullable(),
+  "percentComplete": zod.number().int(),
+  "isMilestone": zod.boolean(),
+  "isSummary": zod.boolean(),
+  "predecessorUids": zod.array(zod.string()),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(updateGaebQuantitySplitsResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(updateGaebQuantitySplitsResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+}))
+})),
+  "wbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateGaebQuantitySplitsResponseWbsNodesItemIdMax),
+  "name": zod.string().min(1).max(updateGaebQuantitySplitsResponseWbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "lbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateGaebQuantitySplitsResponseLbsNodesItemIdMax),
+  "name": zod.string().min(1).max(updateGaebQuantitySplitsResponseLbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "gaebDocument": zod.union([zod.object({
+  "version": zod.enum(['3.3']),
+  "schemaDate": zod.string().nullable(),
+  "phase": zod.enum(['83']),
+  "projectName": zod.string().nullable(),
+  "projectNumber": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "openingDate": zod.string().date().nullable(),
+  "constructionStartDate": zod.string().date().nullable(),
+  "constructionFinishDate": zod.string().date().nullable(),
+  "entries": zod.array(zod.object({
+  "id": zod.string(),
+  "parentId": zod.string().nullable(),
+  "depth": zod.number().int().min(updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemDepthMin),
+  "sortOrder": zod.number().int().min(updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemSortOrderMin),
+  "kind": zod.enum(['heading', 'position', 'remark', 'performanceDescription']),
+  "ordinalNumber": zod.string().nullable(),
+  "label": zod.string(),
+  "shortText": zod.string().nullable(),
+  "longText": zod.string().nullable(),
+  "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(updateGaebQuantitySplitsResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
   "unit": zod.string().nullable(),
   "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
 }))

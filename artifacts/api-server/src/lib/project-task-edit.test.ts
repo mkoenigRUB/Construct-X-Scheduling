@@ -19,6 +19,7 @@ const tasks: StoredScheduleTask[] = [
     predecessorUids: [],
     wbsNodeId: "wbs-old",
     lbsNodeId: null,
+    gaebAllocations: [],
   },
 ];
 const wbsNodes: BreakdownNode[] = [{ id: "wbs-old", name: "Alt", parentId: null }];
@@ -33,6 +34,7 @@ const edit = {
   predecessorUids: ["unknown-task"],
   wbsNodeId: "wbs-new",
   lbsNodeId: null,
+  gaebAllocations: [],
   wbsStructure: {
     nodes: [{ id: "wbs-new", name: "Neu", parentId: null }],
     assignments: { "task-a": "wbs-new" },
