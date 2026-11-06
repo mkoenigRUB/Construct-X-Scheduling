@@ -28,6 +28,7 @@ import type {
   BreakdownStructure,
   BreakdownStructureInput,
   DashboardSummary,
+  GaebEntriesUpdate,
   GaebImportInput,
   GaebImportPreview,
   GaebQuantitySplitsUpdate,
@@ -1097,6 +1098,95 @@ export const useUpdateProjectTask = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateProjectTaskMutationOptions(options), queryClient);
+    }
+
+export const getUpdateGaebEntriesUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/gaeb-entries`
+}
+
+/**
+ * @summary Save edits to a project's GAEB hierarchy
+ */
+export const updateGaebEntries = async (projectId: string,
+    gaebEntriesUpdate: GaebEntriesUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getUpdateGaebEntriesUrl(projectId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(gaebEntriesUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateGaebEntriesMutationKey = () => ['updateGaebEntries'] as const;
+
+export const getUpdateGaebEntriesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGaebEntries>>, TError,UpdateGaebEntriesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGaebEntries>>, TError,UpdateGaebEntriesMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGaebEntriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGaebEntries>>, UpdateGaebEntriesMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  updateGaebEntries(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGaebEntriesMutationResult = NonNullable<Awaited<ReturnType<typeof updateGaebEntries>>>
+    export type UpdateGaebEntriesMutationBody = BodyType<GaebEntriesUpdate>
+    export type UpdateGaebEntriesMutationError = ErrorType<void>
+    export type UpdateGaebEntriesMutationVariables = {projectId: string;data: BodyType<GaebEntriesUpdate>}
+
+    /**
+ * @summary Save edits to a project's GAEB hierarchy
+ */
+export const useUpdateGaebEntries = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGaebEntries>>, TError,UpdateGaebEntriesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateGaebEntries>>,
+        TError,
+        UpdateGaebEntriesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGaebEntriesMutationOptions(options), queryClient);
     }
 
 export const getUpdateGaebQuantitySplitsUrl = (projectId: string,

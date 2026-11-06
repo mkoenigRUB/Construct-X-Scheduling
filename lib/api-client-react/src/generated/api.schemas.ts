@@ -180,41 +180,6 @@ export interface GaebQuantitySplitsUpdate {
   splits: GaebQuantitySplit[];
 }
 
-export type BreakdownStructureKind = typeof BreakdownStructureKind[keyof typeof BreakdownStructureKind];
-
-
-export const BreakdownStructureKind = {
-  wbs: 'wbs',
-  lbs: 'lbs',
-} as const;
-
-export interface BreakdownStructure {
-  kind: BreakdownStructureKind;
-  /** @maxItems 500 */
-  nodes: BreakdownNode[];
-  assignments: BreakdownAssignments;
-  /**
-     * @minLength 64
-     * @maxLength 64
-     * @pattern ^[a-f0-9]{64}$
-     */
-  scheduleRevision: string;
-}
-
-export type GaebDocumentVersion = typeof GaebDocumentVersion[keyof typeof GaebDocumentVersion];
-
-
-export const GaebDocumentVersion = {
-  '33': '3.3',
-} as const;
-
-export type GaebDocumentPhase = typeof GaebDocumentPhase[keyof typeof GaebDocumentPhase];
-
-
-export const GaebDocumentPhase = {
-  NUMBER_83: '83',
-} as const;
-
 export type GaebEntryKind = typeof GaebEntryKind[keyof typeof GaebEntryKind];
 
 
@@ -261,6 +226,52 @@ export interface GaebEntry {
   unit: string | null;
   positionType: GaebEntryPositionType;
 }
+
+export interface GaebEntriesUpdate {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
+  /** @maxItems 10000 */
+  entries: GaebEntry[];
+}
+
+export type BreakdownStructureKind = typeof BreakdownStructureKind[keyof typeof BreakdownStructureKind];
+
+
+export const BreakdownStructureKind = {
+  wbs: 'wbs',
+  lbs: 'lbs',
+} as const;
+
+export interface BreakdownStructure {
+  kind: BreakdownStructureKind;
+  /** @maxItems 500 */
+  nodes: BreakdownNode[];
+  assignments: BreakdownAssignments;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  scheduleRevision: string;
+}
+
+export type GaebDocumentVersion = typeof GaebDocumentVersion[keyof typeof GaebDocumentVersion];
+
+
+export const GaebDocumentVersion = {
+  '33': '3.3',
+} as const;
+
+export type GaebDocumentPhase = typeof GaebDocumentPhase[keyof typeof GaebDocumentPhase];
+
+
+export const GaebDocumentPhase = {
+  NUMBER_83: '83',
+} as const;
 
 export interface GaebDocument {
   version: GaebDocumentVersion;

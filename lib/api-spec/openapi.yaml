@@ -281,6 +281,37 @@ paths:
           description: Project or task not found
         "409":
           description: Schedule changed since it was loaded
+  /projects/{projectId}/gaeb-entries:
+    put:
+      operationId: updateGaebEntries
+      tags: [projects]
+      summary: Save edits to a project's GAEB hierarchy
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GaebEntriesUpdate"
+      responses:
+        "200":
+          description: Updated project with the saved GAEB hierarchy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid GAEB hierarchy or quantity split
+        "404":
+          description: Project or Leistungsverzeichnis not found
+        "409":
+          description: Schedule changed since it was loaded
   /projects/{projectId}/gaeb-entries/{entryId}/quantity-splits:
     put:
       operationId: updateGaebQuantitySplits
@@ -501,6 +532,20 @@ components:
           items:
             $ref: "#/components/schemas/GaebQuantitySplit"
       required: [expectedRevision, splits]
+    GaebEntriesUpdate:
+      type: object
+      properties:
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+        entries:
+          type: array
+          maxItems: 10000
+          items:
+            $ref: "#/components/schemas/GaebEntry"
+      required: [expectedRevision, entries]
     BreakdownNode:
       type: object
       properties:

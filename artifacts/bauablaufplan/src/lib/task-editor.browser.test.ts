@@ -229,6 +229,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
       window.__requestLog = [];
       window.__failNextTaskSave = true;
+      window.confirm = () => true;
       const originalFetch = window.fetch.bind(window);
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === "string" ? input : input.url, location.origin);
@@ -253,6 +254,25 @@ test("Task editor saves changes and shows them again after a full page reload", 
           window.__requestLog.push({ method: init.method, path: url.pathname, body: init.body || null });
         }
         if (url.pathname === planPath && (!init.method || init.method === "GET")) {
+          return Response.json(window.__testPlan);
+        }
+        if (url.pathname === planPath + "/gaeb-entries" && init.method === "PUT") {
+          const body = JSON.parse(String(init.body || "{}"));
+          if (window.__forceConflict) {
+            window.__forceConflict = false;
+            return Response.json({ code: "SCHEDULE_CONFLICT", error: "Der Plan wurde inzwischen geändert." }, { status: 409 });
+          }
+          const splitIds = new Set(body.entries.flatMap(entry => entry.kind === "position" ? (entry.quantitySplits || []).map(split => split.id) : []));
+          window.__testPlan = {
+            ...window.__testPlan,
+            project: { ...window.__testPlan.project, scheduleRevision: nextRevision(body.expectedRevision) },
+            gaebDocument: { ...window.__testPlan.gaebDocument, entries: body.entries },
+            tasks: window.__testPlan.tasks.map(task => ({
+              ...task,
+              gaebAllocations: (task.gaebAllocations || []).filter(allocation => splitIds.has(allocation.splitId)),
+            })),
+          };
+          localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
           return Response.json(window.__testPlan);
         }
         if (url.pathname === planPath + "/structures/wbs" || url.pathname === planPath + "/structures/lbs") {
@@ -316,6 +336,20 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the saved GAEB hierarchy",
     );
     assert.equal(
+      await evaluate<number>(`getComputedStyle(document.querySelector(".structure-columns")).gridTemplateColumns.trim().split(/\\s+/).length`),
+      1,
+      "PSP, LBS, and GAEB cards should be stacked on desktop",
+    );
+    await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitForBrowser(`window.innerWidth === 900`, "the tablet project viewport");
+    assert.equal(
+      await evaluate<number>(`getComputedStyle(document.querySelector(".structure-columns")).gridTemplateColumns.trim().split(/\\s+/).length`),
+      1,
+      "PSP, LBS, and GAEB cards should remain stacked at tablet widths",
+    );
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitForBrowser(`window.innerWidth === 1280`, "the desktop project viewport");
+    assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') !== null`),
       false,
       "the LV should start with its top-level title collapsed",
@@ -344,6 +378,55 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') === null`,
       "the collapsed GAEB position",
     );
+    await evaluate(`document.querySelector('[data-testid="saved-gaeb-tree-toggle-all"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-edit-gaeb-entry-bvbs-position"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-gaeb-entry"]') !== null`,
+      "the GAEB entry editor",
+    );
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-gaeb-entry-label"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "Einrichten der Baustelle aktualisiert");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-testid="button-apply-gaeb-entry"]').click();
+    })()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-save-gaeb"]')?.disabled === false`,
+      "the pending GAEB edit",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-save-gaeb"]').click()`);
+    await waitFor(async () => evaluate<boolean>(
+      `JSON.parse(localStorage.getItem("bauablaufplan-ui-test-plan") || "{}").gaebDocument?.entries?.some(entry => entry.id === "bvbs-position" && entry.label === "Einrichten der Baustelle aktualisiert")`,
+    ), Boolean, "the saved GAEB entry edit");
+
+    await evaluate(`document.querySelector('[data-testid="saved-gaeb-tree-add-root"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-gaeb-entry"]') !== null`,
+      "the new GAEB title editor",
+    );
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-gaeb-entry-label"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "Temporärer Prüftitel");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-testid="button-apply-gaeb-entry"]').click();
+    })()`);
+    await evaluate(`document.querySelector('[data-testid="button-save-gaeb"]').click()`);
+    await waitFor(async () => evaluate<boolean>(
+      `JSON.parse(localStorage.getItem("bauablaufplan-ui-test-plan") || "{}").gaebDocument?.entries?.some(entry => entry.label === "Temporärer Prüftitel")`,
+    ), Boolean, "the saved new GAEB title");
+    await evaluate(`(() => {
+      const row = [...document.querySelectorAll('[data-testid^="gaeb-entry-"]')].find(element => element.textContent.includes("Temporärer Prüftitel"));
+      row.querySelector('[data-testid^="button-delete-gaeb-entry-"]').click();
+    })()`);
+    await evaluate(`document.querySelector('[data-testid="button-save-gaeb"]').click()`);
+    await waitFor(async () => evaluate<boolean>(
+      `!JSON.parse(localStorage.getItem("bauablaufplan-ui-test-plan") || "{}").gaebDocument?.entries?.some(entry => entry.label === "Temporärer Prüftitel")`,
+    ), Boolean, "the deleted GAEB title");
+
     await evaluate(`document.querySelector('[data-testid="gantt-task-a"]').click()`);
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-task-editor"]') !== null`,
@@ -384,12 +467,14 @@ test("Task editor saves changes and shows them again after a full page reload", 
       name: string;
       wbs: string | null;
       lbs: string | null;
+      revision: string;
       requests: { method: string; path: string; body: string | null }[];
     }>(`(() => ({
       name: window.__testPlan.tasks[0].name,
       wbs: window.__testPlan.tasks[0].wbsNodeId,
       lbs: window.__testPlan.tasks[0].lbsNodeId,
-      requests: window.__requestLog,
+      revision: window.__testPlan.project.scheduleRevision,
+      requests: window.__requestLog.filter(request => request.method === "PATCH" && request.path.includes("/tasks/")),
     }))()`);
     assert.equal(failedSaveState.name, "Montage");
     assert.equal(failedSaveState.wbs, null);
@@ -401,7 +486,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(failedRequestBody.wbsNodeId, "psp-1");
     assert.equal(failedRequestBody.lbsNodeId, "lbs-1");
     assert.deepEqual(failedRequestBody.gaebAllocations, [{ splitId: "split-eg", quantity: 0.75 }]);
-    assert.equal(failedRequestBody.expectedRevision, "1".repeat(64));
+    assert.equal(failedRequestBody.expectedRevision, failedSaveState.revision);
 
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
     await waitFor(async () => evaluate<boolean>(
@@ -426,6 +511,55 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await waitForBrowser(
       `document.readyState === "complete" && document.querySelector('[data-testid="gantt-task-a"]') !== null`,
       "the reloaded schedule",
+    );
+    await waitForBrowser(
+      `document.querySelector('[data-testid="saved-gaeb-tree"]') !== null`,
+      "the reloaded GAEB hierarchy",
+    );
+    await evaluate(`document.querySelector('[data-testid="saved-gaeb-tree-toggle-all"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="saved-gaeb-tree"]')?.textContent.includes("Einrichten der Baustelle aktualisiert") || false`),
+      true,
+      "the edited GAEB position should remain saved after reload",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="saved-gaeb-tree"]')?.textContent.includes("Temporärer Prüftitel") || false`),
+      false,
+      "the deleted GAEB title should stay deleted after reload",
+    );
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await waitForBrowser(
+      `window.innerWidth === 390`,
+      "the mobile project viewport",
+    );
+    const mobileGaebLayout = await evaluate<{
+      pageWidth: number;
+      viewportWidth: number;
+      treeWidth: number;
+      treeScrollWidth: number;
+      entryCopyWidth: number;
+      saveButtonVisible: boolean;
+    }>(`(() => {
+      const tree = document.querySelector('[data-testid="saved-gaeb-tree"]');
+      const entryCopy = tree?.querySelector('.gaeb-entry-copy');
+      const saveButton = document.querySelector('[data-testid="button-save-gaeb"]');
+      return {
+        pageWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        treeWidth: tree?.clientWidth || 0,
+        treeScrollWidth: tree?.scrollWidth || 0,
+        entryCopyWidth: entryCopy?.getBoundingClientRect().width || 0,
+        saveButtonVisible: !!saveButton && getComputedStyle(saveButton).display !== "none",
+      };
+    })()`);
+    assert.equal(mobileGaebLayout.pageWidth, mobileGaebLayout.viewportWidth, "the mobile project page must not scroll horizontally");
+    assert.equal(mobileGaebLayout.treeScrollWidth <= mobileGaebLayout.treeWidth, true, "the mobile GAEB hierarchy must fit its card");
+    assert.equal(mobileGaebLayout.entryCopyWidth >= 100, true, `mobile entry text must retain enough width to wrap naturally: ${JSON.stringify(mobileGaebLayout)}`);
+    assert.equal(mobileGaebLayout.saveButtonVisible, true, "the GAEB save button must remain visible on mobile");
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitForBrowser(
+      `window.innerWidth === 1280`,
+      "the desktop project viewport",
     );
     await evaluate(`document.querySelector('[data-testid="gantt-task-a"]').click()`);
     await waitForBrowser(

@@ -15,6 +15,7 @@ export * from './dashboardSummary';
 export * from './gaebDocument';
 export * from './gaebDocumentPhase';
 export * from './gaebDocumentVersion';
+export * from './gaebEntriesUpdate';
 export * from './gaebEntry';
 export * from './gaebEntryKind';
 export * from './gaebEntryPositionType';

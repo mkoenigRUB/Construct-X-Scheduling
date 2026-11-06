@@ -22,6 +22,9 @@ import {
   UpdateGaebQuantitySplitsBody,
   UpdateGaebQuantitySplitsParams,
   UpdateGaebQuantitySplitsResponse,
+  UpdateGaebEntriesBody,
+  UpdateGaebEntriesParams,
+  UpdateGaebEntriesResponse,
   UpdateProjectBreakdownStructureBody,
   UpdateProjectBreakdownStructureParams,
   UpdateProjectBreakdownStructureResponse,
@@ -33,6 +36,7 @@ import {
   db,
   projectsTable,
   type BreakdownNode,
+  type StoredGaebEntry,
 } from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
 import { GaebX83Error, parseGaebX83Xml } from "../lib/gaeb-x83-xml";
@@ -41,6 +45,7 @@ import {
   validateQuantitySplits,
   validateTaskGaebAllocations,
 } from "../lib/gaeb-quantity-links";
+import { validateGaebEntries } from "../lib/gaeb-entry-edit";
 import {
   getScheduleRevision,
   matchesScheduleRevision,
@@ -532,6 +537,95 @@ router.post(
     }
 
     res.json(ImportProjectGaebX83Response.parse(planResponse(updatedProject)));
+  },
+);
+
+router.put(
+  "/projects/:projectId/gaeb-entries",
+  async (req, res): Promise<void> => {
+    const params = UpdateGaebEntriesParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateGaebEntriesBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    if (!project.gaebDocument) {
+      res.status(404).json({ error: "Für dieses Projekt ist kein Leistungsverzeichnis gespeichert." });
+      return;
+    }
+    if (!matchesScheduleRevision(project, body.data.expectedRevision)) {
+      sendScheduleConflict(res);
+      return;
+    }
+
+    const entries: StoredGaebEntry[] = body.data.entries.map((entry) => ({
+      ...entry,
+      label: entry.label.trim(),
+      ordinalNumber: entry.ordinalNumber?.trim() || null,
+      shortText: entry.shortText?.trim() || null,
+      unit: entry.unit?.trim() || null,
+      quantitySplits: entry.quantitySplits ?? [],
+    }));
+    const hierarchyError = validateGaebEntries(entries, project.tasks);
+    if (hierarchyError) {
+      res.status(400).json({ error: hierarchyError });
+      return;
+    }
+
+    const gaebDocument = { ...project.gaebDocument, entries };
+    const validSplitIds = new Set(
+      entries
+        .filter((entry) => entry.kind === "position")
+        .flatMap((entry) => entry.quantitySplits.map((split) => split.id)),
+    );
+    const tasks = project.tasks.map((task) => ({
+      ...task,
+      gaebAllocations: (task.gaebAllocations ?? []).filter((allocation) =>
+        validSplitIds.has(allocation.splitId),
+      ),
+    }));
+    for (const task of tasks) {
+      const allocationError = validateTaskGaebAllocations(
+        tasks,
+        task.uid,
+        task.gaebAllocations,
+        gaebDocument,
+      );
+      if (allocationError) {
+        res.status(400).json({ error: allocationError });
+        return;
+      }
+    }
+
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ gaebDocument, tasks })
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
+        ),
+      )
+      .returning();
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
+
+    res.json(UpdateGaebEntriesResponse.parse(planResponse(updatedProject)));
   },
 );
 
