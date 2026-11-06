@@ -594,6 +594,36 @@ test("Task editor saves changes and shows them again after a full page reload", 
       false,
       "the deleted GAEB title should stay deleted after reload",
     );
+    await evaluate(`document.querySelector('[data-testid="button-select-gaeb-entry-bvbs-position"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("LV: Baustelleneinrichtung / Einrichten der Baustelle aktualisiert")`,
+      "the GAEB position filter",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 2") || false`),
+      true,
+      "selecting a GAEB position should filter to its allocated task",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="gantt-row-a"]') !== null && document.querySelector('[data-testid="gantt-row-b"]') === null`),
+      true,
+      "the GAEB position filter should leave only its linked task visible",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-select-gaeb-entry-bvbs-heading"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("LV: Baustelleneinrichtung")`,
+      "the GAEB title filter",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 2") || false`),
+      true,
+      "selecting a GAEB title should include allocations to descendant positions",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-select-gaeb-entry-bvbs-heading"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="structure-filter-status"]') === null`,
+      "the cleared GAEB filter",
+    );
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await waitForBrowser(
       `window.innerWidth === 390`,

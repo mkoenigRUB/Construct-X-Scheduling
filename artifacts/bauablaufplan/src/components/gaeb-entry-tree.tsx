@@ -144,6 +144,8 @@ function GaebEntryRows({
   tasks,
   editableSplits,
   editableEntries,
+  selectedEntryId,
+  onSelectEntry,
   onSaveSplits,
   onEditEntry,
   onDeleteEntry,
@@ -156,6 +158,8 @@ function GaebEntryRows({
   tasks: ScheduleTask[];
   editableSplits: boolean;
   editableEntries: boolean;
+  selectedEntryId: string | null;
+  onSelectEntry?: (entryId: string) => void;
   onSaveSplits?: (entryId: string, splits: GaebQuantitySplit[]) => Promise<void>;
   onEditEntry: (entry: GaebEntry) => void;
   onDeleteEntry: (entry: GaebEntry) => void;
@@ -205,10 +209,24 @@ function GaebEntryRows({
                 )}
                 <span className="gaeb-ordinal">{node.ordinalNumber ?? "—"}</span>
                 <div className="gaeb-entry-copy">
-                  <div className="gaeb-entry-label">
-                    <strong>{node.label}</strong>
-                    {typeLabel && <span className="gaeb-type-tag">{typeLabel}</span>}
-                  </div>
+                  {onSelectEntry ? (
+                    <button
+                      type="button"
+                      className={`gaeb-entry-label gaeb-entry-select${selectedEntryId === node.id ? " is-selected" : ""}`}
+                      aria-pressed={selectedEntryId === node.id}
+                      title="Vorgänge im Bauablauf filtern"
+                      onClick={() => onSelectEntry(node.id)}
+                      data-testid={`button-select-gaeb-entry-${node.id}`}
+                    >
+                      <strong>{node.label}</strong>
+                      {typeLabel && <span className="gaeb-type-tag">{typeLabel}</span>}
+                    </button>
+                  ) : (
+                    <div className="gaeb-entry-label">
+                      <strong>{node.label}</strong>
+                      {typeLabel && <span className="gaeb-type-tag">{typeLabel}</span>}
+                    </div>
+                  )}
                   {node.shortText && node.shortText !== node.label && (
                     <p className="gaeb-short-text">{node.shortText}</p>
                   )}
@@ -237,7 +255,7 @@ function GaebEntryRows({
             </div>
             {canExpand && isExpanded && (
               <div className="gaeb-entry-children">
-                <GaebEntryRows nodes={node.children} expanded={expanded} onToggle={onToggle} tasks={tasks} editableSplits={editableSplits} editableEntries={editableEntries} onSaveSplits={onSaveSplits} onEditEntry={onEditEntry} onDeleteEntry={onDeleteEntry} onAddChild={onAddChild} level={level + 1} />
+                <GaebEntryRows nodes={node.children} expanded={expanded} onToggle={onToggle} tasks={tasks} editableSplits={editableSplits} editableEntries={editableEntries} selectedEntryId={selectedEntryId} onSelectEntry={onSelectEntry} onSaveSplits={onSaveSplits} onEditEntry={onEditEntry} onDeleteEntry={onDeleteEntry} onAddChild={onAddChild} level={level + 1} />
               </div>
             )}
           </div>
@@ -254,6 +272,8 @@ export function GaebEntryTree({
   tasks = [],
   editableSplits = false,
   editableEntries = false,
+  selectedEntryId = null,
+  onSelectEntry,
   onEntriesChange,
   onSaveSplits,
 }: {
@@ -263,6 +283,8 @@ export function GaebEntryTree({
   tasks?: ScheduleTask[];
   editableSplits?: boolean;
   editableEntries?: boolean;
+  selectedEntryId?: string | null;
+  onSelectEntry?: (entryId: string) => void;
   onEntriesChange?: (entries: GaebEntry[]) => void;
   onSaveSplits?: (entryId: string, splits: GaebQuantitySplit[]) => Promise<void>;
 }) {
@@ -435,6 +457,8 @@ export function GaebEntryTree({
           tasks={tasks}
           editableSplits={editableSplits}
           editableEntries={editableEntries}
+          selectedEntryId={selectedEntryId}
+          onSelectEntry={onSelectEntry}
           onSaveSplits={onSaveSplits}
           onEditEntry={entry => setDialog({ mode: "edit", entry })}
           onDeleteEntry={deleteEntry}

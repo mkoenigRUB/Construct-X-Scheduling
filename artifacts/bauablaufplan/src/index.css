@@ -490,6 +490,10 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-ordinal { padding-top: 3px; color: #678295; font-family: var(--app-font-mono); font-size: 8px; overflow-wrap: anywhere; }
 .gaeb-entry-copy { min-width: 0; }
 .gaeb-entry-label { display: flex; align-items: flex-start; gap: 5px; min-width: 0; color: #294f67; font-size: 10px; line-height: 1.45; }
+.gaeb-entry-select { width: 100%; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gaeb-entry-select:hover strong { color: #005184; text-decoration: underline; text-underline-offset: 2px; }
+.gaeb-entry-select.is-selected { border-radius: 3px; background: #edf6fa; color: #003f63; }
+.gaeb-entry-select:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
 .gaeb-entry-heading .gaeb-entry-label { color: #163f5b; font-weight: 700; }
 .gaeb-toggle-spacer { display: block; width: 19px; height: 19px; }
 .gaeb-entry-primary > .structure-collapse-toggle { margin-top: 0; }

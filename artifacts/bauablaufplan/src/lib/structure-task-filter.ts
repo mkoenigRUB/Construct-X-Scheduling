@@ -1,4 +1,5 @@
 export type StructureKind = "wbs" | "lbs";
+export type StructureSelectionKind = StructureKind | "gaeb";
 
 export type StructureNodeRef = {
   id: string;
@@ -15,12 +16,24 @@ export type StructureTaskRef = {
 };
 
 export type StructureTaskFilter = {
-  kind: StructureKind;
+  kind: StructureSelectionKind;
   nodeId: string;
   label: string;
   matchTaskUids: Set<string>;
   includedTaskUids: Set<string>;
   contextTaskUids: Set<string>;
+};
+
+export type GaebFilterEntryRef = {
+  id: string;
+  parentId: string | null;
+  kind: string;
+  label: string;
+  quantitySplits?: { id: string }[] | null;
+};
+
+type GaebTaskRef = StructureTaskRef & {
+  gaebAllocations?: { splitId: string }[];
 };
 
 export function getStructureDescendantIds(
@@ -57,24 +70,10 @@ export function getStructureNodeLabel(
   return parts.join(" / ");
 }
 
-export function createStructureTaskFilter<T extends StructureTaskRef>(
-  kind: StructureKind,
-  nodeId: string,
-  nodes: StructureNodeRef[],
+function taskContext<T extends StructureTaskRef>(
   tasks: T[],
-): StructureTaskFilter | null {
-  if (!nodes.some((node) => node.id === nodeId)) return null;
-  const structureIds = getStructureDescendantIds(nodes, nodeId);
-  const assignmentField = kind === "wbs" ? "wbsNodeId" : "lbsNodeId";
-  const matchTaskUids = new Set(
-    tasks
-      .filter((task) => {
-        const assignedId = task[assignmentField];
-        return !!assignedId && structureIds.has(assignedId);
-      })
-      .map((task) => task.uid),
-  );
-
+  matchTaskUids: Set<string>,
+) {
   const parentByTaskUid = new Map<string, string>();
   const summaryStack: Array<{ uid: string; level: number }> = [];
   for (const task of tasks) {
@@ -97,13 +96,84 @@ export function createStructureTaskFilter<T extends StructureTaskRef>(
       parentUid = parentByTaskUid.get(parentUid);
     }
   }
+  return {
+    includedTaskUids: new Set([...matchTaskUids, ...contextTaskUids]),
+    contextTaskUids,
+  };
+}
+
+export function createStructureTaskFilter<T extends StructureTaskRef>(
+  kind: StructureKind,
+  nodeId: string,
+  nodes: StructureNodeRef[],
+  tasks: T[],
+): StructureTaskFilter | null {
+  if (!nodes.some((node) => node.id === nodeId)) return null;
+  const structureIds = getStructureDescendantIds(nodes, nodeId);
+  const assignmentField = kind === "wbs" ? "wbsNodeId" : "lbsNodeId";
+  const matchTaskUids = new Set(
+    tasks
+      .filter((task) => {
+        const assignedId = task[assignmentField];
+        return !!assignedId && structureIds.has(assignedId);
+      })
+      .map((task) => task.uid),
+  );
+
+  const taskContextResult = taskContext(tasks, matchTaskUids);
 
   return {
     kind,
     nodeId,
     label: getStructureNodeLabel(nodes, nodeId),
     matchTaskUids,
-    includedTaskUids: new Set([...matchTaskUids, ...contextTaskUids]),
-    contextTaskUids,
+    ...taskContextResult,
+  };
+}
+
+export function createGaebTaskFilter<T extends GaebTaskRef>(
+  entryId: string,
+  entries: GaebFilterEntryRef[],
+  tasks: T[],
+): StructureTaskFilter | null {
+  const entry = entries.find((candidate) => candidate.id === entryId);
+  if (!entry) return null;
+
+  const descendantIds = new Set([entryId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const candidate of entries) {
+      if (candidate.parentId && descendantIds.has(candidate.parentId) && !descendantIds.has(candidate.id)) {
+        descendantIds.add(candidate.id);
+        changed = true;
+      }
+    }
+  }
+
+  const splitIds = new Set(entries
+    .filter((candidate) => candidate.kind === "position" && descendantIds.has(candidate.id))
+    .flatMap((candidate) => candidate.quantitySplits ?? [])
+    .map((split) => split.id));
+  const matchTaskUids = new Set(tasks
+    .filter((task) => (task.gaebAllocations ?? []).some((allocation) => splitIds.has(allocation.splitId)))
+    .map((task) => task.uid));
+
+  const byId = new Map(entries.map((candidate) => [candidate.id, candidate]));
+  const labelParts: string[] = [];
+  const seen = new Set<string>();
+  let current: GaebFilterEntryRef | undefined = entry;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    labelParts.unshift(current.label);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+
+  return {
+    kind: "gaeb",
+    nodeId: entryId,
+    label: labelParts.join(" / "),
+    matchTaskUids,
+    ...taskContext(tasks, matchTaskUids),
   };
 }

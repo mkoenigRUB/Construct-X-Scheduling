@@ -13,6 +13,8 @@ export function GaebStructureCard({
   sourceFileName,
   importedAt,
   tasks,
+  selectedEntryId,
+  onSelectEntry,
 }: {
   projectId: string;
   scheduleRevision: string;
@@ -21,6 +23,8 @@ export function GaebStructureCard({
   sourceFileName: string | null;
   importedAt: string | null;
   tasks: ScheduleTask[];
+  selectedEntryId: string | null;
+  onSelectEntry: (entryId: string) => void;
 }) {
   const updateSplits = useUpdateGaebQuantitySplits();
   const updateEntries = useUpdateGaebEntries();
@@ -121,6 +125,8 @@ export function GaebStructureCard({
             tasks={tasks}
             editableSplits={editMode}
             editableEntries={editMode}
+            selectedEntryId={selectedEntryId}
+            onSelectEntry={onSelectEntry}
             onEntriesChange={(nextEntries) => {
               setDraftEntries(nextEntries);
               setDirty(true);

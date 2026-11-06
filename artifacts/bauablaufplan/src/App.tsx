@@ -20,7 +20,7 @@ import { GaebImportPanel } from '@/components/gaeb-import-panel';
 import { GaebStructureCard } from '@/components/gaeb-structure-card';
 import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
 import { getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
-import { createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
+import { createGaebTaskFilter, createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -40,6 +40,7 @@ const GANTT_HEADER_HEIGHT = 38;
 const fmtDate = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
 const fmtShort = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(value)) : '—';
 const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
+const structureFilterSourceName = (kind: StructureSelectionKind) => kind === 'wbs' ? 'PSP' : kind === 'lbs' ? 'LBS' : 'LV';
 const isScheduleConflict = (error: unknown) => {
   if (!error || typeof error !== 'object') return false;
   const candidate = error as { status?: number; data?: { code?: string } };
@@ -246,7 +247,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter }
           </label>}
         </div>
         {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
-          <span><b>{structureFilter.kind === 'wbs' ? 'PSP' : 'LBS'}:</b> {structureFilter.label || 'Strukturpunkt'} <i>·</i> {structureFilter.matchTaskUids.size} Treffer</span>
+          <span><b>{structureFilterSourceName(structureFilter.kind)}:</b> {structureFilter.label || 'Strukturpunkt'} <i>·</i> {structureFilter.matchTaskUids.size} Treffer</span>
           <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
         </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
       </div>
@@ -466,7 +467,7 @@ function collapsedTopLevelNodes(nodes: BreakdownNode[]): Set<string> {
     .map(node => node.id));
 }
 
-function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt, editingTask, onEditTask, structureSelection, onSelectStructure }: {
+function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt, editingTask, onEditTask, structureSelection, onSelectStructure, onSelectGaebEntry }: {
   projectId: string;
   projectName: string;
   scheduleRevision: string;
@@ -478,8 +479,9 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   gaebImportedAt: string | null;
   editingTask: ScheduleTask | null;
   onEditTask: (task: ScheduleTask | null) => void;
-  structureSelection: { kind: StructureKind; nodeId: string } | null;
-  onSelectStructure: (kind: StructureKind, nodeId: string) => void;
+  structureSelection: { kind: StructureSelectionKind; nodeId: string } | null;
+  onSelectStructure: (kind: StructureSelectionKind, nodeId: string) => void;
+  onSelectGaebEntry: (entryId: string) => void;
 }) {
   const [wbs, setWbs] = useState<BreakdownNode[]>(wbsNodes);
   const [lbs, setLbs] = useState<BreakdownNode[]>(lbsNodes);
@@ -787,6 +789,8 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         sourceFileName={gaebSourceFileName}
         importedAt={gaebImportedAt}
         tasks={tasks}
+        selectedEntryId={structureSelection?.kind === 'gaeb' ? structureSelection.nodeId : null}
+        onSelectEntry={onSelectGaebEntry}
       />
     </div>
     <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending && !updateTaskMutation.isPending) onEditTask(null); }}>
@@ -878,17 +882,20 @@ function ProjectDetail() {
   const [, params] = useRoute('/projects/:projectId');
   const projectId = params?.projectId || '';
   const [editingTask, setEditingTask] = useState<ScheduleTask | null>(null);
-  const [structureSelection, setStructureSelection] = useState<{ kind: StructureKind; nodeId: string } | null>(null);
+  const [structureSelection, setStructureSelection] = useState<{ kind: StructureSelectionKind; nodeId: string } | null>(null);
   const plan = useGetProjectPlan(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectPlanQueryKey(projectId) } });
   const structureFilter = useMemo(() => {
     if (!plan.data || !structureSelection) return null;
+    if (structureSelection.kind === 'gaeb') {
+      return createGaebTaskFilter(structureSelection.nodeId, plan.data.gaebDocument?.entries ?? [], plan.data.tasks);
+    }
     const nodes = structureSelection.kind === 'wbs' ? plan.data.wbsNodes : plan.data.lbsNodes;
     return createStructureTaskFilter(structureSelection.kind, structureSelection.nodeId, nodes, plan.data.tasks);
   }, [plan.data, structureSelection]);
   if (plan.isLoading) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projektplan" description="Projektinformationen und Bauablauf."/><div className="content-panel"><Skeleton rows={6}/></div></>;
   if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
   const { project, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt } = plan.data;
-  const selectStructure = (kind: StructureKind, nodeId: string) => {
+  const selectStructure = (kind: StructureSelectionKind, nodeId: string) => {
     if (structureSelection?.kind === kind && structureSelection.nodeId === nodeId) {
       setStructureSelection(null);
       return;
@@ -901,8 +908,8 @@ function ProjectDetail() {
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
     <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision}/>
        <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName}/>
-       <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure}/>
-      <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilter.kind === 'wbs' ? 'PSP' : 'LBS'}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
+        <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
+       <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
   </>;
 }
 

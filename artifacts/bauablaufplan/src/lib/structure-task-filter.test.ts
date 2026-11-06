@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  createGaebTaskFilter,
   createStructureTaskFilter,
   getStructureDescendantIds,
   getStructureNodeLabel,
@@ -60,4 +61,30 @@ test("unknown node has no filter and parent labels are cycle safe", () => {
     ], "a"),
     "B / A",
   );
+});
+
+test("GAEB title and position filters follow split assignments", () => {
+  const entries = [
+    { id: "heading", parentId: null, kind: "heading", label: "Baustelleneinrichtung", quantitySplits: [] },
+    { id: "position-eg", parentId: "heading", kind: "position", label: "Einrichten EG", quantitySplits: [{ id: "split-eg" }] },
+    { id: "position-og", parentId: "heading", kind: "position", label: "Einrichten OG", quantitySplits: [{ id: "split-og" }] },
+  ];
+  const gaebTasks = [
+    { ...tasks[0], gaebAllocations: [] },
+    { ...tasks[1], gaebAllocations: [{ splitId: "split-eg" }] },
+    { ...tasks[2], gaebAllocations: [{ splitId: "split-og" }] },
+    { ...tasks[3], gaebAllocations: [] },
+  ];
+
+  const positionFilter = createGaebTaskFilter("position-eg", entries, gaebTasks);
+  const titleFilter = createGaebTaskFilter("heading", entries, gaebTasks);
+
+  assert.ok(positionFilter);
+  assert.deepEqual([...positionFilter.matchTaskUids], ["room-a-work"]);
+  assert.deepEqual([...positionFilter.includedTaskUids], ["room-a-work", "summary"]);
+  assert.equal(positionFilter.label, "Baustelleneinrichtung / Einrichten EG");
+  assert.ok(titleFilter);
+  assert.deepEqual([...titleFilter.matchTaskUids], ["room-a-work", "room-b-work"]);
+  assert.deepEqual([...titleFilter.contextTaskUids], ["summary"]);
+  assert.equal(createGaebTaskFilter("missing", entries, gaebTasks), null);
 });
