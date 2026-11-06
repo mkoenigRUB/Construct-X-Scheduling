@@ -233,6 +233,22 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === "string" ? input : input.url, location.origin);
         const planPath = "/api/projects/${projectId}";
+        if (url.pathname === "/api/dashboard/summary" && (!init.method || init.method === "GET")) {
+          return Response.json({
+            projectCount: 1,
+            importedPlanCount: 1,
+            totalTaskCount: 2,
+            milestoneCount: 1,
+            recentProjects: [{ ...initialPlan.project, taskCount: 2 }],
+            upcomingMilestones: [{
+              projectId: initialPlan.project.id,
+              projectName: initialPlan.project.name,
+              taskUid: "milestone-1",
+              taskName: "Abnahme und Inbetriebnahme des Laborgebäudes",
+              date: "2026-03-25",
+            }],
+          });
+        }
         if (init.method && init.method !== "GET") {
           window.__requestLog.push({ method: init.method, path: url.pathname, body: init.body || null });
         }
@@ -515,6 +531,34 @@ test("Task editor saves changes and shows them again after a full page reload", 
       savedName: "Änderung einer anderen Person",
       reloadLabel: "Plan neu laden",
     });
+
+    await send("Emulation.setDeviceMetricsOverride", { width: 1365, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: `http://127.0.0.1:${webPort}/` });
+    await waitForBrowser(`document.querySelector('.dashboard-grid') !== null`, "the dashboard");
+    const desktopLayout = await evaluate<{ columns: number; milestonesBelowProjects: boolean; noPageOverflow: boolean }>(`(() => {
+      const grid = document.querySelector('.dashboard-grid');
+      const projects = document.querySelector('.projects-panel').getBoundingClientRect();
+      const milestones = document.querySelector('.milestone-panel').getBoundingClientRect();
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+        milestonesBelowProjects: milestones.top >= projects.bottom,
+        noPageOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      };
+    })()`);
+    assert.deepEqual(desktopLayout, { columns: 1, milestonesBelowProjects: true, noPageOverflow: true });
+
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const mobileLayout = await evaluate<{ noPageOverflow: boolean; noTableOverflow: boolean; milestonesBelowProjects: boolean }>(`(() => {
+      const projects = document.querySelector('.projects-panel').getBoundingClientRect();
+      const milestones = document.querySelector('.milestone-panel').getBoundingClientRect();
+      const table = document.querySelector('.dashboard-project-table');
+      return {
+        noPageOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        noTableOverflow: table.scrollWidth <= table.clientWidth,
+        milestonesBelowProjects: milestones.top >= projects.bottom,
+      };
+    })()`);
+    assert.deepEqual(mobileLayout, { noPageOverflow: true, noTableOverflow: true, milestonesBelowProjects: true });
   } finally {
     socket?.close();
     for (const child of children.reverse()) {

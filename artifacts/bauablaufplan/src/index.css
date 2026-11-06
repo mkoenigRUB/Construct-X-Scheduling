@@ -327,7 +327,7 @@ a { color: inherit; text-decoration: none; }
 .metric-top svg { color: #64899f; }
 .metric > strong { display: block; color: #003560; font-family: var(--app-font-serif); font-size: 27px; line-height: 1.12; letter-spacing: -.04em; margin-top: 12px; }
 .metric > small { display: block; color: #657a88; font-size: 10px; margin-top: 4px; }
-.dashboard-grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(280px,.85fr); gap: 20px; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
 .content-panel { background: #fff; border: 1px solid #dce6ed; border-radius: 5px; }
 .projects-panel { overflow: hidden; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 19px 21px 16px; }
@@ -348,6 +348,19 @@ tbody tr:hover { background: #f7fafc; }
 .project-name-link small { display: block; color: #667b89; font-size: 9px; margin-top: 3px; }
 .count-pill { display: inline-flex; background: #eef5f8; color: #174b6c; font-family: var(--app-font-mono); font-size: 10px; min-width: 31px; justify-content: center; padding: 4px 7px; border-radius: 3px; }
 .date-cell { font-variant-numeric: tabular-nums; }
+.dashboard-project-table { width: 100%; overflow-x: hidden; }
+.dashboard-project-table table { min-width: 0; table-layout: fixed; }
+.dashboard-project-table th, .dashboard-project-table td { padding-right: 9px; padding-left: 9px; white-space: normal; overflow-wrap: anywhere; }
+.dashboard-project-table th:first-child, .dashboard-project-table td:first-child { padding-left: 15px; }
+.dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 34%; }
+.dashboard-project-table th:nth-child(2), .dashboard-project-table td:nth-child(2) { width: 13%; }
+.dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 9%; }
+.dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { width: 22%; }
+.dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { width: 15%; }
+.dashboard-project-table th:nth-child(6), .dashboard-project-table td:nth-child(6) { width: 7%; }
+.dashboard-project-table .project-name-link { min-width: 0; gap: 8px; }
+.dashboard-project-table .project-name-link > span:last-child { min-width: 0; }
+.dashboard-project-table .project-name-link b { max-width: none; overflow-wrap: anywhere; }
 .row-arrow { width: 28px; height: 28px; display: grid; place-items: center; color: #476b80; border: 1px solid transparent; border-radius: 3px; }
 .row-arrow:hover { color: #003560; background: #eaf4fa; border-color: #d5e6ef; }
 .milestone-panel { padding-bottom: 5px; }
@@ -726,10 +739,15 @@ tbody tr:hover { background: #f7fafc; }
 
 @media (max-width: 1050px) {
   .sidebar { width: 220px; flex-basis: 220px; }
-  .dashboard-grid { grid-template-columns: 1fr; }
   .milestone-panel { min-height: auto; }
   .milestone-list { display: grid; grid-template-columns: 1fr 1fr; }
   .milestone-item:nth-child(2) { border-top: 0; }
+  .dashboard-project-table th:nth-child(2), .dashboard-project-table td:nth-child(2),
+  .dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { display: none; }
+  .dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 58%; }
+  .dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 13%; }
+  .dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { width: 21%; }
+  .dashboard-project-table th:nth-child(6), .dashboard-project-table td:nth-child(6) { width: 8%; }
   .structure-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 767px) {
@@ -758,6 +776,11 @@ tbody tr:hover { background: #f7fafc; }
   .metric-top { font-size: 10px; }
   .metric > strong { font-size: 24px; margin-top: 10px; }
   .dashboard-grid { gap: 14px; }
+  .dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { display: none; }
+  .dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 69%; }
+  .dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 20%; padding-right: 2px; padding-left: 2px; }
+  .dashboard-project-table th:nth-child(3) { font-size: 8px; white-space: nowrap; }
+  .dashboard-project-table th:nth-child(6), .dashboard-project-table td:nth-child(6) { width: 11%; }
   .panel-heading { padding: 16px 15px 13px; }
   .milestone-list { grid-template-columns: 1fr; }
   .milestone-item:nth-child(2) { border-top: 1px solid #edf1f4; }
