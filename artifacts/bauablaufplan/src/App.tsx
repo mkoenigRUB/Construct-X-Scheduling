@@ -558,6 +558,11 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     if (next.has(nodeId)) next.delete(nodeId); else next.add(nodeId);
     return { ...current, [kind]: next };
   });
+  const toggleAllStructureNodes = (kind: StructureKind, nodeIds: string[], allExpanded: boolean) =>
+    setCollapsedStructureNodes(current => ({
+      ...current,
+      [kind]: allExpanded ? new Set(nodeIds) : new Set<string>(),
+    }));
   const expandStructureNode = (kind: StructureKind, nodeId: string) => setCollapsedStructureNodes(current => {
     if (!current[kind].has(nodeId)) return current;
     const next = new Set(current[kind]);
@@ -725,10 +730,21 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const structureColumn = (kind: StructureKind, title: string, subtitle: string, icon: ReactNode) => {
     const nodes = nodesFor(kind);
     const assignments = assignmentMap(kind);
+    const expandableNodeIds = nodes
+      .filter(node => nodes.some(child => child.parentId === node.id))
+      .map(node => node.id);
+    const allExpanded = expandableNodeIds.length > 0
+      && expandableNodeIds.every(nodeId => !collapsedStructureNodes[kind].has(nodeId));
     return <section className={`structure-card structure-${kind}`} aria-label={title}>
       <div className="structure-card-head"><div className="structure-icon">{icon}</div><div><span className="eyebrow">{kind === 'wbs' ? 'PROJEKTSTRUKTURPLAN' : 'ORTSSTRUKTURPLAN'}</span><h3>{title}</h3><p>{subtitle}</p></div></div>
       <div className="structure-toolbar"><span><b>{nodes.length}</b> {nodes.length === 1 ? 'Eintrag' : 'Einträge'}</span><Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button></div>
       {adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
+      <div className="gaeb-tree-toolbar structure-tree-toolbar" data-testid={`structure-${kind}-list-toolbar`}>
+        <b>Strukturpunkte</b>
+        <button type="button" disabled={expandableNodeIds.length === 0} onClick={() => toggleAllStructureNodes(kind, expandableNodeIds, allExpanded)} data-testid={`button-toggle-all-structure-${kind}`}>
+          {allExpanded ? 'Alle zuklappen' : 'Alle aufklappen'}
+        </button>
+      </div>
       <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
       <div className="structure-assigned-count">{Object.values(assignments).length} Vorgänge zugeordnet</div>
       <Button className="structure-save" onClick={() => save(kind)} disabled={saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>

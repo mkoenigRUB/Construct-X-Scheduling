@@ -416,7 +416,7 @@ export function GaebEntryTree({
       <div className="gaeb-tree-toolbar">
         <b>{title}</b>
         <div className="gaeb-tree-toolbar-actions">
-          {editableEntries && <Button variant="outline" size="sm" onClick={() => addEntry(null)} data-testid={`${testId}-add-root`}><Plus size={13}/> Obertitel</Button>}
+          {editableEntries && <Button variant="outline" size="sm" onClick={() => addEntry(null)} data-testid={`${testId}-add-root`}><Plus size={13}/> Oberpunkt</Button>}
           <button
             type="button"
             onClick={() => setExpanded(allExpanded ? new Set() : new Set(expandableIds))}

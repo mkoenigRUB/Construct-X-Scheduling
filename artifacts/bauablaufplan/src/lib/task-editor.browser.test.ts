@@ -84,8 +84,14 @@ test("Task editor saves changes and shows them again after a full page reload", 
       scheduleRevision: "1".repeat(64),
     },
     tasks: [task("a", "Montage", 1), task("b", "Abnahme", 1)],
-    wbsNodes: [{ id: "psp-1", name: "Rohbau", parentId: null }],
-    lbsNodes: [{ id: "lbs-1", name: "Gebäude A", parentId: null }],
+    wbsNodes: [
+      { id: "psp-1", name: "Rohbau", parentId: null },
+      { id: "psp-1-child", name: "Baustelleneinrichtung", parentId: "psp-1" },
+    ],
+    lbsNodes: [
+      { id: "lbs-1", name: "Gebäude A", parentId: null },
+      { id: "lbs-1-child", name: "Erdgeschoss", parentId: "lbs-1" },
+    ],
     gaebDocument: {
       version: "3.3",
       schemaDate: "2024-04-04",
@@ -334,6 +340,31 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await waitForBrowser(
       `document.querySelector('[data-testid="saved-gaeb-tree"]') !== null`,
       "the saved GAEB hierarchy",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-select-structure-wbs-psp-1-child"]') !== null`),
+      false,
+      "PSP child nodes should start collapsed",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-select-structure-lbs-lbs-1-child"]') !== null`),
+      false,
+      "LBS child nodes should start collapsed",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-all-structure-wbs"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-select-structure-wbs-psp-1-child"]') !== null`,
+      "expanded PSP child nodes",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-all-structure-lbs"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-select-structure-lbs-lbs-1-child"]') !== null`,
+      "expanded LBS child nodes",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-all-structure-wbs"]').click(); document.querySelector('[data-testid="button-toggle-all-structure-lbs"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-select-structure-wbs-psp-1-child"]') === null && document.querySelector('[data-testid="button-select-structure-lbs-lbs-1-child"]') === null`,
+      "collapsed PSP and LBS child nodes",
     );
     assert.equal(
       await evaluate<number>(`document.querySelectorAll(".structure-columns .structure-node-marker").length`),
