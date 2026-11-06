@@ -309,6 +309,20 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') !== null`,
       "the expanded GAEB position",
     );
+    assert.deepEqual(
+      await evaluate<{ rootIndent: string; childIndent: string; toggleWidth: string; toggleHeight: string }>(`(() => {
+        const root = document.querySelector('[data-testid="gaeb-entry-bvbs-heading"] .gaeb-entry-primary');
+        const child = document.querySelector('[data-testid="gaeb-entry-bvbs-position"] .gaeb-entry-primary');
+        const toggle = document.querySelector('[data-testid="gaeb-toggle-bvbs-heading"]');
+        return {
+          rootIndent: getComputedStyle(root).paddingLeft,
+          childIndent: getComputedStyle(child).paddingLeft,
+          toggleWidth: getComputedStyle(toggle).width,
+          toggleHeight: getComputedStyle(toggle).height,
+        };
+      })()`),
+      { rootIndent: "0px", childIndent: "17px", toggleWidth: "19px", toggleHeight: "19px" },
+    );
     await evaluate(`document.querySelector('[data-testid="gaeb-toggle-bvbs-heading"]').click()`);
     await waitForBrowser(
       `document.querySelector('[data-testid="gaeb-entry-bvbs-position"]') === null`,
@@ -435,6 +449,43 @@ test("Task editor saves changes and shows them again after a full page reload", 
       gaebSplit: true,
       gaebQuantity: "0.75",
     }, chromeLog);
+
+    await evaluate(`document.querySelectorAll('[data-testid="dialog-task-editor"] button') && [...document.querySelectorAll('[data-testid="dialog-task-editor"] button')].find(button => button.textContent.includes("Abbrechen")).click()`);
+    await evaluate(`document.querySelector('[data-testid="button-select-structure-wbs-psp-1"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("1 Treffer")`,
+      "the filtered PSP schedule",
+    );
+    assert.deepEqual(await evaluate<{ a: boolean; b: boolean; pressed: string | null }>(`(() => ({
+      a: document.querySelector('[data-testid="gantt-row-a"]') !== null,
+      b: document.querySelector('[data-testid="gantt-row-b"]') !== null,
+      pressed: document.querySelector('[data-testid="button-select-structure-wbs-psp-1"]')?.getAttribute("aria-pressed") || null,
+    }))()`), { a: true, b: false, pressed: "true" });
+    await evaluate(`document.querySelector('[data-testid="button-view-network"]').click()`);
+    assert.deepEqual(await evaluate<{ a: boolean; b: boolean }>(`(() => ({
+      a: document.querySelector('[data-testid="network-task-a"]') !== null,
+      b: document.querySelector('[data-testid="network-task-b"]') !== null,
+    }))()`), { a: true, b: false });
+    await evaluate(`document.querySelector('[data-testid="button-select-structure-lbs-lbs-1"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("LBS:")`,
+      "the filtered LBS schedule",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-clear-structure-filter"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="structure-filter-status"]') === null`,
+      "the cleared structure filter",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="network-task-b"]') !== null`),
+      true,
+      "clearing the filter should restore unrelated tasks",
+    );
+    await evaluate(`document.querySelector('[data-testid="network-task-a"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-task-editor"]') !== null`,
+      "the task editor after navigating back from a structure filter",
+    );
 
     await evaluate(`(() => {
       window.__testPlan = {

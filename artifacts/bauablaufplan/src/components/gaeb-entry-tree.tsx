@@ -106,6 +106,7 @@ function GaebEntryRows({
   tasks,
   editableSplits,
   onSaveSplits,
+  level = 0,
 }: {
   nodes: GaebTreeNode[];
   expanded: Set<string>;
@@ -113,6 +114,7 @@ function GaebEntryRows({
   tasks: ScheduleTask[];
   editableSplits: boolean;
   onSaveSplits?: (entryId: string, splits: GaebQuantitySplit[]) => Promise<void>;
+  level?: number;
 }) {
   const quantityFormatter = useMemo(
     () => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 }),
@@ -139,25 +141,25 @@ function GaebEntryRows({
             <div className="gaeb-entry-line">
               <div
                 className="gaeb-entry-primary"
-                style={{ paddingLeft: `${Math.min(node.depth, 8) * 17}px` }}
+                style={{ paddingLeft: `${level * 17}px` }}
               >
+                {canExpand ? (
+                  <button
+                    type="button"
+                    className="structure-collapse-toggle"
+                    aria-label={isExpanded ? `${node.label} zuklappen` : `${node.label} aufklappen`}
+                    aria-expanded={isExpanded}
+                    onClick={() => onToggle(node.id)}
+                    data-testid={`gaeb-toggle-${node.id}`}
+                  >
+                    {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                  </button>
+                ) : (
+                  <span className="gaeb-toggle-spacer" aria-hidden="true" />
+                )}
                 <span className="gaeb-ordinal">{node.ordinalNumber ?? "—"}</span>
                 <div className="gaeb-entry-copy">
                   <div className="gaeb-entry-label">
-                    {canExpand ? (
-                      <button
-                        type="button"
-                        className="gaeb-toggle"
-                        aria-label={isExpanded ? `${node.label} zuklappen` : `${node.label} aufklappen`}
-                        aria-expanded={isExpanded}
-                        onClick={() => onToggle(node.id)}
-                        data-testid={`gaeb-toggle-${node.id}`}
-                      >
-                        {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      </button>
-                    ) : (
-                      <span className="gaeb-toggle-spacer" />
-                    )}
                     <strong>{node.label}</strong>
                     {typeLabel && <span className="gaeb-type-tag">{typeLabel}</span>}
                   </div>
@@ -184,7 +186,7 @@ function GaebEntryRows({
             </div>
             {canExpand && isExpanded && (
               <div className="gaeb-entry-children">
-                <GaebEntryRows nodes={node.children} expanded={expanded} onToggle={onToggle} tasks={tasks} editableSplits={editableSplits} onSaveSplits={onSaveSplits} />
+                <GaebEntryRows nodes={node.children} expanded={expanded} onToggle={onToggle} tasks={tasks} editableSplits={editableSplits} onSaveSplits={onSaveSplits} level={level + 1} />
               </div>
             )}
           </div>
