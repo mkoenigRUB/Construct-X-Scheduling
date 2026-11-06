@@ -22,7 +22,13 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- Frontend-Designvorgaben für RUB-inspirierte Anwendungen:
+  `docs/frontend-design-guidelines.md` (trennt RUB-Markenregeln von
+  produktspezifischen UI-Entscheidungen).
+- Frontend-Theme und responsive UI-Stile:
+  `artifacts/bauablaufplan/src/index.css`.
+- Verwendetes RUB-/CIE-Logo:
+  `artifacts/bauablaufplan/public/rub-logo.png`.
 
 ## Architecture decisions
 
