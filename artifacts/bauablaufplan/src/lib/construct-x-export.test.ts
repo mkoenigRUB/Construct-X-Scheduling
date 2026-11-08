@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import type {
   BreakdownNode,
@@ -11,6 +12,7 @@ import {
   getConstructXTaskSelection,
   normalizeConstructXBaseUri,
 } from "./construct-x-export.ts";
+import { validateConstructXPlanningContext } from "./construct-x-validation.ts";
 
 const project: Project = {
   id: "project-1",
@@ -195,6 +197,43 @@ test("root-level LV positions use the direct-item branch of the GAEB profile", (
   assert.equal(boq["conx-gaeb:hasRootSection"], undefined);
   assert.equal(boq["conx-gaeb:hasDirectItem"], item.id);
   assert.equal(item["conx-gaeb:isDirectItemOf"], boq.id);
+});
+
+test("the generated Planning Context passes the pinned official Construct-X SHACL profiles", async () => {
+  const profileFiles = [
+    "construction-schedule-core-0.5.0.ttl",
+    "breakdown-structure-core-0.7.0.ttl",
+    "gaeb-boq-core-0.5.0.ttl",
+    "construction-progress-report-core-0.1.0.ttl",
+    "schedule-breakdown-link-core-0.6.0.ttl",
+    "schedule-boq-link-core-0.2.1.ttl",
+    "schedule-progress-report-link-core-0.1.0.ttl",
+  ];
+  const shapeSources = Object.fromEntries(await Promise.all(profileFiles.map(async (fileName) => [
+    fileName,
+    await readFile(new URL(`./construct-x-shapes/${fileName}`, import.meta.url), "utf8"),
+  ])));
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+
+  const valid = await validateConstructXPlanningContext(context, shapeSources);
+  assert.equal(valid.conforms, true, valid.issues.join("\n"));
+
+  const invalidContext = structuredClone(context);
+  const schedule = invalidContext.content.entities.find((entity) => entity.type === "conx-cs:ConstructionSchedule");
+  assert.ok(schedule);
+  delete schedule["conx-cs:hasActivity"];
+  const invalid = await validateConstructXPlanningContext(invalidContext, shapeSources);
+  assert.equal(invalid.conforms, false, "the official schedule shape requires at least one activity");
+  assert.ok(invalid.totalIssues > 0);
 });
 
 test("URI prefix validation rejects non-web and fragmented addresses", () => {

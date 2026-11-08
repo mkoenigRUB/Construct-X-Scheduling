@@ -5,7 +5,7 @@ import type {
   Project,
   ScheduleTask,
 } from "@workspace/api-client-react";
-import { Download, Search } from "lucide-react";
+import { Download, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -52,6 +52,7 @@ export function ConstructXExportDialog({
   const [baseUri, setBaseUri] = useState(() => defaultConstructXBaseUri(project.id));
   const [selectedTaskUids, setSelectedTaskUids] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
+  const [isValidating, setIsValidating] = useState(false);
   const matches = useMemo(() => {
     const query = normalize(search.trim());
     if (!query) return tasks;
@@ -82,7 +83,9 @@ export function ConstructXExportDialog({
     setSelectedTaskUids(new Set());
   };
 
-  const download = () => {
+  const download = async () => {
+    setIsValidating(true);
+    setError("");
     try {
       const data = buildConstructXPlanningContext({
         project,
@@ -93,6 +96,19 @@ export function ConstructXExportDialog({
         selectedTaskUids,
         baseUri,
       });
+      const [{ validateConstructXPlanningContext }, { constructXShapeSources }] = await Promise.all([
+        import("@/lib/construct-x-validation"),
+        import("@/lib/construct-x-shape-sources"),
+      ]);
+      const validation = await validateConstructXPlanningContext(data, constructXShapeSources);
+      if (!validation.conforms) {
+        const visibleIssues = validation.issues.map((issue) => `• ${issue}`).join("\n");
+        const hiddenIssueCount = validation.totalIssues - validation.issues.length;
+        setError(
+          `Der Export erfüllt die offiziellen Construct-X-SHACL-Profile nicht (${validation.totalIssues} ${validation.totalIssues === 1 ? "Fehler" : "Fehler"}). Der Download wurde gestoppt.\n${visibleIssues}${hiddenIssueCount > 0 ? `\n• … und ${hiddenIssueCount} weitere` : ""}`,
+        );
+        return;
+      }
       const blob = new Blob([`${JSON.stringify(data, null, 2)}\n`], {
         type: "application/json;charset=utf-8",
       });
@@ -108,6 +124,8 @@ export function ConstructXExportDialog({
       setOpen(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Der Construct-X-Export konnte nicht erstellt werden.");
+    } finally {
+      setIsValidating(false);
     }
   };
 
@@ -205,12 +223,13 @@ export function ConstructXExportDialog({
                   : "Zusätzliche Vorgänger oder Sammelvorgänge werden automatisch ergänzt."}
               </span>
               <span>PSP-/LBS-Pfade, Fortschrittsstand und zugeordnete LV-Mengensplits werden übernommen.</span>
+              <span>Der Ausführungsstand wird aus dem Fortschritt abgeleitet: 0 % = geplant, 1–99 % = angefangen, 100 % = beendet.</span>
               <span>Dauer in Arbeitstagen ist in den verwendeten Ontologien nicht definiert und wird nicht ergänzt.</span>
               {!gaebDocument && <span>Für dieses Projekt ist kein Leistungsverzeichnis hinterlegt.</span>}
             </div>
           </div>
 
-          {error && <div className="construct-x-export-error" role="alert" data-testid="construct-x-export-error">{error}</div>}
+          {error && <div className="construct-x-export-error" role="alert" data-testid="construct-x-export-error" style={{ whiteSpace: "pre-line" }}>{error}</div>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel-construct-x-export">
               Abbrechen
@@ -218,10 +237,11 @@ export function ConstructXExportDialog({
             <Button
               type="button"
               onClick={download}
-              disabled={selectedTaskUids.size === 0}
+              disabled={selectedTaskUids.size === 0 || isValidating}
               data-testid="button-download-construct-x-json"
             >
-              <Download size={15} /> JSON herunterladen
+              {isValidating ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+              {isValidating ? "Profile werden geprüft …" : "JSON herunterladen"}
             </Button>
           </DialogFooter>
         </DialogContent>

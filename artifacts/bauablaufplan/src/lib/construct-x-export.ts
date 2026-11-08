@@ -166,7 +166,7 @@ function addBreakdownEntities(
   nodes: BreakdownNode[],
   tasks: ScheduleTask[],
   baseUri: string,
-) {
+): string | undefined {
   const prefix = kind === "wbs" ? "WBS" : "LBS";
   const field = kind === "wbs" ? "wbsNodeId" : "lbsNodeId";
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -182,7 +182,7 @@ function addBreakdownEntities(
       nodeId = node.parentId;
     }
   }
-  if (!includedIds.size) return;
+  if (!includedIds.size) return undefined;
 
   const structureId = `${baseUri}/breakdown/${kind}/${safeSegment(prefix)}`;
   const nodeUri = (id: string) => `${baseUri}/breakdown/${kind}/node/${safeSegment(id)}`;
@@ -192,7 +192,10 @@ function addBreakdownEntities(
     .map((node) => nodeUri(node.id));
   entities.push({
     id: structureId,
-    type: kind === "wbs" ? "conx-bs:WorkBreakdownStructure" : "conx-bs:LocationBreakdownStructure",
+    type: [
+      "conx-bs:BreakdownStructure",
+      kind === "wbs" ? "conx-bs:WorkBreakdownStructure" : "conx-bs:LocationBreakdownStructure",
+    ],
     "conx-bs:identifier": `${prefix}-01`,
     "conx-bs:name": kind === "wbs" ? "Projektstrukturplan" : "Ortsstrukturplan",
     "conx-bs:hasNode": includedNodes.map((node) => nodeUri(node.id)),
@@ -203,12 +206,16 @@ function addBreakdownEntities(
     const parent = node.parentId && includedIds.has(node.parentId) ? node.parentId : null;
     entities.push({
       id: nodeUri(node.id),
-      type: kind === "wbs" ? "conx-bs:WBSNode" : "conx-bs:LBSNode",
+      type: [
+        "conx-bs:BreakdownNode",
+        kind === "wbs" ? "conx-bs:WBSNode" : "conx-bs:LBSNode",
+      ],
       "conx-bs:identifier": node.id,
       "conx-bs:name": node.name,
       ...(parent ? { "conx-bs:isSubNodeOf": nodeUri(parent) } : {}),
     });
   }
+  return structureId;
 }
 
 type ExportedQuantityAllocation = {
@@ -223,7 +230,7 @@ function addGaebEntities(
   document: GaebDocument | null,
   tasks: ScheduleTask[],
   baseUri: string,
-) {
+): string | undefined {
   const allocations = tasks.flatMap((task) =>
     (task.gaebAllocations ?? []).map((allocation) => {
       const position = document?.entries.find((entry) => entry.kind === "position"
@@ -238,7 +245,7 @@ function addGaebEntities(
       return { task, position, split, quantity: allocation.quantity };
     }),
   );
-  if (!document || allocations.length === 0) return;
+  if (!document || allocations.length === 0) return undefined;
 
   const itemUri = (entryId: string) => `${baseUri}/boq/item/${safeSegment(entryId)}`;
   const sectionUri = (entryId: string) => `${baseUri}/boq/section/${safeSegment(entryId)}`;
@@ -287,7 +294,7 @@ function addGaebEntities(
 
   const billOfQuantities: ConstructXEntity = {
     id: boqUri,
-    type: "conx-gaeb:BillOfQuantities",
+    type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:BillOfQuantities"],
     "conx-gaeb:identifier": "BOQ-SELECTED",
     "conx-gaeb:name": document.projectName || "Ausgewählte LV-Positionen",
   };
@@ -303,18 +310,20 @@ function addGaebEntities(
     if (rootPositions.length) syntheticChildren.push(unheadedSectionUri);
     entities.push({
       id: syntheticSectionUri,
-      type: "conx-gaeb:BoQSection",
+      type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:BoQSection"],
       "conx-gaeb:identifier": "SECTION-SELECTED",
       "conx-gaeb:ordinalNumber": "0",
+      "conx-gaeb:levelNumber": 1,
       "conx-gaeb:name": "Ausgewählte Positionen",
       "conx-gaeb:isRootSectionOf": boqUri,
       "conx-gaeb:hasSubSection": oneOrMany(syntheticChildren),
     });
     entities.push({
       id: unheadedSectionUri,
-      type: "conx-gaeb:BoQSection",
+      type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:BoQSection"],
       "conx-gaeb:identifier": "SECTION-UNHEADED",
       "conx-gaeb:ordinalNumber": "0.1",
+      "conx-gaeb:levelNumber": 2,
       "conx-gaeb:name": "Nicht gegliederte Positionen",
       "conx-gaeb:isSubSectionOf": syntheticSectionUri,
       "conx-gaeb:hasDirectItem": oneOrMany(rootPositions.map((position) => itemUri(position.id))),
@@ -344,11 +353,13 @@ function addGaebEntities(
     const itemSubsectionUri = sectionUri(`${heading.id}-selected-positions`);
     if (hasChildSections && childPositions.length) childSections.push(itemSubsectionUri);
     const childItems = hasChildSections ? [] : childPositions;
+    const headingLevel = Math.min(5, Math.max(1, heading.depth + 1 + (mixedRootContent ? 1 : 0)));
     entities.push({
       id: sectionUri(heading.id),
-      type: "conx-gaeb:BoQSection",
+      type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:BoQSection"],
       "conx-gaeb:identifier": heading.id,
       "conx-gaeb:ordinalNumber": heading.ordinalNumber || heading.id,
+      "conx-gaeb:levelNumber": headingLevel,
       "conx-gaeb:name": heading.label,
       ...(parentSectionUri
         ? { "conx-gaeb:isSubSectionOf": parentSectionUri }
@@ -359,9 +370,10 @@ function addGaebEntities(
     if (hasChildSections && childPositions.length) {
       entities.push({
         id: itemSubsectionUri,
-        type: "conx-gaeb:BoQSection",
+        type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:BoQSection"],
         "conx-gaeb:identifier": `${heading.id}-selected-positions`,
         "conx-gaeb:ordinalNumber": `${heading.ordinalNumber || heading.id}-P`,
+        "conx-gaeb:levelNumber": Math.min(5, headingLevel + 1),
         "conx-gaeb:name": "Ausgewählte Positionen",
         "conx-gaeb:isSubSectionOf": sectionUri(heading.id),
         "conx-gaeb:hasDirectItem": oneOrMany(childPositions.map((entry) => itemUri(entry.id))),
@@ -399,7 +411,7 @@ function addGaebEntities(
       splitUri(allocation.task.uid, allocation.split.id));
     entities.push({
       id: itemUri(position.id),
-      type: "conx-gaeb:BoQItem",
+      type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:QuantifiedEntity", "conx-gaeb:BoQItem"],
       "conx-gaeb:identifier": position.ordinalNumber || position.id,
       "conx-gaeb:ordinalNumber": position.ordinalNumber || position.id,
       "conx-gaeb:name": position.label,
@@ -417,7 +429,7 @@ function addGaebEntities(
       const externalSplitId = `${allocation.split.id}-${allocation.task.uid}`;
       entities.push({
         id: splitUri(allocation.task.uid, allocation.split.id),
-        type: "conx-gaeb:QuantitySplit",
+        type: ["conx-gaeb:IdentifiedEntity", "conx-gaeb:QuantifiedEntity", "conx-gaeb:QuantitySplit"],
         "conx-gaeb:identifier": externalSplitId,
         "conx-gaeb:name": allocation.split.label,
         "conx-gaeb:isQuantitySplitOf": itemUri(position.id),
@@ -428,6 +440,7 @@ function addGaebEntities(
       });
     }
   }
+  return boqUri;
 }
 
 export function buildConstructXPlanningContext(
@@ -478,14 +491,15 @@ export function buildConstructXPlanningContext(
     "prov:generatedAtTime": literal(generatedAtIso, "xsd:dateTime"),
     "prov:wasDerivedFrom": scheduleUri,
   });
-  entities.push({
+  const scheduleEntity: ConstructXEntity = {
     id: scheduleUri,
     type: "conx-cs:ConstructionSchedule",
     "conx-cs:identifier": input.project.projectCode || input.project.id,
     "conx-cs:name": input.project.name,
     "conx-cs:hasActivity": activities,
     ...(milestoneIds.length ? { "conx-cs:hasMilestone": milestoneIds } : {}),
-  });
+  };
+  entities.push(scheduleEntity);
 
   for (const task of includedTasks) {
     const parentUid = parentByUid.get(task.uid);
@@ -494,7 +508,9 @@ export function buildConstructXPlanningContext(
     const isMilestone = task.isMilestone;
     entities.push({
       id: activityUri(task.uid),
-      type: isMilestone ? "conx-cs:Milestone" : "conx-cs:Activity",
+      type: isMilestone
+        ? ["conx-cs:Activity", "conx-cs:Milestone"]
+        : "conx-cs:Activity",
       "conx-cs:identifier": task.id,
       ...(task.outlineNumber ? { "conx-cs:hierarchyCode": task.outlineNumber } : {}),
       "conx-cs:name": task.name,
@@ -506,8 +522,12 @@ export function buildConstructXPlanningContext(
       ...(childrenByParent.has(task.uid)
         ? { "conx-cs:hasSubActivity": oneOrMany(childrenByParent.get(task.uid)!) }
         : {}),
-      ...(task.wbsNodeId ? { "conx-sbl:isClassifiedByWBSNode": `${baseUri}/breakdown/wbs/node/${safeSegment(task.wbsNodeId)}` } : {}),
-      ...(task.lbsNodeId ? { "conx-sbl:isPerformedIn": `${baseUri}/breakdown/lbs/node/${safeSegment(task.lbsNodeId)}` } : {}),
+      ...(task.wbsNodeId && input.wbsNodes.some((node) => node.id === task.wbsNodeId)
+        ? { "conx-sbl:isClassifiedByWBSNode": `${baseUri}/breakdown/wbs/node/${safeSegment(task.wbsNodeId)}` }
+        : {}),
+      ...(task.lbsNodeId && input.lbsNodes.some((node) => node.id === task.lbsNodeId)
+        ? { "conx-sbl:isPerformedIn": `${baseUri}/breakdown/lbs/node/${safeSegment(task.lbsNodeId)}` }
+        : {}),
     });
   }
 
@@ -529,24 +549,31 @@ export function buildConstructXPlanningContext(
 
   for (const task of includedTasks) {
     const progressId = `${baseUri}/progress-report/${safeSegment(task.uid)}/${generatedAtIso.replace(/[-:.TZ]/g, "")}`;
+    const status = task.percentComplete >= 100
+      ? "Completed"
+      : task.percentComplete > 0 ? "InProgress" : "Planned";
     entities.push({
       id: progressId,
       type: "conx-cpr:ConstructionProgressReport",
       "conx-cpr:identifier": `CPR-${safeSegment(task.id)}-${generatedAtIso.replace(/[-:.TZ]/g, "")}`,
       "conx-cpr:recordedAt": literal(generatedAtIso, "xsd:dateTime"),
+      "conx-cpr:activityStatus": `https://www.construct-x.org/vocab/construction-schedule/activity-status#${status}`,
       "conx-cpr:completionPercentage": literal(task.percentComplete, "xsd:decimal"),
       "conx-sprl:reportsOnActivity": activityUri(task.uid),
     });
   }
 
-  addBreakdownEntities(entities, "wbs", input.wbsNodes, includedTasks, baseUri);
-  addBreakdownEntities(entities, "lbs", input.lbsNodes, includedTasks, baseUri);
-  addGaebEntities(
+  const wbsStructureUri = addBreakdownEntities(entities, "wbs", input.wbsNodes, includedTasks, baseUri);
+  const lbsStructureUri = addBreakdownEntities(entities, "lbs", input.lbsNodes, includedTasks, baseUri);
+  const boqUri = addGaebEntities(
     entities,
     input.gaebDocument,
     input.tasks.filter((task) => selection.primaryTaskUids.has(task.uid)),
     baseUri,
   );
+  if (wbsStructureUri) scheduleEntity["conx-sbl:usesWorkBreakdownStructure"] = wbsStructureUri;
+  if (lbsStructureUri) scheduleEntity["conx-sbl:usesLocationBreakdownStructure"] = lbsStructureUri;
+  if (boqUri) scheduleEntity["conx-sbq:usesBillOfQuantities"] = boqUri;
 
   return {
     id: datasetUri,
