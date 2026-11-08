@@ -508,23 +508,74 @@ test("Task editor saves changes and shows them again after a full page reload", 
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
       };
-      const setSelect = (selector, value) => {
-        const select = document.querySelector(selector);
-        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
-        setter.call(select, value);
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      };
       setInput('[data-testid="input-task-name"]', "Montage abgeschlossen");
       setInput('[data-testid="input-task-start-date"]', "2026-03-10");
       setInput('[data-testid="input-task-finish-date"]', "2026-03-25");
       setInput('[data-testid="input-task-duration"]', "15.5");
       setInput('[data-testid="input-task-progress"]', "75");
-      setSelect('[data-testid="select-task-psp"]', "psp-1");
-      setSelect('[data-testid="select-task-lbs"]', "lbs-1");
-      document.querySelector('[data-testid="checkbox-gaeb-split-split-eg"]').click();
-      setInput('[data-testid="input-gaeb-quantity-split-eg"]', "0.75");
-      document.querySelector('[data-testid="checkbox-predecessor-b"]').click();
+      const tab = document.querySelector('[data-testid="tab-task-psp"]');
+      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     })()`);
+    const firstTabState = await evaluate<{ active: string | null; search: boolean; tabs: string[] }>(`(() => ({
+      active: document.querySelector('[data-testid="tab-task-psp"]')?.getAttribute("data-state") || null,
+      search: !!document.querySelector('[data-testid="input-search-psp"]'),
+      tabs: [...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent + ":" + tab.getAttribute("data-state")),
+    }))()`);
+    assert.equal(firstTabState.search, true, `PSP tab did not open: ${JSON.stringify(firstTabState)}`);
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-search-psp"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "rohb");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-testid="option-psp-psp-1"]').click();
+      const tab = document.querySelector('[data-testid="tab-task-lbs"]');
+      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    })()`);
+    await waitForBrowser(`document.querySelector('[data-testid="input-search-lbs"]') !== null`, "the LBS assignment tab");
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-search-lbs"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "gebäude a");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-testid="option-lbs-lbs-1"]').click();
+      const tab = document.querySelector('[data-testid="tab-task-gaeb"]');
+      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    })()`);
+    await waitForBrowser(`document.querySelector('[data-testid="input-search-gaeb"]') !== null`, "the LV assignment tab");
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-search-gaeb"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "bereich eg");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-testid="option-gaeb-split-eg"]').click();
+    })()`);
+    await waitForBrowser(`document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]') !== null`, "the quantity split editor");
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "0.75");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const tab = document.querySelector('[data-testid="tab-task-predecessors"]');
+      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    })()`);
+    await waitForBrowser(`document.querySelector('[data-testid="input-search-predecessor"]') !== null`, "the predecessor tab");
+    await evaluate(`(() => {
+      const input = document.querySelector('[data-testid="input-search-predecessor"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "abnahme");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    })()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="selected-predecessor-b"]') !== null`),
+      true,
+      "the predecessor should be selected through the text search",
+    );
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
     await waitForBrowser(
       `document.querySelector('[role="alert"]')?.textContent.includes("Speichern fehlgeschlagen")`,
@@ -678,20 +729,12 @@ test("Task editor saves changes and shows them again after a full page reload", 
       finishDate: string;
       duration: string;
       progress: string;
-      wbs: string;
-      lbs: string;
-      predecessor: boolean;
     }>(`(() => ({
       name: document.querySelector('[data-testid="input-task-name"]').value,
       startDate: document.querySelector('[data-testid="input-task-start-date"]').value,
       finishDate: document.querySelector('[data-testid="input-task-finish-date"]').value,
       duration: document.querySelector('[data-testid="input-task-duration"]').value,
       progress: document.querySelector('[data-testid="input-task-progress"]').value,
-      wbs: document.querySelector('[data-testid="select-task-psp"]').value,
-      lbs: document.querySelector('[data-testid="select-task-lbs"]').value,
-      predecessor: document.querySelector('[data-testid="checkbox-predecessor-b"]').checked,
-      gaebSplit: document.querySelector('[data-testid="checkbox-gaeb-split-split-eg"]').checked,
-      gaebQuantity: document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]').value,
     }))()`);
     assert.deepEqual(values, {
       name: "Montage abgeschlossen",
@@ -699,12 +742,40 @@ test("Task editor saves changes and shows them again after a full page reload", 
       finishDate: "2026-03-25",
       duration: "15.5",
       progress: "75",
-      wbs: "psp-1",
-      lbs: "lbs-1",
-      predecessor: true,
-      gaebSplit: true,
-      gaebQuantity: "0.75",
     }, chromeLog);
+    for (const [tabId, contentId, description] of [
+      ["tab-task-psp", "selected-psp-psp-1", "saved PSP selection"],
+      ["tab-task-lbs", "selected-lbs-lbs-1", "saved LBS selection"],
+      ["tab-task-gaeb", "selected-gaeb-split-eg", "saved LV selection"],
+      ["tab-task-predecessors", "selected-predecessor-b", "saved predecessor selection"],
+    ]) {
+      await evaluate(`(() => {
+        const tab = document.querySelector('[data-testid="${tabId}"]');
+        tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      })()`);
+      await waitForBrowser(`document.querySelector('[data-testid="${contentId}"]') !== null`, description);
+      if (tabId === "tab-task-gaeb") {
+        assert.equal(await evaluate<string>(`document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]').value`), "0.75");
+      }
+    }
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await waitForBrowser(`window.innerWidth === 390`, "the mobile task editor viewport");
+    const mobileEditorLayout = await evaluate<{ pageWidth: number; viewportWidth: number; dialogWidth: number; dialogScrollWidth: number; tabsWidth: number; tabsScrollWidth: number }>(`(() => {
+      const dialog = document.querySelector('[data-testid="dialog-task-editor"]');
+      const tabs = document.querySelector('[aria-label="Bereiche des Vorgangs"]');
+      return {
+        pageWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        dialogWidth: dialog?.clientWidth || 0,
+        dialogScrollWidth: dialog?.scrollWidth || 0,
+        tabsWidth: tabs?.clientWidth || 0,
+        tabsScrollWidth: tabs?.scrollWidth || 0,
+      };
+    })()`);
+    assert.equal(mobileEditorLayout.pageWidth, mobileEditorLayout.viewportWidth, `mobile task editor should not cause horizontal page scrolling: ${JSON.stringify(mobileEditorLayout)}`);
+    assert.equal(mobileEditorLayout.tabsScrollWidth <= mobileEditorLayout.tabsWidth, true, `task editor tabs should fit the mobile dialog: ${JSON.stringify(mobileEditorLayout)}`);
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitForBrowser(`window.innerWidth === 1280`, "the desktop task editor viewport");
 
     await evaluate(`document.querySelectorAll('[data-testid="dialog-task-editor"] button') && [...document.querySelectorAll('[data-testid="dialog-task-editor"] button')].find(button => button.textContent.includes("Abbrechen")).click()`);
     await evaluate(`document.querySelector('[data-testid="button-select-structure-wbs-psp-1"]').click()`);

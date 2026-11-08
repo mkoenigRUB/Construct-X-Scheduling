@@ -33,6 +33,7 @@ import {
 import {
   Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
 } from '@/components/ui/form';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const queryClient = new QueryClient();
 const GANTT_ROW_HEIGHT = 37;
@@ -87,6 +88,62 @@ function Skeleton({ rows = 3 }: { rows?: number }) {
 
 function ErrorPanel({ onRetry, text = 'Die Daten konnten nicht geladen werden.' }: { onRetry: () => void; text?: string }) {
   return <div className="error-panel"><CircleAlert size={21}/><div><strong>Das hat nicht geklappt</strong><p>{text}</p><Button variant="outline" size="sm" onClick={onRetry} data-testid="button-retry"><RefreshCw size={14}/> Erneut versuchen</Button></div></div>;
+}
+
+type SearchableChoice = { id: string; label: string; detail?: string };
+const normalizeTaskSearch = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('de-DE');
+
+function SearchablePicker({
+  label,
+  items,
+  selectedIds,
+  onToggle,
+  placeholder,
+  emptyMessage,
+  testId,
+}: {
+  label: string;
+  items: SearchableChoice[];
+  selectedIds: string[];
+  onToggle: (id: string) => void;
+  placeholder: string;
+  emptyMessage: string;
+  testId: string;
+}) {
+  const [query, setQuery] = useState('');
+  const firstSuggestionRef = useRef<HTMLButtonElement>(null);
+  const normalizedQuery = normalizeTaskSearch(query.trim());
+  const selected = items.filter(item => selectedIds.includes(item.id));
+  const suggestions = items.filter(item => !selectedIds.includes(item.id)
+    && (!normalizedQuery || normalizeTaskSearch(`${item.label} ${item.detail ?? ''}`).includes(normalizedQuery)));
+
+  return <div className="task-search-picker" role="group" aria-label={label}>
+    <Input className="task-search-input" type="search" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+      if (event.key === 'ArrowDown' && suggestions.length > 0) {
+        event.preventDefault();
+        firstSuggestionRef.current?.focus();
+      } else if (event.key === 'Enter' && suggestions.length > 0) {
+        event.preventDefault();
+        onToggle(suggestions[0].id);
+        setQuery('');
+      } else if (event.key === 'Escape' && query) {
+        event.preventDefault();
+        setQuery('');
+      }
+    }} placeholder={placeholder} aria-label={`${label} suchen`} autoComplete="off" data-testid={`input-search-${testId}`}/>
+    {selected.length > 0 && <div className="task-search-selected" aria-label={`Ausgewählt: ${label}`}>
+      {selected.map(item => <div className="task-search-selected-item" key={item.id} data-testid={`selected-${testId}-${item.id}`}>
+        <span><b>{item.label}</b>{item.detail && <small>{item.detail}</small>}</span>
+        <button type="button" className="task-search-remove" onClick={() => onToggle(item.id)} aria-label={`${item.label} entfernen`} data-testid={`remove-${testId}-${item.id}`}><X size={13}/></button>
+      </div>)}
+    </div>}
+    <div className="task-search-options" role="listbox" aria-label={`${label} Suchergebnisse`}>
+      {suggestions.map((item, index) => <button type="button" role="option" aria-selected="false" className="task-search-option" key={item.id} ref={index === 0 ? firstSuggestionRef : undefined} onClick={() => { onToggle(item.id); setQuery(''); }} data-testid={`option-${testId}-${item.id}`}>
+        <span><b>{item.label}</b>{item.detail && <small>{item.detail}</small>}</span><Plus size={14}/>
+      </button>)}
+      {suggestions.length === 0 && <span className="task-search-empty">{items.length === 0 ? emptyMessage : normalizedQuery ? 'Keine passenden Einträge gefunden.' : 'Alle passenden Einträge sind bereits ausgewählt.'}</span>}
+    </div>
+  </div>;
 }
 
 function EmptyPanel({ title, copy, action }: { title: string; copy: string; action?: ReactNode }) {
@@ -507,6 +564,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const [editIsMilestone, setEditIsMilestone] = useState(false);
   const [editGaebAllocations, setEditGaebAllocations] = useState<Array<{ splitId: string; quantity: string }>>([]);
   const [editPredecessors, setEditPredecessors] = useState<string[]>([]);
+  const [activeTaskTab, setActiveTaskTab] = useState('general');
   const [editTaskError, setEditTaskError] = useState('');
   const [editTaskConflict, setEditTaskConflict] = useState(false);
   const saveMutation = useUpdateProjectBreakdownStructure();
@@ -526,6 +584,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
 
   useEffect(() => {
     if (!editingTask) return;
+    setActiveTaskTab('general');
     setEditTaskName(editingTask.name);
     setEditStartDate(editingTask.startDate ?? '');
     setEditFinishDate(editingTask.finishDate ?? '');
@@ -577,6 +636,21 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     if (!node || seen.has(node.id)) return node?.name || '';
     return node.parentId ? `${getLabel(kind, node.parentId, new Set([...seen, node.id]))} / ${node.name}` : node.name;
   };
+  const wbsChoices = wbs.map(node => ({ id: node.id, label: node.name, detail: getLabel('wbs', node.id) }));
+  const lbsChoices = lbs.map(node => ({ id: node.id, label: node.name, detail: getLabel('lbs', node.id) }));
+  const gaebSplits = (gaebDocument?.entries ?? [])
+    .filter(entry => entry.kind === 'position')
+    .flatMap(entry => (entry.quantitySplits ?? []).map(split => ({
+      entry,
+      split,
+      choice: {
+        id: split.id,
+        label: split.label,
+        detail: `${entry.ordinalNumber || 'LV'} · ${entry.label} · ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(split.quantity)} ${entry.unit || ''}`.trim(),
+      },
+    })));
+  const predecessorChoices = tasks.filter(task => task.uid !== editingTask?.uid)
+    .map(task => ({ id: task.uid, label: task.name, detail: task.outlineNumber || task.id }));
   const nested = (kind: StructureKind, parentId: string | null, depth = 0): ReactNode =>
     nodesFor(kind).filter(node => node.parentId === parentId).map(node => <div className="structure-node-wrap" key={node.id}>
       {(() => {
@@ -662,6 +736,11 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const saveTask = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingTask) return;
+    if (!editTaskName.trim()) {
+      setEditTaskError('Bitte geben Sie eine Bezeichnung für den Vorgang ein.');
+      setActiveTaskTab('general');
+      return;
+    }
     const taskPayload = buildTaskEditorPayload({
       name: editTaskName,
       startDate: editStartDate,
@@ -801,70 +880,88 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
           <DialogDescription>{editingTask ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · UID ${editingTask.uid}${editingTask.isSummary ? ' · Sammelvorgang' : ''}` : 'Bearbeiten Sie Termine, Fortschritt, Abhängigkeiten und Zuordnungen.'}</DialogDescription>
         </DialogHeader>
         <form className="task-editor-form" onSubmit={saveTask}>
-          <div className="task-editor-fields">
-            <label className="task-editor-field task-editor-wide"><span>Bezeichnung</span><Input value={editTaskName} onChange={event => setEditTaskName(event.target.value)} maxLength={160} required data-testid="input-task-name"/></label>
-            <label className="task-editor-field"><span>Beginn</span><Input type="date" value={editStartDate} onChange={event => { setEditStartDate(event.target.value); if (editIsMilestone) setEditFinishDate(event.target.value); }} data-testid="input-task-start-date"/></label>
-            <label className="task-editor-field"><span>Ende</span><Input type="date" value={editFinishDate} onChange={event => setEditFinishDate(event.target.value)} data-testid="input-task-finish-date"/></label>
-            <label className="task-editor-field"><span>Dauer (Tage)</span><Input type="number" min={0} step="any" value={editDurationDays} onChange={event => setEditDurationDays(event.target.value)} placeholder="Nicht angegeben" data-testid="input-task-duration"/></label>
-            <label className="task-editor-field"><span>Fortschritt (%)</span><Input type="number" min={0} max={100} step={1} value={editPercentComplete} onChange={event => setEditPercentComplete(event.target.value)} required data-testid="input-task-progress"/></label>
-            <div className="task-editor-field">
-              <span>Vorgangsart</span>
-              {editingTask?.isSummary
-                ? <div className="task-editor-static">Sammelvorgang · durch Untervorgänge bestimmt</div>
-                : <label className="task-editor-checkbox"><input type="checkbox" checked={editIsMilestone} onChange={event => {
-                  const checked = event.target.checked;
-                  setEditIsMilestone(checked);
-                  if (checked) {
-                    setEditDurationDays('0');
-                    if (editStartDate) setEditFinishDate(editStartDate);
-                  } else if (editDurationDays === '0') {
-                    setEditDurationDays('');
-                  }
-                }} data-testid="checkbox-task-milestone"/><span>Meilenstein</span></label>}
-            </div>
-            <label className="task-editor-field"><span>Projektstrukturplan (PSP)</span><select value={editWbsAssignment} onChange={event => setEditWbsAssignment(event.target.value)} data-testid="select-task-psp">
-              <option value="">Nicht zugeordnet</option>{wbs.map(node => <option value={node.id} key={node.id}>{getLabel('wbs', node.id)}</option>)}
-            </select></label>
-            <label className="task-editor-field task-editor-select-lbs"><span>Ortsstrukturplan (LBS)</span><select value={editLbsAssignment} onChange={event => setEditLbsAssignment(event.target.value)} data-testid="select-task-lbs">
-              <option value="">Nicht zugeordnet</option>{lbs.map(node => <option value={node.id} key={node.id}>{getLabel('lbs', node.id)}</option>)}
-            </select></label>
-            <div className="task-editor-field task-editor-wide">
-              <div><span>Leistungsverzeichnis · Mengensplits</span><small>Ordnen Sie dem Vorgang eine Teilmenge einer GAEB-Position zu.</small></div>
+          <Tabs value={activeTaskTab} onValueChange={setActiveTaskTab} className="task-editor-tabs">
+            <TabsList className="task-editor-tab-list" aria-label="Bereiche des Vorgangs">
+              <TabsTrigger type="button" value="general" data-testid="tab-task-general">Allgemein</TabsTrigger>
+              <TabsTrigger type="button" value="psp" data-testid="tab-task-psp">PSP</TabsTrigger>
+              <TabsTrigger type="button" value="lbs" data-testid="tab-task-lbs">LBS</TabsTrigger>
+              <TabsTrigger type="button" value="gaeb" data-testid="tab-task-gaeb">LV & Mengensplits{editGaebAllocations.length > 0 && <span className="task-tab-count">{editGaebAllocations.length}</span>}</TabsTrigger>
+              <TabsTrigger type="button" value="predecessors" data-testid="tab-task-predecessors">Vorgänger{editPredecessors.length > 0 && <span className="task-tab-count">{editPredecessors.length}</span>}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="general" className="task-editor-tab-content">
+              <div className="task-editor-fields">
+                <label className="task-editor-field task-editor-wide"><span>Bezeichnung</span><Input value={editTaskName} onChange={event => setEditTaskName(event.target.value)} maxLength={160} required data-testid="input-task-name"/></label>
+                <label className="task-editor-field"><span>Beginn</span><Input type="date" value={editStartDate} onChange={event => { setEditStartDate(event.target.value); if (editIsMilestone) setEditFinishDate(event.target.value); }} data-testid="input-task-start-date"/></label>
+                <label className="task-editor-field"><span>Ende</span><Input type="date" value={editFinishDate} onChange={event => setEditFinishDate(event.target.value)} data-testid="input-task-finish-date"/></label>
+                <label className="task-editor-field"><span>Dauer (Tage)</span><Input type="number" min={0} step="any" value={editDurationDays} onChange={event => setEditDurationDays(event.target.value)} placeholder="Nicht angegeben" data-testid="input-task-duration"/></label>
+                <label className="task-editor-field"><span>Fortschritt (%)</span><Input type="number" min={0} max={100} step={1} value={editPercentComplete} onChange={event => setEditPercentComplete(event.target.value)} required data-testid="input-task-progress"/></label>
+                <div className="task-editor-field">
+                  <span>Vorgangsart</span>
+                  {editingTask?.isSummary
+                    ? <div className="task-editor-static">Sammelvorgang · durch Untervorgänge bestimmt</div>
+                    : <label className="task-editor-checkbox"><input type="checkbox" checked={editIsMilestone} onChange={event => {
+                      const checked = event.target.checked;
+                      setEditIsMilestone(checked);
+                      if (checked) {
+                        setEditDurationDays('0');
+                        if (editStartDate) setEditFinishDate(editStartDate);
+                      } else if (editDurationDays === '0') {
+                        setEditDurationDays('');
+                      }
+                    }} data-testid="checkbox-task-milestone"/><span>Meilenstein</span></label>}
+                </div>
+              </div>
+            </TabsContent>
+            <TabsContent value="psp" className="task-editor-tab-content">
+              <div className="task-editor-assignment-heading"><b>Projektstrukturplan (PSP)</b><p>Finden Sie den passenden PSP-Eintrag über die Suche. Die vollständige Hierarchie steht unter dem Namen.</p></div>
+              <SearchablePicker label="PSP-Eintrag" items={wbsChoices} selectedIds={editWbsAssignment ? [editWbsAssignment] : []} onToggle={id => setEditWbsAssignment(current => current === id ? '' : id)} placeholder="PSP-Eintrag suchen …" emptyMessage="Im PSP sind noch keine Einträge vorhanden." testId="psp"/>
+            </TabsContent>
+            <TabsContent value="lbs" className="task-editor-tab-content">
+              <div className="task-editor-assignment-heading"><b>Ortsstrukturplan (LBS)</b><p>Finden Sie den passenden Ort über die Suche. Die vollständige Hierarchie steht unter dem Namen.</p></div>
+              <SearchablePicker label="LBS-Eintrag" items={lbsChoices} selectedIds={editLbsAssignment ? [editLbsAssignment] : []} onToggle={id => setEditLbsAssignment(current => current === id ? '' : id)} placeholder="Ort oder Gebäudebereich suchen …" emptyMessage="Im LBS sind noch keine Einträge vorhanden." testId="lbs"/>
+            </TabsContent>
+            <TabsContent value="gaeb" className="task-editor-tab-content">
+              <div className="task-editor-assignment-heading"><b>Leistungsverzeichnis · Mengensplits</b><p>Ordnen Sie diesem Vorgang Teilmengen aus LV-Positionen zu. Die verfügbare Restmenge wird angezeigt.</p></div>
               {editingTask?.isSummary || editingTask?.isMilestone
                 ? <div className="task-editor-static">Mengensplits sind nur normalen Vorgängen zuordenbar.</div>
-                : <div className="task-gaeb-allocation-list" role="group" aria-label="GAEB-Mengensplits auswählen">
-                  {(gaebDocument?.entries ?? []).filter(entry => entry.kind === 'position').flatMap(entry => (entry.quantitySplits ?? []).map(split => ({ entry, split }))).map(({ entry, split }) => {
-                    const selected = editGaebAllocations.find(allocation => allocation.splitId === split.id);
-                    const usedElsewhere = tasks.filter(task => task.uid !== editingTask?.uid).flatMap(task => task.gaebAllocations ?? []).filter(allocation => allocation.splitId === split.id).reduce((sum, allocation) => sum + allocation.quantity, 0);
-                    const remaining = Math.max(0, split.quantity - usedElsewhere);
-                    return <div className="task-gaeb-allocation-option" key={split.id}>
-                      <label className="task-gaeb-allocation-check">
-                        <input type="checkbox" checked={!!selected} disabled={!selected && remaining <= 0} onChange={event => {
-                          if (event.target.checked) setEditGaebAllocations(current => [...current, { splitId: split.id, quantity: String(remaining || split.quantity) }]);
-                          else setEditGaebAllocations(current => current.filter(allocation => allocation.splitId !== split.id));
-                        }} data-testid={`checkbox-gaeb-split-${split.id}`}/>
-                        <span><small>{entry.ordinalNumber || 'LV'} · {entry.label}</small><b>{split.label}</b></span>
-                      </label>
-                      {selected && <div className="task-gaeb-quantity"><Input type="number" min="0.001" max={remaining + Number(selected.quantity || 0)} step="any" value={selected.quantity} aria-label={`Zugeordnete Menge für ${split.label}`} onChange={event => setEditGaebAllocations(current => current.map(allocation => allocation.splitId === split.id ? { ...allocation, quantity: event.target.value } : allocation))} data-testid={`input-gaeb-quantity-${split.id}`}/><span>{entry.unit || 'Einheit'} · verfügbar: {new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(remaining + Number(selected.quantity || 0))}</span></div>}
-                    </div>;
-                  })}
-                  {!(gaebDocument?.entries ?? []).some(entry => entry.kind === 'position' && (entry.quantitySplits ?? []).length > 0) && <span className="task-predecessor-empty">Im Leistungsverzeichnis sind noch keine Mengensplits angelegt.</span>}
-                </div>}
-            </div>
-            <div className="task-editor-field task-editor-wide">
-              <div><span>Vorgänger</span><small>Die Pfeile im Gantt zeigen jeweils vom Vorgänger zum Vorgang.</small></div>
-              <div className="task-predecessor-list" role="group" aria-label="Vorgänger auswählen">
-                {tasks.filter(task => task.uid !== editingTask?.uid).map(task => <label className="task-predecessor-option" key={task.uid}>
-                  <input type="checkbox" checked={editPredecessors.includes(task.uid)} onChange={event => {
-                    const checked = event.target.checked;
-                    setEditPredecessors(current => checked ? [...current, task.uid] : current.filter(uid => uid !== task.uid));
-                  }} data-testid={`checkbox-predecessor-${task.uid}`}/>
-                  <span><small>{task.outlineNumber || task.id}</small><b>{task.name}</b></span>
-                </label>)}
-                {tasks.length <= 1 && <span className="task-predecessor-empty">Weitere Vorgänge sind erforderlich, um Vorgänger festzulegen.</span>}
-              </div>
-            </div>
-          </div>
+                : <>
+                  <SearchablePicker
+                    label="LV-Mengensplit"
+                    items={gaebSplits.map(item => item.choice)}
+                    selectedIds={editGaebAllocations.map(allocation => allocation.splitId)}
+                    onToggle={id => setEditGaebAllocations(current => {
+                      if (current.some(allocation => allocation.splitId === id)) return current.filter(allocation => allocation.splitId !== id);
+                      const availableSplit = gaebSplits.find(item => item.split.id === id);
+                      if (!availableSplit) return current;
+                      const usedElsewhere = tasks.filter(task => task.uid !== editingTask?.uid).flatMap(task => task.gaebAllocations ?? []).filter(allocation => allocation.splitId === id).reduce((sum, allocation) => sum + allocation.quantity, 0);
+                      const remaining = Math.max(0, availableSplit.split.quantity - usedElsewhere);
+                      if (remaining <= 0) return current;
+                      return [...current, { splitId: id, quantity: String(remaining) }];
+                    })}
+                    placeholder="Mengensplit, Positionsnummer oder Leistung suchen …"
+                    emptyMessage="Im Leistungsverzeichnis sind noch keine Mengensplits angelegt."
+                    testId="gaeb"
+                  />
+                  {editGaebAllocations.length > 0 && <div className="task-gaeb-assigned" aria-label="Zugeordnete Mengensplits">
+                    <b>Zugeordnete Mengen</b>
+                    {editGaebAllocations.map(allocation => {
+                      const item = gaebSplits.find(candidate => candidate.split.id === allocation.splitId);
+                      if (!item) return null;
+                      const usedElsewhere = tasks.filter(task => task.uid !== editingTask?.uid).flatMap(task => task.gaebAllocations ?? []).filter(candidate => candidate.splitId === item.split.id).reduce((sum, candidate) => sum + candidate.quantity, 0);
+                      const available = Math.max(0, item.split.quantity - usedElsewhere);
+                      return <div className="task-gaeb-assigned-row" key={allocation.splitId}>
+                        <span><b>{item.split.label}</b><small>{item.entry.ordinalNumber || 'LV'} · {item.entry.label}</small></span>
+                        <label><Input type="number" min="0.001" max={available + Number(allocation.quantity || 0)} step="any" value={allocation.quantity} aria-label={`Menge für ${item.split.label}`} onChange={event => setEditGaebAllocations(current => current.map(candidate => candidate.splitId === allocation.splitId ? { ...candidate, quantity: event.target.value } : candidate))} data-testid={`input-gaeb-quantity-${item.split.id}`}/><small>{item.entry.unit || 'Einheit'} · verfügbar {new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(available + Number(allocation.quantity || 0))}</small></label>
+                      </div>;
+                    })}
+                  </div>}
+                </>}
+            </TabsContent>
+            <TabsContent value="predecessors" className="task-editor-tab-content">
+              <div className="task-editor-assignment-heading"><b>Vorgänger</b><p>Die Pfeile im Gantt verlaufen vom ausgewählten Vorgänger zu diesem Vorgang.</p></div>
+              <SearchablePicker label="Vorgänger" items={predecessorChoices} selectedIds={editPredecessors} onToggle={id => setEditPredecessors(current => current.includes(id) ? current.filter(uid => uid !== id) : [...current, id])} placeholder="Vorgang, Name oder Nummer suchen …" emptyMessage="Weitere Vorgänge sind erforderlich, um Vorgänger festzulegen." testId="predecessor"/>
+            </TabsContent>
+          </Tabs>
           {editTaskError && <div className="structure-error" role="alert"><span>{editTaskError}</span>{editTaskConflict && <Button type="button" variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button>}</div>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onEditTask(null)} disabled={saveMutation.isPending || updateTaskMutation.isPending}>Abbrechen</Button>
