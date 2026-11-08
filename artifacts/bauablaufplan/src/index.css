@@ -554,8 +554,38 @@ tbody tr:hover { background: #f7fafc; }
 .schedule-title { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 14px; }
 .schedule-title h2 { font-size: 19px; }
 .schedule-title p { color: #5c7483; margin: 5px 0 0; font-size: 10px; }
+.schedule-title-actions { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; }
+.schedule-title-actions [data-testid="button-open-construct-x-export"] { min-height: 32px; height: auto; padding: 6px 9px; gap: 6px; font-size: 9px; }
 .saved-tag { display: flex; align-items: center; gap: 7px; color: #3f6f5d; font-size: 9px; padding-bottom: 4px; }
 .saved-tag i { width: 5px; height: 5px; box-shadow: 0 0 0 2px #e8f5f0; }
+.construct-x-export-dialog { width: calc(100vw - 32px); max-width: min(760px, calc(100vw - 32px)) !important; max-height: min(90dvh, 900px); padding: 24px; }
+.construct-x-export-dialog [data-slot="dialog-title"] { color: #123b58; font-family: var(--app-font-serif); font-size: 20px; font-weight: 800; letter-spacing: -.035em; line-height: 1.25; }
+.construct-x-export-dialog [data-slot="dialog-description"] { color: #5c7483; font-size: 11px; line-height: 1.55; }
+.construct-x-uri-field { display: grid; gap: 6px; }
+.construct-x-uri-field label { color: #365b72; font-size: 10px; font-weight: 700; }
+.construct-x-uri-field input, .construct-x-search input { min-width: 0; width: 100%; height: 35px; padding: 7px 9px; border: 1px solid #cfdee6; border-radius: 3px; background: #fff; color: #274a61; font: inherit; font-size: 10px; }
+.construct-x-uri-field p { color: #718592; font-size: 9px; line-height: 1.45; margin: 0; }
+.construct-x-task-picker { display: grid; gap: 9px; }
+.construct-x-task-picker-toolbar { display: grid; gap: 8px; }
+.construct-x-search { display: flex; align-items: center; gap: 8px; padding-left: 9px; border: 1px solid #cfdee6; border-radius: 3px; color: #688293; }
+.construct-x-search input { border: 0; outline: 0; box-shadow: none; }
+.construct-x-search input:focus-visible { outline: 2px solid #17618a; outline-offset: -2px; }
+.construct-x-selection-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.construct-x-selection-actions button { border: 0; padding: 2px 0; background: transparent; color: #07517c; font-size: 9px; font-weight: 700; cursor: pointer; }
+.construct-x-selection-actions button:hover { text-decoration: underline; }
+.construct-x-task-list { max-height: min(34vh, 300px); overflow: auto; border: 1px solid #dce6ed; border-radius: 3px; }
+.construct-x-task-choice { min-height: 44px; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-bottom: 1px solid #edf1f4; cursor: pointer; }
+.construct-x-task-choice:last-child { border-bottom: 0; }
+.construct-x-task-choice:hover { background: #f6fafc; }
+.construct-x-task-choice input { width: 14px; height: 14px; flex: 0 0 auto; accent-color: #07517c; }
+.construct-x-task-number { width: 55px; flex: 0 0 auto; overflow: hidden; color: #6a8493; font-family: var(--app-font-mono); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.construct-x-task-details { min-width: 0; display: grid; gap: 3px; }
+.construct-x-task-details b { overflow: hidden; color: #284b62; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.construct-x-task-details small { color: #748895; font-size: 8px; }
+.construct-x-task-empty { padding: 20px 12px; color: #718592; font-size: 10px; text-align: center; }
+.construct-x-export-summary { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #e0eaf0; border-radius: 3px; background: #f7fafc; color: #627988; font-size: 9px; line-height: 1.45; }
+.construct-x-export-summary b { color: #284b62; font-size: 10px; }
+.construct-x-export-error { padding: 9px 11px; border: 1px solid #efcfca; border-radius: 3px; background: #fff8f7; color: #873930; font-size: 10px; line-height: 1.45; }
 .plan-card { border: 1px solid #dce6ed; background: #fff; border-radius: 5px; overflow: hidden; }
 .plan-toolbar { min-height: 49px; display: flex; justify-content: space-between; align-items: center; padding: 7px 13px; border-bottom: 1px solid #e2eaf0; }
 .plan-toolbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
@@ -872,6 +902,11 @@ tbody tr:hover { background: #f7fafc; }
   .schedule-section { margin-top: 26px; }
   .schedule-title { align-items: flex-start; }
   .schedule-title h2 { font-size: 17px; }
+  .schedule-title-actions { flex-direction: column-reverse; align-items: flex-end; gap: 7px; }
+  .schedule-title-actions .saved-tag { padding: 0; }
+  .construct-x-export-dialog { width: calc(100vw - 20px); max-width: calc(100vw - 20px) !important; max-height: 92dvh; padding: 18px 13px; }
+  .construct-x-task-list { max-height: 30dvh; }
+  .construct-x-task-number { width: 42px; }
   .saved-tag { white-space: nowrap; }
   .plan-toolbar { align-items: flex-start; gap: 7px; flex-direction: column; }
   .plan-toolbar-left { width: 100%; gap: 6px; }

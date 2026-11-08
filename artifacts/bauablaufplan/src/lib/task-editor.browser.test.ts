@@ -235,6 +235,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
       window.__requestLog = [];
       window.__failNextTaskSave = true;
+      window.__lastExportBlob = null;
+      window.__lastExportName = null;
+      URL.createObjectURL = blob => { window.__lastExportBlob = blob; return "blob:construct-x-test"; };
+      URL.revokeObjectURL = () => {};
+      HTMLAnchorElement.prototype.click = function() { window.__lastExportName = this.download; };
       window.confirm = () => true;
       const originalFetch = window.fetch.bind(window);
       window.fetch = async (input, init = {}) => {
@@ -341,6 +346,32 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="saved-gaeb-tree"]') !== null`,
       "the saved GAEB hierarchy",
     );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-open-construct-x-export"]') !== null`),
+      true,
+      "the project schedule should offer the Construct-X JSON exporter",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-construct-x-export"]') !== null`,
+      "the Construct-X task selection dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-task-a"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
+    await waitForBrowser(`window.__lastExportBlob !== null`, "the downloaded Construct-X JSON");
+    const exportedFile = await evaluate<{ fileName: string; identifier: string; taskIdentifiers: string[] }>(
+      `window.__lastExportBlob.text().then(text => {
+        const json = JSON.parse(text);
+        return {
+          fileName: window.__lastExportName,
+          identifier: json.identifier,
+          taskIdentifiers: json.content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+        };
+      })`,
+    );
+    assert.equal(exportedFile.fileName, "construct-x-ui-testprojekt.json");
+    assert.deepEqual(exportedFile.taskIdentifiers, ["a"], "the exported file should contain the selected task");
+    assert.ok(exportedFile.identifier.startsWith("PCS-"));
     assert.equal(
       await evaluate<boolean>(`(() => { const schedule = document.querySelector(".schedule-section"); const structures = document.querySelector(".structure-columns"); return Boolean(schedule && structures && (schedule.compareDocumentPosition(structures) & Node.DOCUMENT_POSITION_FOLLOWING)); })()`),
       true,

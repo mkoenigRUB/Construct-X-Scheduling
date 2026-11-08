@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type {
+  BreakdownNode,
+  GaebDocument,
+  Project,
+  ScheduleTask,
+} from "@workspace/api-client-react";
+import {
+  buildConstructXPlanningContext,
+  getConstructXTaskSelection,
+  normalizeConstructXBaseUri,
+} from "./construct-x-export.ts";
+
+const project: Project = {
+  id: "project-1",
+  name: "Campuslabor",
+  projectCode: "CL-01",
+  location: "Bochum",
+  taskCount: 4,
+  startDate: "2027-03-01",
+  finishDate: "2027-03-20",
+  sourceFileName: "schedule.xml",
+  importedAt: null,
+  updatedAt: "2026-11-08T00:00:00.000Z",
+  scheduleRevision: "a".repeat(64),
+};
+
+function task(
+  uid: string,
+  id: string,
+  name: string,
+  outlineLevel: number,
+  changes: Partial<ScheduleTask> = {},
+): ScheduleTask {
+  return {
+    uid,
+    id,
+    outlineNumber: id,
+    outlineLevel,
+    name,
+    startDate: "2027-03-08",
+    finishDate: "2027-03-19",
+    durationDays: 10,
+    percentComplete: 25,
+    isMilestone: false,
+    isSummary: false,
+    predecessorUids: [],
+    wbsNodeId: "wbs-floor",
+    lbsNodeId: "lbs-floor",
+    gaebAllocations: [],
+    ...changes,
+  };
+}
+
+const tasks = [
+  task("group", "2", "Doppelboden", 1, { isSummary: true }),
+  task("pred", "2.1", "TGA abschließen", 2),
+  task("selected", "2.2", "Doppelboden einbauen", 2, {
+    predecessorUids: ["pred"],
+    gaebAllocations: [{ splitId: "split-1", quantity: 180 }],
+  }),
+  task("sibling", "2.3", "Sockelleisten", 2),
+];
+
+const wbsNodes: BreakdownNode[] = [
+  { id: "wbs-root", name: "Ausbau", parentId: null },
+  { id: "wbs-floor", name: "Doppelboden", parentId: "wbs-root" },
+];
+const lbsNodes: BreakdownNode[] = [
+  { id: "lbs-root", name: "Gebäude", parentId: null },
+  { id: "lbs-floor", name: "5. Obergeschoss", parentId: "lbs-root" },
+];
+const gaebDocument: GaebDocument = {
+  version: "3.3",
+  schemaDate: null,
+  phase: "83",
+  projectName: "Campuslabor LV",
+  projectNumber: null,
+  currency: "EUR",
+  openingDate: null,
+  constructionStartDate: null,
+  constructionFinishDate: null,
+  entries: [
+    {
+      id: "heading",
+      parentId: null,
+      depth: 0,
+      sortOrder: 0,
+      kind: "heading",
+      ordinalNumber: "03",
+      label: "Doppelboden",
+      shortText: "Doppelboden",
+      longText: null,
+      quantity: null,
+      quantitySplits: [],
+      unit: null,
+      positionType: null,
+    },
+    {
+      id: "position",
+      parentId: "heading",
+      depth: 1,
+      sortOrder: 1,
+      kind: "position",
+      ordinalNumber: "03.02.010",
+      label: "Doppelboden liefern und einbauen",
+      shortText: "Doppelboden liefern und einbauen",
+      longText: "Doppelbodenarbeiten gemäß Planung",
+      quantity: 300,
+      quantitySplits: [{ id: "split-1", label: "5. Obergeschoss", quantity: 300 }],
+      unit: "m²",
+      positionType: "standard",
+    },
+  ],
+};
+
+test("selected task export includes predecessors and parent summaries, but not unrelated siblings", () => {
+  const selection = getConstructXTaskSelection(tasks, ["selected"]);
+  assert.deepEqual([...selection.primaryTaskUids], ["selected"]);
+  assert.deepEqual([...selection.includedTaskUids], ["group", "pred", "selected"]);
+  assert.deepEqual([...selection.contextTaskUids], ["group", "pred"]);
+});
+
+test("selecting a summary includes its descendants and their predecessor context", () => {
+  const selection = getConstructXTaskSelection(tasks, ["group"]);
+  assert.deepEqual([...selection.primaryTaskUids], ["group", "pred", "selected", "sibling"]);
+  assert.deepEqual([...selection.includedTaskUids], ["group", "pred", "selected", "sibling"]);
+  assert.equal(selection.contextTaskUids.size, 0);
+});
+
+test("Construct-X export preserves task, dependency, progress, structure, and quantity links", () => {
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const entities = context.content.entities;
+  const byType = (type: string) => entities.filter((entity) => entity.type === type);
+  const activities = byType("conx-cs:Activity");
+  const selectedActivity = activities.find((entity) => entity["conx-cs:identifier"] === "2.2");
+  const summaryActivity = activities.find((entity) => entity["conx-cs:identifier"] === "2");
+  const predecessor = byType("conx-cs:PrecedenceRelationship")[0];
+  const split = byType("conx-gaeb:QuantitySplit")[0];
+  const position = byType("conx-gaeb:BoQItem")[0];
+  const progress = byType("conx-cpr:ConstructionProgressReport")
+    .find((entity) => entity["conx-sprl:reportsOnActivity"] === selectedActivity?.id);
+
+  assert.equal(context.semanticModel.type, "PlanningContext");
+  assert.equal(activities.length, 3, "selected task, predecessor, and parent summary should be present");
+  assert.ok(selectedActivity);
+  assert.deepEqual(summaryActivity?.["conx-cs:hasSubActivity"], [
+    "https://data.example.org/project/campuslabor/activity/pred",
+    "https://data.example.org/project/campuslabor/activity/selected",
+  ]);
+  assert.equal(selectedActivity["conx-cs:plannedStart"] && (selectedActivity["conx-cs:plannedStart"] as { value: string }).value, "2027-03-08T00:00:00");
+  assert.equal(selectedActivity["conx-sbl:isClassifiedByWBSNode"], "https://data.example.org/project/campuslabor/breakdown/wbs/node/wbs-floor");
+  assert.equal(predecessor["conx-cs:hasPredecessor"], "https://data.example.org/project/campuslabor/activity/pred");
+  assert.equal(predecessor["conx-cs:hasSuccessor"], "https://data.example.org/project/campuslabor/activity/selected");
+  assert.equal("conx-cs:relationshipType" in predecessor, false, "the app does not store a precise relationship type");
+  assert.equal(split["conx-gaeb:quantity"] && (split["conx-gaeb:quantity"] as { value: string }).value, "180");
+  assert.equal(split["conx-sbq:isAssignedToActivity"], "https://data.example.org/project/campuslabor/activity/selected");
+  assert.equal(position["conx-gaeb:splitsAreExhaustive"], false, "partial task exports must not claim full quantity coverage");
+  assert.equal((progress?.["conx-cpr:completionPercentage"] as { value: string }).value, "25");
+  assert.equal(progress?.["conx-cpr:recordedAt"] && (progress["conx-cpr:recordedAt"] as { value: string }).value, "2027-03-01T09:00:00.000Z");
+  assert.equal(entities.some((entity) => entity["conx-bs:identifier"] === "wbs-root"), true);
+  assert.equal(entities.some((entity) => entity["conx-bs:identifier"] === "lbs-root"), true);
+  assert.equal(activities.some((entity) => entity["conx-cs:identifier"] === "2.3"), false);
+});
+
+test("root-level LV positions use the direct-item branch of the GAEB profile", () => {
+  const directPositionDocument: GaebDocument = {
+    ...gaebDocument,
+    entries: [gaebDocument.entries[1]],
+  };
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument: directPositionDocument,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const boq = context.content.entities.find((entity) => entity.type === "conx-gaeb:BillOfQuantities");
+  const item = context.content.entities.find((entity) => entity.type === "conx-gaeb:BoQItem");
+  assert.ok(boq);
+  assert.ok(item);
+  assert.equal(boq["conx-gaeb:hasRootSection"], undefined);
+  assert.equal(boq["conx-gaeb:hasDirectItem"], item.id);
+  assert.equal(item["conx-gaeb:isDirectItemOf"], boq.id);
+});
+
+test("URI prefix validation rejects non-web and fragmented addresses", () => {
+  assert.equal(normalizeConstructXBaseUri("https://data.example.org/project/").endsWith("/"), false);
+  assert.throws(() => normalizeConstructXBaseUri("javascript:alert(1)"), /https:\/\/ oder http:\/\//);
+  assert.throws(() => normalizeConstructXBaseUri("https://data.example.org/project#fragment"), /Abfrage oder ein Fragment/);
+});
