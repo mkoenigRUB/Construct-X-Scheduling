@@ -646,7 +646,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
       choice: {
         id: split.id,
         label: split.label,
-        detail: `${entry.ordinalNumber || 'LV'} · ${entry.label} · ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(split.quantity)} ${entry.unit || ''}`.trim(),
+        detail: `${entry.ordinalNumber || 'LV'} · ${entry.label} · Splitmenge: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(split.quantity)} ${entry.unit || ''}${editGaebAllocations.some(allocation => allocation.splitId === split.id) ? ` · Zuordnung: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(Number(editGaebAllocations.find(allocation => allocation.splitId === split.id)?.quantity || 0))} ${entry.unit || ''}` : ''}`.trim(),
       },
     })));
   const predecessorChoices = tasks.filter(task => task.uid !== editingTask?.uid)
@@ -921,7 +921,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
               <SearchablePicker label="LBS-Eintrag" items={lbsChoices} selectedIds={editLbsAssignment ? [editLbsAssignment] : []} onToggle={id => setEditLbsAssignment(current => current === id ? '' : id)} placeholder="Ort oder Gebäudebereich suchen …" emptyMessage="Im LBS sind noch keine Einträge vorhanden." testId="lbs"/>
             </TabsContent>
             <TabsContent value="gaeb" className="task-editor-tab-content">
-              <div className="task-editor-assignment-heading"><b>Leistungsverzeichnis · Mengensplits</b><p>Ordnen Sie diesem Vorgang Teilmengen aus LV-Positionen zu. Die verfügbare Restmenge wird angezeigt.</p></div>
+              <div className="task-editor-assignment-heading"><b>Leistungsverzeichnis · Mengensplits</b><p>Ordnen Sie die im LV definierten Mengensplits zu. Der verfügbare Anteil wird automatisch übernommen; die Menge ist hier nicht editierbar.</p></div>
               {editingTask?.isSummary || editingTask?.isMilestone
                 ? <div className="task-editor-static">Mengensplits sind nur normalen Vorgängen zuordenbar.</div>
                 : <>
@@ -942,19 +942,6 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
                     emptyMessage="Im Leistungsverzeichnis sind noch keine Mengensplits angelegt."
                     testId="gaeb"
                   />
-                  {editGaebAllocations.length > 0 && <div className="task-gaeb-assigned" aria-label="Zugeordnete Mengensplits">
-                    <b>Zugeordnete Mengen</b>
-                    {editGaebAllocations.map(allocation => {
-                      const item = gaebSplits.find(candidate => candidate.split.id === allocation.splitId);
-                      if (!item) return null;
-                      const usedElsewhere = tasks.filter(task => task.uid !== editingTask?.uid).flatMap(task => task.gaebAllocations ?? []).filter(candidate => candidate.splitId === item.split.id).reduce((sum, candidate) => sum + candidate.quantity, 0);
-                      const available = Math.max(0, item.split.quantity - usedElsewhere);
-                      return <div className="task-gaeb-assigned-row" key={allocation.splitId}>
-                        <span><b>{item.split.label}</b><small>{item.entry.ordinalNumber || 'LV'} · {item.entry.label}</small></span>
-                        <label><Input type="number" min="0.001" max={available + Number(allocation.quantity || 0)} step="any" value={allocation.quantity} aria-label={`Menge für ${item.split.label}`} onChange={event => setEditGaebAllocations(current => current.map(candidate => candidate.splitId === allocation.splitId ? { ...candidate, quantity: event.target.value } : candidate))} data-testid={`input-gaeb-quantity-${item.split.id}`}/><small>{item.entry.unit || 'Einheit'} · verfügbar {new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(available + Number(allocation.quantity || 0))}</small></label>
-                      </div>;
-                    })}
-                  </div>}
                 </>}
             </TabsContent>
             <TabsContent value="predecessors" className="task-editor-tab-content">

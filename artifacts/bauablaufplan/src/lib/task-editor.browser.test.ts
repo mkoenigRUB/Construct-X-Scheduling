@@ -552,13 +552,13 @@ test("Task editor saves changes and shows them again after a full page reload", 
       input.dispatchEvent(new Event("change", { bubbles: true }));
       document.querySelector('[data-testid="option-gaeb-split-eg"]').click();
     })()`);
-    await waitForBrowser(`document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]') !== null`, "the quantity split editor");
+    await waitForBrowser(`document.querySelector('[data-testid="selected-gaeb-split-eg"]') !== null`, "the selected quantity split");
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]') === null && document.querySelector('[aria-label="Zugeordnete Mengen"]') === null`),
+      true,
+      "the task editor must not expose a separate editable allocated-quantity section",
+    );
     await evaluate(`(() => {
-      const input = document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]');
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-      setter.call(input, "0.75");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
       const tab = document.querySelector('[data-testid="tab-task-predecessors"]');
       tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     })()`);
@@ -603,7 +603,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(failedRequestBody.name, "Montage abgeschlossen");
     assert.equal(failedRequestBody.wbsNodeId, "psp-1");
     assert.equal(failedRequestBody.lbsNodeId, "lbs-1");
-    assert.deepEqual(failedRequestBody.gaebAllocations, [{ splitId: "split-eg", quantity: 0.75 }]);
+    assert.deepEqual(failedRequestBody.gaebAllocations, [{ splitId: "split-eg", quantity: 1 }]);
     assert.equal(failedRequestBody.expectedRevision, failedSaveState.revision);
 
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
@@ -755,7 +755,12 @@ test("Task editor saves changes and shows them again after a full page reload", 
       })()`);
       await waitForBrowser(`document.querySelector('[data-testid="${contentId}"]') !== null`, description);
       if (tabId === "tab-task-gaeb") {
-        assert.equal(await evaluate<string>(`document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]').value`), "0.75");
+        assert.equal(await evaluate<boolean>(`(() => {
+          const selected = document.querySelector('[data-testid="selected-gaeb-split-eg"]');
+          return selected?.textContent.includes("Zuordnung: 1 psch") === true
+            && document.querySelector('[data-testid="input-gaeb-quantity-split-eg"]') === null
+            && document.querySelector('[aria-label="Zugeordnete Mengen"]') === null;
+        })()`), true, "the linked split quantity should be visible as read-only, without a separate editor");
       }
     }
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
