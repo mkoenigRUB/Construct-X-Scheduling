@@ -482,7 +482,12 @@ function NetworkView({
   </>;
 }
 
-function ImportPanel({ projectId, scheduleRevision }: { projectId: string; scheduleRevision: string }) {
+function ImportPanel({ projectId, scheduleRevision, open, onOpenChange }: {
+  projectId: string;
+  scheduleRevision: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [fileName, setFileName] = useState('');
   const [xmlContent, setXmlContent] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -502,7 +507,14 @@ function ImportPanel({ projectId, scheduleRevision }: { projectId: string; sched
   };
   const runPreview = () => { setLocalError(''); if (!xmlContent) { setLocalError('Bitte wählen Sie zuerst eine XML-Datei aus.'); return; } previewMutation.mutate({ projectId, data: input }, { onSuccess: setPreview, onError: () => setLocalError('Die Datei konnte nicht geprüft werden. Prüfen Sie das XML-Format und versuchen Sie es erneut.') }); };
   const confirmImport = () => importMutation.mutate({ projectId, data: { ...input, expectedRevision: scheduleRevision } }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) }); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }); setPreview(null); setFileName(''); setXmlContent(''); }, onError: error => setLocalError(isScheduleConflict(error) ? 'Eine andere Person hat den Plan inzwischen geändert. Laden Sie den aktuellen Plan neu und prüfen Sie den Import erneut.' : 'Der Import konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.') });
-  return <section className="import-panel content-panel"><div className="import-head"><div><div className="eyebrow">PLAN IMPORTIEREN</div><h2>MS Project XML</h2><p>Importieren Sie einen aktuellen Ablaufplan. Der bestehende Plan wird nach Bestätigung ersetzt.</p></div><div className="xml-badge"><FileCode2 size={17}/> .XML</div></div>
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="import-dialog-content" data-testid="dialog-msproject-import">
+      <DialogHeader className="import-dialog-header">
+        <div className="eyebrow">ZEITPLAN IMPORTIEREN</div>
+        <DialogTitle>MS Project XML</DialogTitle>
+        <DialogDescription>Importieren Sie einen aktuellen Ablaufplan. Der vorhandene Plan wird erst nach Prüfung und Ihrer Bestätigung ersetzt.</DialogDescription>
+      </DialogHeader>
+      <section className="import-panel">
     <input ref={inputRef} type="file" accept=".xml,application/xml,text/xml" className="hidden" onChange={e => onFile(e.currentTarget.files?.[0])} data-testid="input-xml-file"/>
     <div className="upload-row"><button className={cls('upload-drop', fileName && 'has-file')} onClick={() => inputRef.current?.click()} data-testid="button-select-xml"><span className="upload-icon">{fileName ? <Check size={19}/> : <CloudUpload size={20}/>}</span><span><b>{fileName || 'XML-Datei auswählen'}</b><small>{fileName ? 'Datei ausgewählt · zum Ändern erneut klicken' : 'MS Project XML · maximal 15 MB'}</small></span><span className="browse-file">{fileName ? 'Ändern' : 'Durchsuchen'} <ArrowRight size={14}/></span></button><Button onClick={runPreview} disabled={!fileName || previewMutation.isPending} data-testid="button-preview-import">{previewMutation.isPending ? 'Wird geprüft …' : 'Datei prüfen'} <ArrowRight size={15}/></Button></div>
      {localError && <div className="inline-error" role="alert"><CircleAlert size={16}/><span>{localError}</span>{isScheduleConflict(importMutation.error) && <Button variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button>}</div>}
@@ -511,7 +523,9 @@ function ImportPanel({ projectId, scheduleRevision }: { projectId: string; sched
       <div className="preview-sample"><b>Vorgänge in der Vorschau</b><div>{preview.tasks.slice(0, 5).map(t => <span key={t.uid}><i>{t.outlineNumber || t.id}</i>{t.name}</span>)}{preview.tasks.length > 5 && <small>und {preview.tasks.length - 5} weitere Vorgänge</small>}</div></div>
       <div className="preview-actions"><span><ShieldCheck size={15}/> Erst nach Ihrer Bestätigung werden Daten gespeichert.</span><Button variant="outline" onClick={() => setPreview(null)} data-testid="button-cancel-import">Vorschau schließen</Button><Button onClick={confirmImport} disabled={importMutation.isPending || preview.issues.some(issue => issue.severity === 'error')} data-testid="button-confirm-import">{importMutation.isPending ? 'Import läuft …' : 'Plan übernehmen'} <Check size={15}/></Button></div></div>}
     {importMutation.isSuccess && !preview && <div className="import-success" role="status"><Check size={16}/> Plan erfolgreich importiert. Der gespeicherte Zeitplan wurde aktualisiert.</div>}
-  </section>;
+      </section>
+    </DialogContent>
+  </Dialog>;
 }
 
 function collapsedTopLevelNodes(nodes: BreakdownNode[]): Set<string> {
@@ -967,6 +981,8 @@ function ProjectDetail() {
   const projectId = params?.projectId || '';
   const [editingTask, setEditingTask] = useState<ScheduleTask | null>(null);
   const [structureSelection, setStructureSelection] = useState<{ kind: StructureSelectionKind; nodeId: string } | null>(null);
+  const [msProjectImportOpen, setMsProjectImportOpen] = useState(false);
+  const [gaebImportOpen, setGaebImportOpen] = useState(false);
   const plan = useGetProjectPlan(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectPlanQueryKey(projectId) } });
   const structureFilter = useMemo(() => {
     if (!plan.data || !structureSelection) return null;
@@ -988,12 +1004,12 @@ function ProjectDetail() {
     document.querySelector('.schedule-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
-    <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span>}/>
+    <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<div className="project-heading-actions"><span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button></div></div>}/>
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
-    <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision}/>
-       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName}/>
-        <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
-       <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Wählen Sie oben eine MS-Project-XML-Datei aus. Sie sehen vor dem Speichern eine vollständige Vorschau." action={<button className="text-link" onClick={() => document.querySelector('[data-testid=\"button-select-xml\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))}>XML-Datei auswählen <ArrowRight size={14}/></button>}/></div>}</section>
+    <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
+    <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
+    <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><span className="saved-tag"><i/> Gespeichert</span></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
+    <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;
 }
 

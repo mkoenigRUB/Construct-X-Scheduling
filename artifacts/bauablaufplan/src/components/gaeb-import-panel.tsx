@@ -12,7 +12,6 @@ import {
   Check,
   CircleAlert,
   CloudUpload,
-  FileCode2,
   ShieldCheck,
 } from "lucide-react";
 import { GaebEntryTree } from "@/components/gaeb-entry-tree";
@@ -51,11 +50,15 @@ export function GaebImportPanel({
   projectName,
   document,
   sourceFileName,
+  open,
+  onOpenChange,
 }: {
   projectId: string;
   projectName: string;
   document: GaebDocument | null;
   sourceFileName: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const [fileName, setFileName] = useState("");
   const [xmlContent, setXmlContent] = useState("");
@@ -146,18 +149,17 @@ export function GaebImportPanel({
   const isPreviewing = previewMutation.isPending;
 
   return (
-    <section className="gaeb-panel content-panel">
-      <div className="import-head">
-        <div>
-          <div className="eyebrow">LEISTUNGSVERZEICHNIS</div>
-          <h2>GAEB DA XML 3.3 · X83</h2>
-          <p>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="import-dialog-content" data-testid="dialog-gaeb-import">
+        <DialogHeader className="import-dialog-header">
+          <div className="eyebrow">LEISTUNGSVERZEICHNIS IMPORTIEREN</div>
+          <DialogTitle>GAEB DA XML 3.3 · X83</DialogTitle>
+          <DialogDescription>
             Importiert das Leistungsverzeichnis getrennt vom Bauablauf. Zeitplan,
             Projektstrukturplan und Ortsstrukturplan bleiben unverändert.
-          </p>
-        </div>
-        <div className="xml-badge"><FileCode2 size={17} /> .X83</div>
-      </div>
+          </DialogDescription>
+        </DialogHeader>
+        <section className="import-panel gaeb-import-dialog">
 
       <input
         ref={inputRef}
@@ -257,6 +259,8 @@ export function GaebImportPanel({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+        </section>
+      </DialogContent>
+    </Dialog>
   );
 }

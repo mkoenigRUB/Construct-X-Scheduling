@@ -342,6 +342,38 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the saved GAEB hierarchy",
     );
     assert.equal(
+      await evaluate<boolean>(`(() => { const schedule = document.querySelector(".schedule-section"); const structures = document.querySelector(".structure-columns"); return Boolean(schedule && structures && (schedule.compareDocumentPosition(structures) & Node.DOCUMENT_POSITION_FOLLOWING)); })()`),
+      true,
+      "the saved schedule should appear before the breakdown structures",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-open-msproject-import"]') !== null && document.querySelector('[data-testid="button-open-gaeb-import"]') !== null && document.querySelectorAll(".page-content > .import-panel").length === 0`),
+      true,
+      "both import actions should be available without showing upload panels inline",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-msproject-import"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-msproject-import"] input[data-testid="input-xml-file"]') !== null`,
+      "the MS Project import dialog",
+    );
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape" });
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-msproject-import"]') === null`,
+      "the closed MS Project import dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-gaeb-import"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-gaeb-import"] input[data-testid="input-gaeb-file"]') !== null`,
+      "the GAEB import dialog",
+    );
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape" });
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-gaeb-import"]') === null`,
+      "the closed GAEB import dialog",
+    );
+    assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="button-select-structure-wbs-psp-1-child"]') !== null`),
       false,
       "PSP child nodes should start collapsed",
