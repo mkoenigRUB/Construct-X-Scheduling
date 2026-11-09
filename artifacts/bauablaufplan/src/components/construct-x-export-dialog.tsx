@@ -11,7 +11,6 @@ import { ConstructXJsonPreview } from "@/components/construct-x-json-preview";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -135,11 +134,6 @@ export function ConstructXExportDialog({
           <DialogHeader>
             <div className="eyebrow">CONSTRUCT-X · DATENAUSTAUSCH</div>
             <DialogTitle>Vorgänge als JSON exportieren</DialogTitle>
-            <DialogDescription>
-              Markieren Sie Vorgänge direkt im Gantt oder Netzplan. Wenn nichts markiert ist, wird
-              der gesamte Plan exportiert. Bei einer Auswahl legen Sie fest, ob direkt verbundene
-              Vorgänger und/oder Nachfolger zusätzlich enthalten sein sollen.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="construct-x-uri-field">

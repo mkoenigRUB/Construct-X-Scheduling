@@ -1,4 +1,8 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
+import type {
+  ActivityStatus,
+  StoredPrecedenceRelationship,
+} from "@workspace/db";
 
 export type ScheduleTask = {
   uid: string;
@@ -6,13 +10,20 @@ export type ScheduleTask = {
   outlineNumber: string | null;
   outlineLevel: number;
   name: string;
+  description: string | null;
+  activityStatus: ActivityStatus;
   startDate: string | null;
   finishDate: string | null;
+  earliestStart: string | null;
+  earliestFinish: string | null;
+  latestStart: string | null;
+  latestFinish: string | null;
   durationDays: number | null;
   percentComplete: number;
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  predecessorRelationships: StoredPrecedenceRelationship[];
 };
 
 export type ImportIssue = {
@@ -242,6 +253,7 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
       Math.floor(numeric(getField(rawTask, "OutlineLevel"), 0)),
     );
     const complete = numeric(getField(rawTask, "PercentComplete"), 0);
+    const percentComplete = Math.min(100, Math.max(0, Math.round(complete)));
     const rawPredecessors = asArray(getField(rawTask, "PredecessorLink"))
       .map(asRecord)
       .filter((link): link is Record<string, unknown> => link !== null)
@@ -272,14 +284,30 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
       outlineNumber: text(getField(rawTask, "OutlineNumber")),
       outlineLevel,
       name: name ?? "Unbenannter Vorgang",
+      description: text(getField(rawTask, "Notes")),
+      activityStatus:
+        percentComplete >= 100
+          ? "Completed"
+          : percentComplete > 0
+            ? "InProgress"
+            : "Planned",
       startDate: start,
       finishDate: finish,
+      earliestStart: null,
+      earliestFinish: null,
+      latestStart: null,
+      latestFinish: null,
       durationDays:
         parsedDuration ?? calculateDuration(start, finish),
-      percentComplete: Math.min(100, Math.max(0, Math.round(complete))),
+      percentComplete,
       isMilestone: truthy(getField(rawTask, "Milestone")),
       isSummary: truthy(getField(rawTask, "Summary")),
       predecessorUids: rawPredecessors,
+      predecessorRelationships: rawPredecessors.map((predecessorUid) => ({
+        predecessorUid,
+        relationshipType: null,
+        lag: null,
+      })),
       wbsNodeId: null,
       lbsNodeId: null,
       gaebAllocations: [],

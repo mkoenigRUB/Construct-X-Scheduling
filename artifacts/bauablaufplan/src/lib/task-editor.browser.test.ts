@@ -369,6 +369,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the Construct-X export dialog",
     );
     assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-slot="dialog-description"]') === null`),
+      true,
+      "the export dialog should not show explanatory text under its title",
+    );
+    assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-export-summary"]') === null`),
       true,
       "the informational selection summary should be omitted",
@@ -700,6 +705,27 @@ test("Task editor saves changes and shows them again after a full page reload", 
       setInput('[data-testid="input-task-finish-date"]', "2026-03-25");
       setInput('[data-testid="input-task-duration"]', "15.5");
       setInput('[data-testid="input-task-progress"]', "75");
+      const detailsTab = document.querySelector('[data-testid="tab-task-schedule-details"]');
+      detailsTab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    })()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="textarea-task-description"]') !== null`,
+      "the schedule details tab",
+    );
+    await evaluate(`(() => {
+      const setValue = (selector, value, prototype) => {
+        const element = document.querySelector(selector);
+        const setter = Object.getOwnPropertyDescriptor(prototype, "value").set;
+        setter.call(element, value);
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      setValue('[data-testid="textarea-task-description"]', "Kontrollierte Ablaufbeschreibung", HTMLTextAreaElement.prototype);
+      setValue('[data-testid="select-task-status"]', "InProgress", HTMLSelectElement.prototype);
+      setValue('[data-testid="input-task-earliest-start"]', "2026-03-10T08:00", HTMLInputElement.prototype);
+      setValue('[data-testid="input-task-earliest-finish"]', "2026-03-12T17:00", HTMLInputElement.prototype);
+      setValue('[data-testid="input-task-latest-start"]', "2026-03-12T08:00", HTMLInputElement.prototype);
+      setValue('[data-testid="input-task-latest-finish"]', "2026-03-15T17:00", HTMLInputElement.prototype);
       const tab = document.querySelector('[data-testid="tab-task-psp"]');
       tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     })()`);
@@ -763,6 +789,17 @@ test("Task editor saves changes and shows them again after a full page reload", 
       true,
       "the predecessor should be selected through the text search",
     );
+    await evaluate(`(() => {
+      const type = document.querySelector('[data-testid="select-predecessor-type-b"]');
+      const typeSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+      typeSetter.call(type, "FinishToStart");
+      type.dispatchEvent(new Event("change", { bubbles: true }));
+      const lag = document.querySelector('[data-testid="input-predecessor-lag-b"]');
+      const lagSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      lagSetter.call(lag, "P1D");
+      lag.dispatchEvent(new Event("input", { bubbles: true }));
+      lag.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
     await evaluate(`document.querySelector('[data-testid="button-save-task"]').click()`);
     await waitForBrowser(
       `document.querySelector('[role="alert"]')?.textContent.includes("Speichern fehlgeschlagen")`,
@@ -788,6 +825,17 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(failedSaveState.requests[0].method, "PATCH");
     const failedRequestBody = JSON.parse(failedSaveState.requests[0].body || "{}");
     assert.equal(failedRequestBody.name, "Montage abgeschlossen");
+    assert.equal(failedRequestBody.description, "Kontrollierte Ablaufbeschreibung");
+    assert.equal(failedRequestBody.activityStatus, "InProgress");
+    assert.ok(failedRequestBody.earliestStart.startsWith("2026-03-10T"));
+    assert.ok(failedRequestBody.earliestFinish.startsWith("2026-03-12T"));
+    assert.ok(failedRequestBody.latestStart.startsWith("2026-03-12T"));
+    assert.ok(failedRequestBody.latestFinish.startsWith("2026-03-15T"));
+    assert.deepEqual(failedRequestBody.predecessorRelationships, [{
+      predecessorUid: "b",
+      relationshipType: "FinishToStart",
+      lag: "P1D",
+    }]);
     assert.equal(failedRequestBody.wbsNodeId, "psp-1");
     assert.equal(failedRequestBody.lbsNodeId, "lbs-1");
     assert.deepEqual(failedRequestBody.gaebAllocations, [{ splitId: "split-eg", quantity: 1 }]);
@@ -821,6 +869,37 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="saved-gaeb-tree"]') !== null`,
       "the reloaded GAEB hierarchy",
     );
+    const reloadedScheduleProperties = await evaluate<{
+      description: string;
+      activityStatus: string;
+      earliestStart: string;
+      earliestFinish: string;
+      latestStart: string;
+      latestFinish: string;
+      predecessorRelationships: { predecessorUid: string; relationshipType: string; lag: string }[];
+    }>(`(() => {
+      const task = JSON.parse(localStorage.getItem("bauablaufplan-ui-test-plan") || "{}").tasks?.[0];
+      return {
+        description: task?.description,
+        activityStatus: task?.activityStatus,
+        earliestStart: task?.earliestStart,
+        earliestFinish: task?.earliestFinish,
+        latestStart: task?.latestStart,
+        latestFinish: task?.latestFinish,
+        predecessorRelationships: task?.predecessorRelationships,
+      };
+    })()`);
+    assert.equal(reloadedScheduleProperties.description, "Kontrollierte Ablaufbeschreibung");
+    assert.equal(reloadedScheduleProperties.activityStatus, "InProgress");
+    assert.ok(reloadedScheduleProperties.earliestStart.startsWith("2026-03-10T"));
+    assert.ok(reloadedScheduleProperties.earliestFinish.startsWith("2026-03-12T"));
+    assert.ok(reloadedScheduleProperties.latestStart.startsWith("2026-03-12T"));
+    assert.ok(reloadedScheduleProperties.latestFinish.startsWith("2026-03-15T"));
+    assert.deepEqual(reloadedScheduleProperties.predecessorRelationships, [{
+      predecessorUid: "b",
+      relationshipType: "FinishToStart",
+      lag: "P1D",
+    }]);
     await evaluate(`document.querySelector('[data-testid="saved-gaeb-tree-toggle-all"]').click()`);
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="saved-gaeb-tree"]')?.textContent.includes("Einrichten der Baustelle aktualisiert") || false`),

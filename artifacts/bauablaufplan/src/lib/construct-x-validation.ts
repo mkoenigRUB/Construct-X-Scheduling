@@ -31,6 +31,8 @@ const RESOURCE_PROPERTIES = new Set([
   "conx-cs:hasSubActivity",
   "conx-cs:hasPredecessor",
   "conx-cs:hasSuccessor",
+  "conx-cs:hasStatus",
+  "conx-cs:relationshipType",
   "conx-bs:hasNode",
   "conx-bs:hasRootNode",
   "conx-bs:isSubNodeOf",

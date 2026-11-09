@@ -7,6 +7,8 @@
  */
 import type { BreakdownStructureInput } from './breakdownStructureInput';
 import type { GaebTaskAllocation } from './gaebTaskAllocation';
+import type { SchedulePrecedenceRelationship } from './schedulePrecedenceRelationship';
+import type { ScheduleTaskUpdateActivityStatus } from './scheduleTaskUpdateActivityStatus';
 
 export interface ScheduleTaskUpdate {
   /**
@@ -20,10 +22,24 @@ export interface ScheduleTaskUpdate {
      * @maxLength 160
      */
   name: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  description: string | null;
+  activityStatus: ScheduleTaskUpdateActivityStatus;
   /** @nullable */
   startDate: string | null;
   /** @nullable */
   finishDate: string | null;
+  /** @nullable */
+  earliestStart: string | null;
+  /** @nullable */
+  earliestFinish: string | null;
+  /** @nullable */
+  latestStart: string | null;
+  /** @nullable */
+  latestFinish: string | null;
   /**
      * @minimum 0
      * @nullable
@@ -37,6 +53,8 @@ export interface ScheduleTaskUpdate {
   isMilestone: boolean;
   /** @maxItems 500 */
   predecessorUids: string[];
+  /** @maxItems 500 */
+  predecessorRelationships: SchedulePrecedenceRelationship[];
   /** @nullable */
   wbsNodeId: string | null;
   /** @nullable */

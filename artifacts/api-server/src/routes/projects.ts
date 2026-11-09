@@ -81,12 +81,40 @@ function planResponse(project: typeof projectsTable.$inferSelect) {
     : null;
   return {
     project: projectResponse(project),
-    tasks: project.tasks.map((task) => ({
-      ...task,
-      wbsNodeId: task.wbsNodeId ?? null,
-      lbsNodeId: task.lbsNodeId ?? null,
-      gaebAllocations: task.gaebAllocations ?? [],
-    })),
+    tasks: project.tasks.map((task) => {
+      const relationshipsByPredecessor = new Map(
+        (task.predecessorRelationships ?? []).map((relationship) => [
+          relationship.predecessorUid,
+          relationship,
+        ]),
+      );
+      return {
+        ...task,
+        description: task.description ?? null,
+        activityStatus:
+          task.activityStatus ??
+          (task.percentComplete >= 100
+            ? "Completed"
+            : task.percentComplete > 0
+              ? "InProgress"
+              : "Planned"),
+        earliestStart: task.earliestStart ?? null,
+        earliestFinish: task.earliestFinish ?? null,
+        latestStart: task.latestStart ?? null,
+        latestFinish: task.latestFinish ?? null,
+        predecessorRelationships: task.predecessorUids.map(
+          (predecessorUid) =>
+            relationshipsByPredecessor.get(predecessorUid) ?? {
+              predecessorUid,
+              relationshipType: null,
+              lag: null,
+            },
+        ),
+        wbsNodeId: task.wbsNodeId ?? null,
+        lbsNodeId: task.lbsNodeId ?? null,
+        gaebAllocations: task.gaebAllocations ?? [],
+      };
+    }),
     wbsNodes: project.wbsNodes ?? [],
     lbsNodes: project.lbsNodes ?? [],
     gaebDocument,
@@ -353,8 +381,36 @@ router.post(
     );
     const importedTasks = parsedXml.tasks.map((task) => {
       const previous = previousTasks.get(task.uid);
+      const previousRelationships = new Map(
+        (previous?.predecessorRelationships ?? []).map((relationship) => [
+          relationship.predecessorUid,
+          relationship,
+        ]),
+      );
       return {
         ...task,
+        description:
+          previous?.description !== undefined
+            ? previous.description
+            : task.description,
+        activityStatus:
+          previous?.activityStatus ?? task.activityStatus,
+        earliestStart:
+          previous?.earliestStart ?? task.earliestStart,
+        earliestFinish:
+          previous?.earliestFinish ?? task.earliestFinish,
+        latestStart:
+          previous?.latestStart ?? task.latestStart,
+        latestFinish:
+          previous?.latestFinish ?? task.latestFinish,
+        predecessorRelationships: task.predecessorUids.map(
+          (predecessorUid) =>
+            previousRelationships.get(predecessorUid) ?? {
+              predecessorUid,
+              relationshipType: null,
+              lag: null,
+            },
+        ),
         wbsNodeId:
           previous?.wbsNodeId && wbsNodeIds.has(previous.wbsNodeId)
             ? previous.wbsNodeId

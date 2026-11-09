@@ -418,12 +418,30 @@ components:
           type: integer
         name:
           type: string
+        description:
+          type: ["string", "null"]
+          maxLength: 2000
+        activityStatus:
+          type: string
+          enum: [Planned, InProgress, Completed, Cancelled]
         startDate:
           type: ["string", "null"]
           format: date
         finishDate:
           type: ["string", "null"]
           format: date
+        earliestStart:
+          type: ["string", "null"]
+          format: date-time
+        earliestFinish:
+          type: ["string", "null"]
+          format: date-time
+        latestStart:
+          type: ["string", "null"]
+          format: date-time
+        latestFinish:
+          type: ["string", "null"]
+          format: date-time
         durationDays:
           type: ["number", "null"]
         percentComplete:
@@ -436,6 +454,10 @@ components:
           type: array
           items:
             type: string
+        predecessorRelationships:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchedulePrecedenceRelationship"
         wbsNodeId:
           type: ["string", "null"]
         lbsNodeId:
@@ -444,7 +466,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GaebTaskAllocation"
-      required: [uid, id, outlineNumber, outlineLevel, name, startDate, finishDate, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, wbsNodeId, lbsNodeId, gaebAllocations]
+      required: [uid, id, outlineNumber, outlineLevel, name, description, activityStatus, startDate, finishDate, earliestStart, earliestFinish, latestStart, latestFinish, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, predecessorRelationships, wbsNodeId, lbsNodeId, gaebAllocations]
     ScheduleTaskUpdate:
       type: object
       properties:
@@ -457,12 +479,30 @@ components:
           type: string
           minLength: 1
           maxLength: 160
+        description:
+          type: ["string", "null"]
+          maxLength: 2000
+        activityStatus:
+          type: string
+          enum: [Planned, InProgress, Completed, Cancelled]
         startDate:
           type: ["string", "null"]
           format: date
         finishDate:
           type: ["string", "null"]
           format: date
+        earliestStart:
+          type: ["string", "null"]
+          format: date-time
+        earliestFinish:
+          type: ["string", "null"]
+          format: date-time
+        latestStart:
+          type: ["string", "null"]
+          format: date-time
+        latestFinish:
+          type: ["string", "null"]
+          format: date-time
         durationDays:
           type: ["number", "null"]
           minimum: 0
@@ -478,6 +518,11 @@ components:
           uniqueItems: true
           items:
             type: string
+        predecessorRelationships:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/SchedulePrecedenceRelationship"
         wbsNodeId:
           type: ["string", "null"]
         lbsNodeId:
@@ -491,7 +536,22 @@ components:
           $ref: "#/components/schemas/BreakdownStructureInput"
         lbsStructure:
           $ref: "#/components/schemas/BreakdownStructureInput"
-      required: [expectedRevision, name, startDate, finishDate, durationDays, percentComplete, isMilestone, predecessorUids, wbsNodeId, lbsNodeId, gaebAllocations]
+      required: [expectedRevision, name, description, activityStatus, startDate, finishDate, earliestStart, earliestFinish, latestStart, latestFinish, durationDays, percentComplete, isMilestone, predecessorUids, predecessorRelationships, wbsNodeId, lbsNodeId, gaebAllocations]
+    SchedulePrecedenceRelationship:
+      type: object
+      properties:
+        predecessorUid:
+          type: string
+          minLength: 1
+          maxLength: 100
+        relationshipType:
+          type: ["string", "null"]
+          enum: [FinishToStart, StartToStart, FinishToFinish, StartToFinish, null]
+        lag:
+          type: ["string", "null"]
+          maxLength: 64
+          pattern: "^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$"
+      required: [predecessorUid, relationshipType, lag]
     GaebTaskAllocation:
       type: object
       properties:

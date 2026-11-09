@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GaebTaskAllocation } from './gaebTaskAllocation';
+import type { SchedulePrecedenceRelationship } from './schedulePrecedenceRelationship';
+import type { ScheduleTaskActivityStatus } from './scheduleTaskActivityStatus';
 
 export interface ScheduleTask {
   uid: string;
@@ -14,16 +16,31 @@ export interface ScheduleTask {
   outlineNumber: string | null;
   outlineLevel: number;
   name: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  description: string | null;
+  activityStatus: ScheduleTaskActivityStatus;
   /** @nullable */
   startDate: string | null;
   /** @nullable */
   finishDate: string | null;
+  /** @nullable */
+  earliestStart: string | null;
+  /** @nullable */
+  earliestFinish: string | null;
+  /** @nullable */
+  latestStart: string | null;
+  /** @nullable */
+  latestFinish: string | null;
   /** @nullable */
   durationDays: number | null;
   percentComplete: number;
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  predecessorRelationships: SchedulePrecedenceRelationship[];
   /** @nullable */
   wbsNodeId: string | null;
   /** @nullable */

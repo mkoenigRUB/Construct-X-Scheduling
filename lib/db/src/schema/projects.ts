@@ -8,16 +8,37 @@ export type StoredScheduleTask = {
   outlineNumber: string | null;
   outlineLevel: number;
   name: string;
+  description?: string | null;
+  activityStatus?: ActivityStatus | null;
   startDate: string | null;
   finishDate: string | null;
+  earliestStart?: string | null;
+  earliestFinish?: string | null;
+  latestStart?: string | null;
+  latestFinish?: string | null;
   durationDays: number | null;
   percentComplete: number;
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  predecessorRelationships?: StoredPrecedenceRelationship[];
   wbsNodeId: string | null;
   lbsNodeId: string | null;
   gaebAllocations: GaebTaskAllocation[];
+};
+
+export type ActivityStatus = "Planned" | "InProgress" | "Completed" | "Cancelled";
+
+export type PrecedenceRelationshipType =
+  | "FinishToStart"
+  | "StartToStart"
+  | "FinishToFinish"
+  | "StartToFinish";
+
+export type StoredPrecedenceRelationship = {
+  predecessorUid: string;
+  relationshipType: PrecedenceRelationshipType | null;
+  lag: string | null;
 };
 
 export type GaebTaskAllocation = {

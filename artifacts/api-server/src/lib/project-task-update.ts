@@ -3,16 +3,35 @@ import type { BreakdownNode, StoredScheduleTask } from "@workspace/db";
 export type TaskUpdateInput = Pick<
   StoredScheduleTask,
   | "name"
+  | "description"
+  | "activityStatus"
   | "startDate"
   | "finishDate"
+  | "earliestStart"
+  | "earliestFinish"
+  | "latestStart"
+  | "latestFinish"
   | "durationDays"
   | "percentComplete"
   | "isMilestone"
   | "predecessorUids"
+  | "predecessorRelationships"
   | "wbsNodeId"
   | "lbsNodeId"
   | "gaebAllocations"
->;
+> &
+  Required<
+    Pick<
+      StoredScheduleTask,
+      | "description"
+      | "activityStatus"
+      | "earliestStart"
+      | "earliestFinish"
+      | "latestStart"
+      | "latestFinish"
+      | "predecessorRelationships"
+    >
+  >;
 
 export type TaskUpdateResult =
   | { ok: true; tasks: StoredScheduleTask[]; startDate: string | null; finishDate: string | null }
@@ -82,6 +101,46 @@ export function updateProjectTask(
       error: "Eine Vorgängerbeziehung verweist auf einen ungültigen Vorgang.",
     };
   }
+  const predecessorRelationUids = input.predecessorRelationships.map(
+    (relationship) => relationship.predecessorUid,
+  );
+  const selectedPredecessorUids = new Set(input.predecessorUids);
+  if (
+    new Set(predecessorRelationUids).size !== predecessorRelationUids.length ||
+    predecessorRelationUids.length !== selectedPredecessorUids.size ||
+    predecessorRelationUids.some((uid) => !selectedPredecessorUids.has(uid))
+  ) {
+    return {
+      ok: false,
+      error: "Für jeden Vorgänger muss genau eine Beziehungseigenschaft vorliegen.",
+    };
+  }
+  const xsdDurationPattern =
+    /^-?P(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/;
+  if (
+    input.predecessorRelationships.some(
+      (relationship) =>
+        relationship.lag !== null && !xsdDurationPattern.test(relationship.lag),
+    )
+  ) {
+    return {
+      ok: false,
+      error: "Der Zeitabstand muss eine gültige ISO-8601-Dauer sein, zum Beispiel P2D oder PT8H.",
+    };
+  }
+  const invalidDateRange = (start: string | null, finish: string | null) =>
+    start !== null &&
+    finish !== null &&
+    new Date(finish).getTime() < new Date(start).getTime();
+  if (
+    invalidDateRange(input.earliestStart, input.earliestFinish) ||
+    invalidDateRange(input.latestStart, input.latestFinish)
+  ) {
+    return {
+      ok: false,
+      error: "Ein berechneter Endtermin darf nicht vor dem zugehörigen Anfangstermin liegen.",
+    };
+  }
   if (wouldCreateDependencyCycle(tasks, currentTask.uid, input.predecessorUids)) {
     return {
       ok: false,
@@ -107,13 +166,25 @@ export function updateProjectTask(
   const updatedTask: StoredScheduleTask = {
     ...currentTask,
     name,
+    description: input.description?.trim() || null,
+    activityStatus: input.activityStatus,
     startDate: input.startDate,
     finishDate:
       input.isMilestone && input.startDate ? input.startDate : input.finishDate,
+    earliestStart: input.earliestStart,
+    earliestFinish: input.earliestFinish,
+    latestStart: input.latestStart,
+    latestFinish: input.latestFinish,
     durationDays: input.isMilestone ? 0 : input.durationDays,
     percentComplete: input.percentComplete,
     isMilestone: input.isMilestone,
     predecessorUids: [...input.predecessorUids],
+    predecessorRelationships: input.predecessorRelationships.map(
+      (relationship) => ({
+        ...relationship,
+        lag: relationship.lag?.trim() || null,
+      }),
+    ),
     wbsNodeId: input.wbsNodeId,
     lbsNodeId: input.lbsNodeId,
     gaebAllocations: [...input.gaebAllocations],

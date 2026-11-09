@@ -52,6 +52,45 @@ export interface ProjectInput {
   location?: string | null;
 }
 
+export type ScheduleTaskActivityStatus = typeof ScheduleTaskActivityStatus[keyof typeof ScheduleTaskActivityStatus];
+
+
+export const ScheduleTaskActivityStatus = {
+  Planned: 'Planned',
+  InProgress: 'InProgress',
+  Completed: 'Completed',
+  Cancelled: 'Cancelled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type SchedulePrecedenceRelationshipRelationshipType = typeof SchedulePrecedenceRelationshipRelationshipType[keyof typeof SchedulePrecedenceRelationshipRelationshipType] | null;
+
+
+export const SchedulePrecedenceRelationshipRelationshipType = {
+  FinishToStart: 'FinishToStart',
+  StartToStart: 'StartToStart',
+  FinishToFinish: 'FinishToFinish',
+  StartToFinish: 'StartToFinish',
+} as const;
+
+export interface SchedulePrecedenceRelationship {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  predecessorUid: string;
+  /** @nullable */
+  relationshipType: SchedulePrecedenceRelationshipRelationshipType;
+  /**
+     * @maxLength 64
+     * @nullable
+     * @pattern ^-?P(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$
+     */
+  lag: string | null;
+}
+
 export interface GaebTaskAllocation {
   /**
      * @minLength 1
@@ -69,22 +108,47 @@ export interface ScheduleTask {
   outlineNumber: string | null;
   outlineLevel: number;
   name: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  description: string | null;
+  activityStatus: ScheduleTaskActivityStatus;
   /** @nullable */
   startDate: string | null;
   /** @nullable */
   finishDate: string | null;
+  /** @nullable */
+  earliestStart: string | null;
+  /** @nullable */
+  earliestFinish: string | null;
+  /** @nullable */
+  latestStart: string | null;
+  /** @nullable */
+  latestFinish: string | null;
   /** @nullable */
   durationDays: number | null;
   percentComplete: number;
   isMilestone: boolean;
   isSummary: boolean;
   predecessorUids: string[];
+  predecessorRelationships: SchedulePrecedenceRelationship[];
   /** @nullable */
   wbsNodeId: string | null;
   /** @nullable */
   lbsNodeId: string | null;
   gaebAllocations: GaebTaskAllocation[];
 }
+
+export type ScheduleTaskUpdateActivityStatus = typeof ScheduleTaskUpdateActivityStatus[keyof typeof ScheduleTaskUpdateActivityStatus];
+
+
+export const ScheduleTaskUpdateActivityStatus = {
+  Planned: 'Planned',
+  InProgress: 'InProgress',
+  Completed: 'Completed',
+  Cancelled: 'Cancelled',
+} as const;
 
 export interface BreakdownNode {
   /**
@@ -127,10 +191,24 @@ export interface ScheduleTaskUpdate {
      * @maxLength 160
      */
   name: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  description: string | null;
+  activityStatus: ScheduleTaskUpdateActivityStatus;
   /** @nullable */
   startDate: string | null;
   /** @nullable */
   finishDate: string | null;
+  /** @nullable */
+  earliestStart: string | null;
+  /** @nullable */
+  earliestFinish: string | null;
+  /** @nullable */
+  latestStart: string | null;
+  /** @nullable */
+  latestFinish: string | null;
   /**
      * @minimum 0
      * @nullable
@@ -144,6 +222,8 @@ export interface ScheduleTaskUpdate {
   isMilestone: boolean;
   /** @maxItems 500 */
   predecessorUids: string[];
+  /** @maxItems 500 */
+  predecessorRelationships: SchedulePrecedenceRelationship[];
   /** @nullable */
   wbsNodeId: string | null;
   /** @nullable */

@@ -133,6 +133,14 @@ export const getProjectPlanResponseProjectScheduleRevisionMax = 64;
 
 
 export const getProjectPlanResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const getProjectPlanResponseTasksItemDescriptionMax = 2000;
+
+export const getProjectPlanResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const getProjectPlanResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const getProjectPlanResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const getProjectPlanResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const getProjectPlanResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -177,13 +185,24 @@ export const GetProjectPlanResponse = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(getProjectPlanResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(getProjectPlanResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(getProjectPlanResponseTasksItemPredecessorRelationshipsItemLagMax).regex(getProjectPlanResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -253,6 +272,14 @@ export const PreviewProjectImportBody = zod.object({
   "xmlContent": zod.string().min(1)
 })
 
+export const previewProjectImportResponseTasksItemDescriptionMax = 2000;
+
+export const previewProjectImportResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const previewProjectImportResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const previewProjectImportResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const previewProjectImportResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const previewProjectImportResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -271,13 +298,24 @@ export const PreviewProjectImportResponse = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(previewProjectImportResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(previewProjectImportResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(previewProjectImportResponseTasksItemPredecessorRelationshipsItemLagMax).regex(previewProjectImportResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -322,6 +360,14 @@ export const importProjectXmlResponseProjectScheduleRevisionMax = 64;
 
 
 export const importProjectXmlResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectXmlResponseTasksItemDescriptionMax = 2000;
+
+export const importProjectXmlResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const importProjectXmlResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const importProjectXmlResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const importProjectXmlResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const importProjectXmlResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -366,13 +412,24 @@ export const ImportProjectXmlResponse = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(importProjectXmlResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(importProjectXmlResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(importProjectXmlResponseTasksItemPredecessorRelationshipsItemLagMax).regex(importProjectXmlResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -519,6 +576,14 @@ export const importProjectGaebX83ResponseProjectScheduleRevisionMax = 64;
 
 
 export const importProjectGaebX83ResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectGaebX83ResponseTasksItemDescriptionMax = 2000;
+
+export const importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const importProjectGaebX83ResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const importProjectGaebX83ResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -563,13 +628,24 @@ export const ImportProjectGaebX83Response = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(importProjectGaebX83ResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemLagMax).regex(importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -693,12 +769,22 @@ export const updateProjectTaskBodyExpectedRevisionMax = 64;
 export const updateProjectTaskBodyExpectedRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
 export const updateProjectTaskBodyNameMax = 160;
 
+export const updateProjectTaskBodyDescriptionMax = 2000;
+
 export const updateProjectTaskBodyDurationDaysMin = 0;
 
 export const updateProjectTaskBodyPercentCompleteMin = 0;
 export const updateProjectTaskBodyPercentCompleteMax = 100;
 
 export const updateProjectTaskBodyPredecessorUidsMax = 500;
+
+export const updateProjectTaskBodyPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const updateProjectTaskBodyPredecessorRelationshipsItemLagMax = 64;
+
+
+export const updateProjectTaskBodyPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
+export const updateProjectTaskBodyPredecessorRelationshipsMax = 500;
 
 export const updateProjectTaskBodyGaebAllocationsItemSplitIdMax = 100;
 
@@ -733,12 +819,23 @@ export const updateProjectTaskBodyLbsStructureNodesMax = 500;
 export const UpdateProjectTaskBody = zod.object({
   "expectedRevision": zod.string().min(updateProjectTaskBodyExpectedRevisionMin).max(updateProjectTaskBodyExpectedRevisionMax).regex(updateProjectTaskBodyExpectedRevisionRegExp),
   "name": zod.string().min(1).max(updateProjectTaskBodyNameMax),
+  "description": zod.string().max(updateProjectTaskBodyDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().min(updateProjectTaskBodyDurationDaysMin).nullable(),
   "percentComplete": zod.number().int().min(updateProjectTaskBodyPercentCompleteMin).max(updateProjectTaskBodyPercentCompleteMax),
   "isMilestone": zod.boolean(),
   "predecessorUids": zod.array(zod.string()).max(updateProjectTaskBodyPredecessorUidsMax),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(updateProjectTaskBodyPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(updateProjectTaskBodyPredecessorRelationshipsItemLagMax).regex(updateProjectTaskBodyPredecessorRelationshipsItemLagRegExp).nullable()
+})).max(updateProjectTaskBodyPredecessorRelationshipsMax),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -770,6 +867,14 @@ export const updateProjectTaskResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateProjectTaskResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateProjectTaskResponseTasksItemDescriptionMax = 2000;
+
+export const updateProjectTaskResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const updateProjectTaskResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const updateProjectTaskResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const updateProjectTaskResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const updateProjectTaskResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -814,13 +919,24 @@ export const UpdateProjectTaskResponse = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(updateProjectTaskResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(updateProjectTaskResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(updateProjectTaskResponseTasksItemPredecessorRelationshipsItemLagMax).regex(updateProjectTaskResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -927,6 +1043,14 @@ export const updateGaebEntriesResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateGaebEntriesResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateGaebEntriesResponseTasksItemDescriptionMax = 2000;
+
+export const updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const updateGaebEntriesResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const updateGaebEntriesResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -971,13 +1095,24 @@ export const UpdateGaebEntriesResponse = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(updateGaebEntriesResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemLagMax).regex(updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({
@@ -1067,6 +1202,14 @@ export const updateGaebQuantitySplitsResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateGaebQuantitySplitsResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateGaebQuantitySplitsResponseTasksItemDescriptionMax = 2000;
+
+export const updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
 export const updateGaebQuantitySplitsResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
 
 export const updateGaebQuantitySplitsResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
@@ -1111,13 +1254,24 @@ export const UpdateGaebQuantitySplitsResponse = zod.object({
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
   "name": zod.string(),
+  "description": zod.string().max(updateGaebQuantitySplitsResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
   "durationDays": zod.number().nullable(),
   "percentComplete": zod.number().int(),
   "isMilestone": zod.boolean(),
   "isSummary": zod.boolean(),
   "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemLagMax).regex(updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
   "wbsNodeId": zod.string().nullable(),
   "lbsNodeId": zod.string().nullable(),
   "gaebAllocations": zod.array(zod.object({

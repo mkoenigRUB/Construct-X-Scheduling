@@ -42,7 +42,19 @@ const GANTT_ROW_HEIGHT = 37;
 const GANTT_HEADER_HEIGHT = 38;
 const fmtDate = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
 const fmtShort = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(value)) : '—';
+const toDateTimeLocal = (value?: string | null) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+};
 const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
+type PredecessorRelationEdit = {
+  relationshipType: ScheduleTask['predecessorRelationships'][number]['relationshipType'];
+  lag: string;
+};
 const structureFilterSourceName = (kind: StructureSelectionKind) => kind === 'wbs' ? 'PSP' : kind === 'lbs' ? 'LBS' : 'LV';
 const isScheduleConflict = (error: unknown) => {
   if (!error || typeof error !== 'object') return false;
@@ -653,13 +665,20 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const [editWbsAssignment, setEditWbsAssignment] = useState('');
   const [editLbsAssignment, setEditLbsAssignment] = useState('');
   const [editTaskName, setEditTaskName] = useState('');
+  const [editTaskDescription, setEditTaskDescription] = useState('');
+  const [editActivityStatus, setEditActivityStatus] = useState<ScheduleTask['activityStatus']>('Planned');
   const [editStartDate, setEditStartDate] = useState('');
   const [editFinishDate, setEditFinishDate] = useState('');
+  const [editEarliestStart, setEditEarliestStart] = useState('');
+  const [editEarliestFinish, setEditEarliestFinish] = useState('');
+  const [editLatestStart, setEditLatestStart] = useState('');
+  const [editLatestFinish, setEditLatestFinish] = useState('');
   const [editDurationDays, setEditDurationDays] = useState('');
   const [editPercentComplete, setEditPercentComplete] = useState('0');
   const [editIsMilestone, setEditIsMilestone] = useState(false);
   const [editGaebAllocations, setEditGaebAllocations] = useState<Array<{ splitId: string; quantity: string }>>([]);
   const [editPredecessors, setEditPredecessors] = useState<string[]>([]);
+  const [editPredecessorDetails, setEditPredecessorDetails] = useState<Record<string, PredecessorRelationEdit>>({});
   const [activeTaskTab, setActiveTaskTab] = useState('general');
   const [editTaskError, setEditTaskError] = useState('');
   const [editTaskConflict, setEditTaskConflict] = useState(false);
@@ -682,12 +701,37 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     if (!editingTask) return;
     setActiveTaskTab('general');
     setEditTaskName(editingTask.name);
+    setEditTaskDescription(editingTask.description ?? '');
+    setEditActivityStatus(editingTask.activityStatus ?? (
+      editingTask.percentComplete >= 100
+        ? 'Completed'
+        : editingTask.percentComplete > 0
+          ? 'InProgress'
+          : 'Planned'
+    ));
     setEditStartDate(editingTask.startDate ?? '');
     setEditFinishDate(editingTask.finishDate ?? '');
+    setEditEarliestStart(toDateTimeLocal(editingTask.earliestStart));
+    setEditEarliestFinish(toDateTimeLocal(editingTask.earliestFinish));
+    setEditLatestStart(toDateTimeLocal(editingTask.latestStart));
+    setEditLatestFinish(toDateTimeLocal(editingTask.latestFinish));
     setEditDurationDays(editingTask.durationDays == null ? '' : String(editingTask.durationDays));
     setEditPercentComplete(String(editingTask.percentComplete));
     setEditIsMilestone(editingTask.isMilestone);
     setEditPredecessors(editingTask.predecessorUids);
+    const predecessorDetails = new Map(
+      (editingTask.predecessorRelationships ?? []).map((relationship) => [
+        relationship.predecessorUid,
+        relationship,
+      ]),
+    );
+    setEditPredecessorDetails(Object.fromEntries(editingTask.predecessorUids.map((uid) => {
+      const relationship = predecessorDetails.get(uid);
+      return [uid, {
+        relationshipType: relationship?.relationshipType ?? null,
+        lag: relationship?.lag ?? '',
+      }];
+    })));
     setEditGaebAllocations((editingTask.gaebAllocations ?? []).map(allocation => ({
       splitId: allocation.splitId,
       quantity: String(allocation.quantity),
@@ -839,13 +883,24 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     }
     const taskPayload = buildTaskEditorPayload({
       name: editTaskName,
+      description: editTaskDescription,
+      activityStatus: editActivityStatus,
       startDate: editStartDate,
       finishDate: editFinishDate,
+      earliestStart: editEarliestStart,
+      earliestFinish: editEarliestFinish,
+      latestStart: editLatestStart,
+      latestFinish: editLatestFinish,
       durationDays: editDurationDays,
       percentComplete: editPercentComplete,
       isMilestone: editIsMilestone,
       isSummary: editingTask.isSummary,
       predecessorUids: editPredecessors,
+      predecessorRelationships: editPredecessors.map(uid => ({
+        predecessorUid: uid,
+        relationshipType: editPredecessorDetails[uid]?.relationshipType ?? null,
+        lag: editPredecessorDetails[uid]?.lag.trim() || null,
+      })),
       wbsNodeId: editWbsAssignment,
       lbsNodeId: editLbsAssignment,
     });
@@ -978,6 +1033,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
           <Tabs value={activeTaskTab} onValueChange={setActiveTaskTab} className="task-editor-tabs">
             <TabsList className="task-editor-tab-list" aria-label="Bereiche des Vorgangs">
               <TabsTrigger type="button" value="general" data-testid="tab-task-general">Allgemein</TabsTrigger>
+              <TabsTrigger type="button" value="schedule-details" data-testid="tab-task-schedule-details">Termin & Status</TabsTrigger>
               <TabsTrigger type="button" value="psp" data-testid="tab-task-psp">PSP</TabsTrigger>
               <TabsTrigger type="button" value="lbs" data-testid="tab-task-lbs">LBS</TabsTrigger>
               <TabsTrigger type="button" value="gaeb" data-testid="tab-task-gaeb">LV & Mengensplits{editGaebAllocations.length > 0 && <span className="task-tab-count">{editGaebAllocations.length}</span>}</TabsTrigger>
@@ -1005,6 +1061,53 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
                       }
                     }} data-testid="checkbox-task-milestone"/><span>Meilenstein</span></label>}
                 </div>
+              </div>
+            </TabsContent>
+            <TabsContent value="schedule-details" className="task-editor-tab-content">
+              <div className="task-editor-assignment-heading">
+                <b>Weitere Eigenschaften des Vorgangs</b>
+                <p>Kurzbeschreibung, Ausführungsstand und berechnete früheste/späteste Termine nach Construct‑X.</p>
+              </div>
+              <div className="task-editor-fields">
+                <label className="task-editor-field task-editor-wide">
+                  <span>Kurzbeschreibung</span>
+                  <textarea
+                    value={editTaskDescription}
+                    onChange={event => setEditTaskDescription(event.target.value)}
+                    maxLength={2000}
+                    rows={3}
+                    data-testid="textarea-task-description"
+                  />
+                </label>
+                <label className="task-editor-field">
+                  <span>Ausführungsstand</span>
+                  <select
+                    value={editActivityStatus}
+                    onChange={event => setEditActivityStatus(event.target.value as ScheduleTask['activityStatus'])}
+                    data-testid="select-task-status"
+                  >
+                    <option value="Planned">Geplant</option>
+                    <option value="InProgress">Angefangen</option>
+                    <option value="Completed">Beendet</option>
+                    <option value="Cancelled">Abgebrochen</option>
+                  </select>
+                </label>
+                <label className="task-editor-field">
+                  <span>Frühester Beginn (FAT)</span>
+                  <Input type="datetime-local" value={editEarliestStart} onChange={event => setEditEarliestStart(event.target.value)} data-testid="input-task-earliest-start"/>
+                </label>
+                <label className="task-editor-field">
+                  <span>Frühestes Ende (FET)</span>
+                  <Input type="datetime-local" value={editEarliestFinish} onChange={event => setEditEarliestFinish(event.target.value)} data-testid="input-task-earliest-finish"/>
+                </label>
+                <label className="task-editor-field">
+                  <span>Spätester Beginn (SAT)</span>
+                  <Input type="datetime-local" value={editLatestStart} onChange={event => setEditLatestStart(event.target.value)} data-testid="input-task-latest-start"/>
+                </label>
+                <label className="task-editor-field">
+                  <span>Spätestes Ende (SET)</span>
+                  <Input type="datetime-local" value={editLatestFinish} onChange={event => setEditLatestFinish(event.target.value)} data-testid="input-task-latest-finish"/>
+                </label>
               </div>
             </TabsContent>
             <TabsContent value="psp" className="task-editor-tab-content">
@@ -1040,8 +1143,72 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
                 </>}
             </TabsContent>
             <TabsContent value="predecessors" className="task-editor-tab-content">
-              <div className="task-editor-assignment-heading"><b>Vorgänger</b><p>Die Pfeile im Gantt verlaufen vom ausgewählten Vorgänger zu diesem Vorgang.</p></div>
-              <SearchablePicker label="Vorgänger" items={predecessorChoices} selectedIds={editPredecessors} onToggle={id => setEditPredecessors(current => current.includes(id) ? current.filter(uid => uid !== id) : [...current, id])} placeholder="Vorgang, Name oder Nummer suchen …" emptyMessage="Weitere Vorgänge sind erforderlich, um Vorgänger festzulegen." testId="predecessor"/>
+              <div className="task-editor-assignment-heading"><b>Vorgänger und Anordnungsbeziehungen</b><p>Für jeden Vorgänger können Beziehungstyp und Zeitabstand festgelegt werden.</p></div>
+              <SearchablePicker
+                label="Vorgänger"
+                items={predecessorChoices}
+                selectedIds={editPredecessors}
+                onToggle={id => {
+                  const removing = editPredecessors.includes(id);
+                  setEditPredecessors(current => removing ? current.filter(uid => uid !== id) : [...current, id]);
+                  setEditPredecessorDetails(current => {
+                    const next = { ...current };
+                    if (removing) delete next[id];
+                    else next[id] = { relationshipType: null, lag: '' };
+                    return next;
+                  });
+                }}
+                placeholder="Vorgang, Name oder Nummer suchen …"
+                emptyMessage="Weitere Vorgänge sind erforderlich, um Vorgänger festzulegen."
+                testId="predecessor"
+              />
+              {editPredecessors.length > 0 && (
+                <div className="task-precedence-details" data-testid="predecessor-details-list">
+                  {editPredecessors.map(uid => {
+                    const predecessor = tasks.find(task => task.uid === uid);
+                    const details = editPredecessorDetails[uid] ?? { relationshipType: null, lag: '' };
+                    return <fieldset className="task-precedence-card" key={uid} data-testid={`predecessor-details-${uid}`}>
+                      <legend>{predecessor ? `${predecessor.outlineNumber || predecessor.id} · ${predecessor.name}` : uid}</legend>
+                      <label className="task-editor-field">
+                        <span>Typ der Anordnungsbeziehung</span>
+                        <select
+                          value={details.relationshipType ?? ''}
+                          onChange={event => setEditPredecessorDetails(current => ({
+                            ...current,
+                            [uid]: {
+                              ...details,
+                              relationshipType: event.target.value
+                                ? event.target.value as ScheduleTask['predecessorRelationships'][number]['relationshipType']
+                                : null,
+                            },
+                          }))}
+                          data-testid={`select-predecessor-type-${uid}`}
+                        >
+                          <option value="">Nicht festgelegt</option>
+                          <option value="FinishToStart">Ende-Anfang (EA)</option>
+                          <option value="StartToStart">Anfangsfolge (AA)</option>
+                          <option value="FinishToFinish">Endfolge (EE)</option>
+                          <option value="StartToFinish">Sprungfolge (AE)</option>
+                        </select>
+                      </label>
+                      <label className="task-editor-field">
+                        <span>Zeitabstand</span>
+                        <Input
+                          value={details.lag}
+                          onChange={event => setEditPredecessorDetails(current => ({
+                            ...current,
+                            [uid]: { ...details, lag: event.target.value },
+                          }))}
+                          maxLength={64}
+                          placeholder="z. B. P2D oder PT8H"
+                          data-testid={`input-predecessor-lag-${uid}`}
+                        />
+                        <small>ISO‑8601-Dauer: P2D = zwei Tage, PT8H = acht Stunden.</small>
+                      </label>
+                    </fieldset>;
+                  })}
+                </div>
+              )}
             </TabsContent>
           </Tabs>
           {editTaskError && <div className="structure-error" role="alert"><span>{editTaskError}</span>{editTaskConflict && <Button type="button" variant="outline" size="sm" onClick={reloadSchedule}>Plan neu laden</Button>}</div>}

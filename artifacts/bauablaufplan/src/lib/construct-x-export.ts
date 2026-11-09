@@ -529,6 +529,17 @@ export function buildConstructXPlanningContext(
     const parentUid = parentByUid.get(task.uid);
     const start = dateTimeValue(task.startDate);
     const finish = dateTimeValue(task.finishDate);
+    const earliestStart = dateTimeValue(task.earliestStart ?? null);
+    const earliestFinish = dateTimeValue(task.earliestFinish ?? null);
+    const latestStart = dateTimeValue(task.latestStart ?? null);
+    const latestFinish = dateTimeValue(task.latestFinish ?? null);
+    const activityStatus = task.activityStatus ?? (
+      task.percentComplete >= 100
+        ? "Completed"
+        : task.percentComplete > 0
+          ? "InProgress"
+          : "Planned"
+    );
     const isMilestone = task.isMilestone;
     entities.push({
       id: activityUri(task.uid),
@@ -538,8 +549,14 @@ export function buildConstructXPlanningContext(
       "conx-cs:identifier": task.id,
       ...(task.outlineNumber ? { "conx-cs:hierarchyCode": task.outlineNumber } : {}),
       "conx-cs:name": task.name,
+      ...(task.description ? { "conx-cs:description": task.description } : {}),
+      "conx-cs:hasStatus": `https://www.construct-x.org/vocab/construction-schedule/activity-status#${activityStatus}`,
       ...(start ? { "conx-cs:plannedStart": start } : {}),
       ...(finish ? { "conx-cs:plannedFinish": finish } : {}),
+      ...(earliestStart ? { "conx-cs:earliestStart": earliestStart } : {}),
+      ...(earliestFinish ? { "conx-cs:earliestFinish": earliestFinish } : {}),
+      ...(latestStart ? { "conx-cs:latestStart": latestStart } : {}),
+      ...(latestFinish ? { "conx-cs:latestFinish": latestFinish } : {}),
       ...(parentUid && selection.includedTaskUids.has(parentUid)
         ? { "conx-cs:isSubActivityOf": activityUri(parentUid) }
         : {}),
@@ -563,6 +580,9 @@ export function buildConstructXPlanningContext(
         (!selection.primaryTaskUids.has(task.uid) && !selection.primaryTaskUids.has(predecessorUid))
       ) continue;
       const predecessor = taskByUid.get(predecessorUid)!;
+      const relationshipDetails = task.predecessorRelationships?.find(
+        (relationship) => relationship.predecessorUid === predecessorUid,
+      );
       const relationIdentifier = `PR-${safeSegment(predecessor.uid)}-${safeSegment(task.uid)}`;
       entities.push({
         id: `${baseUri}/precedence/${safeSegment(predecessor.uid)}-${safeSegment(task.uid)}`,
@@ -571,6 +591,14 @@ export function buildConstructXPlanningContext(
         "conx-cs:name": `${predecessor.id} vor ${task.id}`,
         "conx-cs:hasPredecessor": activityUri(predecessor.uid),
         "conx-cs:hasSuccessor": activityUri(task.uid),
+        ...(relationshipDetails?.relationshipType
+          ? {
+              "conx-cs:relationshipType": `https://www.construct-x.org/vocab/construction-schedule/precedence-relationship-type#${relationshipDetails.relationshipType}`,
+            }
+          : {}),
+        ...(relationshipDetails?.lag
+          ? { "conx-cs:lag": literal(relationshipDetails.lag, "xsd:duration") }
+          : {}),
       });
     }
   }

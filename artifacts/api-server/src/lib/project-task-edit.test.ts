@@ -26,12 +26,23 @@ const wbsNodes: BreakdownNode[] = [{ id: "wbs-old", name: "Alt", parentId: null 
 const lbsNodes: BreakdownNode[] = [];
 const edit = {
   name: "Neuer Vorgang",
+  description: "Zusätzliche Termininformationen",
+  activityStatus: "InProgress" as const,
   startDate: "2026-02-01",
   finishDate: "2026-02-03",
+  earliestStart: null,
+  earliestFinish: null,
+  latestStart: null,
+  latestFinish: null,
   durationDays: 2,
   percentComplete: 50,
   isMilestone: false,
   predecessorUids: ["unknown-task"],
+  predecessorRelationships: [{
+    predecessorUid: "unknown-task",
+    relationshipType: "FinishToStart" as const,
+    lag: null,
+  }],
   wbsNodeId: "wbs-new",
   lbsNodeId: null,
   gaebAllocations: [],
@@ -67,7 +78,7 @@ test("valid task edit returns its assignments and structures as one update", () 
     wbsNodes,
     lbsNodes,
     "task-a",
-    { ...edit, predecessorUids: [] },
+    { ...edit, predecessorUids: [], predecessorRelationships: [] },
   );
 
   assert.equal(result.ok, true);
