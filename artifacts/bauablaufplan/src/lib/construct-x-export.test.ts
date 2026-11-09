@@ -9,6 +9,7 @@ import type {
 } from "@workspace/api-client-react";
 import {
   buildConstructXPlanningContext,
+  type ConstructXEntity,
   getConstructXTaskSelection,
   normalizeConstructXBaseUri,
 } from "./construct-x-export.ts";
@@ -117,6 +118,10 @@ const gaebDocument: GaebDocument = {
   ],
 };
 
+function hasType(entity: ConstructXEntity, type: string): boolean {
+  return Array.isArray(entity.type) ? entity.type.includes(type) : entity.type === type;
+}
+
 test("selected task export includes predecessors and parent summaries, but not unrelated siblings", () => {
   const selection = getConstructXTaskSelection(tasks, ["selected"]);
   assert.deepEqual([...selection.primaryTaskUids], ["selected"]);
@@ -143,7 +148,7 @@ test("Construct-X export preserves task, dependency, progress, structure, and qu
     generatedAt: "2027-03-01T09:00:00.000Z",
   });
   const entities = context.content.entities;
-  const byType = (type: string) => entities.filter((entity) => entity.type === type);
+  const byType = (type: string) => entities.filter((entity) => hasType(entity, type));
   const activities = byType("conx-cs:Activity");
   const selectedActivity = activities.find((entity) => entity["conx-cs:identifier"] === "2.2");
   const summaryActivity = activities.find((entity) => entity["conx-cs:identifier"] === "2");
@@ -190,8 +195,8 @@ test("root-level LV positions use the direct-item branch of the GAEB profile", (
     baseUri: "https://data.example.org/project/campuslabor",
     generatedAt: "2027-03-01T09:00:00.000Z",
   });
-  const boq = context.content.entities.find((entity) => entity.type === "conx-gaeb:BillOfQuantities");
-  const item = context.content.entities.find((entity) => entity.type === "conx-gaeb:BoQItem");
+  const boq = context.content.entities.find((entity) => hasType(entity, "conx-gaeb:BillOfQuantities"));
+  const item = context.content.entities.find((entity) => hasType(entity, "conx-gaeb:BoQItem"));
   assert.ok(boq);
   assert.ok(item);
   assert.equal(boq["conx-gaeb:hasRootSection"], undefined);
@@ -228,7 +233,7 @@ test("the generated Planning Context passes the pinned official Construct-X SHAC
   assert.equal(valid.conforms, true, valid.issues.join("\n"));
 
   const invalidContext = structuredClone(context);
-  const schedule = invalidContext.content.entities.find((entity) => entity.type === "conx-cs:ConstructionSchedule");
+  const schedule = invalidContext.content.entities.find((entity) => hasType(entity, "conx-cs:ConstructionSchedule"));
   assert.ok(schedule);
   delete schedule["conx-cs:hasActivity"];
   const invalid = await validateConstructXPlanningContext(invalidContext, shapeSources);

@@ -101,7 +101,7 @@ function toRdfObject(value: unknown, predicateKey: string) {
   throw new Error(`Ein Wert von „${predicateKey}“ lässt sich nicht als RDF-Term abbilden.`);
 }
 
-function toDataset(context: ConstructXPlanningContext) {
+export function createConstructXRdfDataset(context: ConstructXPlanningContext) {
   const dataset = new Store();
   const rdfType = DataFactory.namedNode(`${PREFIXES.rdf}type`);
   for (const entity of context.content.entities) {
@@ -141,13 +141,89 @@ function getValidator(shapeSources: ConstructXValidationSources): Validator {
     if (!turtle.trim()) throw new Error(`Das SHACL-Profil „${profileName}“ ist leer.`);
     shapes.addQuads(parser.parse(turtle));
   }
-  const validator = new Validator(shapes, {
+  const normalizedShapes = separateNodeShapeSparqlConstraints(shapes);
+  const validator = new Validator(normalizedShapes, {
     factory: DataFactory,
     validations,
     targetResolvers,
   });
   validatorCache.set(shapeSources, validator);
   return validator;
+}
+
+function separateNodeShapeSparqlConstraints(shapes: Store): Store {
+  // Keep the upstream SHACL rules intact; normalize only the in-memory graph for
+  // shacl-engine/Comunica, which merges multiple sh:sparql clauses on one shape
+  // and cannot bind $this when it remains in GROUP BY and SELECT.
+  const shacl = "http://www.w3.org/ns/shacl#";
+  const rdfType = DataFactory.namedNode(`${PREFIXES.rdf}type`);
+  const nodeShape = DataFactory.namedNode(`${shacl}NodeShape`);
+  const sparqlPredicate = DataFactory.namedNode(`${shacl}sparql`);
+  const sharedPredicates = [
+    rdfType,
+    ...[
+      "targetClass",
+      "targetNode",
+      "targetSubjectsOf",
+      "targetObjectsOf",
+      "target",
+      "severity",
+      "message",
+      "deactivated",
+      "label",
+      "description",
+      "group",
+      "order",
+    ].map((localName) => DataFactory.namedNode(`${shacl}${localName}`)),
+  ];
+  const normalized = new Store([...shapes]);
+  const selectPredicate = DataFactory.namedNode(`${shacl}select`);
+  for (const select of normalized.getQuads(null, selectPredicate, null, null)) {
+    if (select.object.termType !== "Literal") continue;
+    const originalQuery = select.object.value;
+    let remainingGroupVariables = "";
+    const queryWithoutBoundFocusGroup = originalQuery.replace(
+      /^\s*GROUP\s+BY\s+\$this(?:\s+(.+?))?\s*$/gim,
+      (_line, remaining: string | undefined) => {
+        remainingGroupVariables = remaining?.trim() ?? "";
+        return remainingGroupVariables ? `GROUP BY ${remainingGroupVariables}` : "";
+      },
+    );
+    const query = queryWithoutBoundFocusGroup === originalQuery
+      ? originalQuery
+      : queryWithoutBoundFocusGroup.replace(
+        /(\bSELECT\s+)\$this(?=\s+WHERE\b)/i,
+        (_projection, selectKeyword: string) =>
+          `${selectKeyword}${remainingGroupVariables || "*"}`,
+      );
+    if (query !== select.object.value) {
+      normalized.removeQuad(select);
+      normalized.addQuad(select.subject, selectPredicate, DataFactory.literal(query), select.graph);
+    }
+  }
+  const subjects = new Map(
+    shapes.getQuads(null, sparqlPredicate, null, null)
+      .map((quad) => [quad.subject.value, quad.subject]),
+  );
+
+  for (const shape of subjects.values()) {
+    if (shapes.countQuads(shape, rdfType, nodeShape, null) === 0) continue;
+    const constraints = normalized.getQuads(shape, sparqlPredicate, null, null);
+    if (constraints.length < 2) continue;
+
+    for (const constraint of constraints) normalized.removeQuad(constraint);
+    for (const constraint of constraints) {
+      const independentShape = DataFactory.blankNode();
+      for (const predicate of sharedPredicates) {
+        for (const metadata of normalized.getQuads(shape, predicate, null, null)) {
+          normalized.addQuad(independentShape, metadata.predicate, metadata.object, metadata.graph);
+        }
+      }
+      normalized.addQuad(independentShape, rdfType, nodeShape);
+      normalized.addQuad(independentShape, sparqlPredicate, constraint.object, constraint.graph);
+    }
+  }
+  return normalized;
 }
 
 export async function validateConstructXPlanningContext(
@@ -158,7 +234,7 @@ export async function validateConstructXPlanningContext(
     throw new Error("Die offiziellen Construct-X-SHACL-Profile konnten nicht geladen werden.");
   }
   const validator = getValidator(shapeSources);
-  const report = await validator.validate({ dataset: toDataset(context) });
+  const report = await validator.validate({ dataset: createConstructXRdfDataset(context) });
   return {
     conforms: report.conforms,
     issues: report.results.slice(0, 8).map(describeIssue),

@@ -105,7 +105,7 @@ export function ConstructXExportDialog({
         const visibleIssues = validation.issues.map((issue) => `• ${issue}`).join("\n");
         const hiddenIssueCount = validation.totalIssues - validation.issues.length;
         setError(
-          `Der Export erfüllt die offiziellen Construct-X-SHACL-Profile nicht (${validation.totalIssues} ${validation.totalIssues === 1 ? "Fehler" : "Fehler"}). Der Download wurde gestoppt.\n${visibleIssues}${hiddenIssueCount > 0 ? `\n• … und ${hiddenIssueCount} weitere` : ""}`,
+          `Der Export erfüllt die offiziellen Construct-X-SHACL-Profile nicht (${validation.totalIssues} ${validation.totalIssues === 1 ? "SHACL-Verstoß" : "SHACL-Verstöße"}). Der Download wurde gestoppt.\n${visibleIssues}${hiddenIssueCount > 0 ? `\n• … und ${hiddenIssueCount} weitere` : ""}`,
         );
         return;
       }
@@ -222,6 +222,7 @@ export function ConstructXExportDialog({
                   ? `Zusätzlich ${selection.contextTaskUids.size} Kontextvorgänge (Vorgänger und Sammelvorgänge).`
                   : "Zusätzliche Vorgänger oder Sammelvorgänge werden automatisch ergänzt."}
               </span>
+              <span>Vor dem Download werden die offiziellen Construct-X-Core- und Verknüpfungsprofile per SHACL geprüft.</span>
               <span>PSP-/LBS-Pfade, Fortschrittsstand und zugeordnete LV-Mengensplits werden übernommen.</span>
               <span>Der Ausführungsstand wird aus dem Fortschritt abgeleitet: 0 % = geplant, 1–99 % = angefangen, 100 % = beendet.</span>
               <span>Dauer in Arbeitstagen ist in den verwendeten Ontologien nicht definiert und wird nicht ergänzt.</span>

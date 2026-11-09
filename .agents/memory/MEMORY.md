@@ -3,3 +3,4 @@
 - [GAEB-LV-Anzeige](gaeb-lv-display.md) — Offizielle BVBS-X83-Prüfdaten enthalten doppelte Ordnungszahlen; im LV erhalten sie Warnungen statt Importblockaden.
 - [Mengensplit-Zuordnung](task-editor-gaeb-quantity.md) — Im Vorgangseditor sind zugeordnete Mengen nicht manuell änderbar; LV-Splitzuordnung bleibt erhalten.
 - [Construct-X-Exportmodell](construct-x-export-model.md) — LV-Mengensplits werden im Export je Vorgang als eigene, mengengetreue Zuordnung modelliert.
+- [Construct-X-SHACL-Prüfung](construct-x-shacl-validation.md) — Offizielle Profile mit mehreren SPARQL-Regeln brauchen eine semantikerhaltende Normalisierung für shacl-engine/Comunica.
