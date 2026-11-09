@@ -20,7 +20,6 @@ import {
   buildConstructXPlanningContext,
   constructXExportFileName,
   defaultConstructXBaseUri,
-  getConstructXTaskSelection,
 } from "@/lib/construct-x-export";
 
 export function ConstructXExportDialog({
@@ -44,14 +43,6 @@ export function ConstructXExportDialog({
   const [includeSuccessors, setIncludeSuccessors] = useState(false);
   const [error, setError] = useState("");
   const [isValidating, setIsValidating] = useState(false);
-  const selection = useMemo(
-    () => getConstructXTaskSelection(
-      tasks,
-      selectedTaskUids.size === 0 ? tasks.map((task) => task.uid) : selectedTaskUids,
-      { includePredecessors, includeSuccessors },
-    ),
-    [tasks, selectedTaskUids, includePredecessors, includeSuccessors],
-  );
   const preview = useMemo(() => {
     try {
       const data = buildConstructXPlanningContext({
@@ -199,43 +190,7 @@ export function ConstructXExportDialog({
                 <small>Direkte Nachfolger der markierten Vorgänge als Kontext exportieren.</small>
               </span>
             </label>
-            {selectedTaskUids.size === 0 && (
-              <p>Ohne Markierung wird der vollständige Plan mit allen gespeicherten Beziehungen exportiert.</p>
-            )}
           </fieldset>
-
-          <div className="construct-x-export-summary" role="status" data-testid="construct-x-export-summary">
-            <b>
-              {selectedTaskUids.size === 0
-                ? `Keine Vorgänge markiert – der gesamte Plan mit ${tasks.length} Vorgängen wird exportiert.`
-                : `${selectedTaskUids.size} ${selectedTaskUids.size === 1 ? "Vorgang" : "Vorgänge"} für den Export markiert.`}
-            </b>
-            {selectedTaskUids.size > 0 && selection.primaryTaskUids.size > selectedTaskUids.size && (
-              <span>{selection.primaryTaskUids.size - selectedTaskUids.size} Untervorgänge ausgewählter Sammelvorgänge werden mit exportiert.</span>
-            )}
-            {selection.contextTaskUids.size > 0 ? (
-              <span>
-                Zusätzlich {selection.contextTaskUids.size} Vorgänge als Kontext:
-                {" "}{selection.predecessorContextTaskUids.size} Vorgänger und
-                {" "}{selection.successorContextTaskUids.size} Nachfolger.
-                {selection.predecessorContextTaskUids.size + selection.successorContextTaskUids.size
-                  > selection.contextTaskUids.size
-                  ? " Überschneidungen werden nur einmal exportiert."
-                  : ""}
-              </span>
-            ) : selectedTaskUids.size > 0 ? (
-              <span>
-                {includePredecessors || includeSuccessors
-                  ? "Für diese Auswahl sind keine passenden zusätzlichen Vorgänger oder Nachfolger hinterlegt."
-                  : "Es werden nur die markierten Vorgänge exportiert; Vorgänger und Nachfolger bleiben ausgeschlossen."}
-              </span>
-            ) : null}
-            <span>Vor dem Download werden die offiziellen Construct-X-Core- und Verknüpfungsprofile per SHACL geprüft.</span>
-            <span>PSP-/LBS-Pfade, Fortschrittsstand und zugeordnete LV-Mengensplits werden übernommen.</span>
-            <span>Der Ausführungsstand wird aus dem Fortschritt abgeleitet: 0 % = geplant, 1–99 % = angefangen, 100 % = beendet.</span>
-            <span>Dauer in Arbeitstagen ist in den verwendeten Ontologien nicht definiert und wird nicht ergänzt.</span>
-            {!gaebDocument && <span>Für dieses Projekt ist kein Leistungsverzeichnis hinterlegt.</span>}
-          </div>
 
           {preview.source
             ? <ConstructXJsonPreview source={preview.source}/>

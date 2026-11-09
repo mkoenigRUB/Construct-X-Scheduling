@@ -369,9 +369,9 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the Construct-X export dialog",
     );
     assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-export-summary"]').textContent.includes('1 Vorgang für den Export markiert')`),
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-export-summary"]') === null`),
       true,
-      "the export dialog should reflect the Gantt selection",
+      "the informational selection summary should be omitted",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview"]') !== null`),
@@ -434,8 +434,8 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-a"]').click()`);
     await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="construct-x-export-summary"]').textContent.includes('gesamte Plan')`,
-      "the all-plan export status",
+      `document.querySelector('[data-testid="construct-x-context-options"]').disabled`,
+      "dependency options disabled for an all-plan export",
     );
     await evaluate(`window.__lastExportBlob = null; document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
     await waitForBrowser(`window.__lastExportBlob !== null`, "the complete schedule JSON");
@@ -462,7 +462,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     );
     await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="construct-x-export-summary"]').textContent.includes('1 Vorgang für den Export markiert')`,
+      `document.querySelector('[data-testid="construct-x-export-summary"]') === null && !document.querySelector('[data-testid="construct-x-context-options"]').disabled`,
       "the network selection in the export dialog",
     );
     await evaluate(`document.querySelector('[data-testid="button-cancel-construct-x-export"]').click()`);
