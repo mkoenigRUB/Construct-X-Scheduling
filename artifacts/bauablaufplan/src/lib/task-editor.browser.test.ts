@@ -373,6 +373,18 @@ test("Task editor saves changes and shows them again after a full page reload", 
       true,
       "the export dialog should reflect the Gantt selection",
     );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview"]') !== null`),
+      true,
+      "the export dialog should show the structured JSON preview before download",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`(() => { const code = document.querySelector('[data-testid="construct-x-json-preview-code"]'); return Boolean(code && code.textContent.includes('"content"') && code.querySelector('.json-token-key') && code.querySelector('.json-token-string')); })()`),
+      true,
+      "the JSON tab should show the generated content with syntax highlighting",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-json-preview-structure"]').click()`);
     await evaluate(`document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
     await waitForBrowser(`window.__lastExportBlob !== null`, "the downloaded Construct-X JSON");
     const exportedFile = await evaluate<{ fileName: string; identifier: string; taskIdentifiers: string[] }>(

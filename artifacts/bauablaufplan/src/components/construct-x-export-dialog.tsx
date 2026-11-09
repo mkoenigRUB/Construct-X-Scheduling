@@ -7,6 +7,7 @@ import type {
 } from "@workspace/api-client-react";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConstructXJsonPreview } from "@/components/construct-x-json-preview";
 import {
   Dialog,
   DialogContent,
@@ -48,10 +49,7 @@ export function ConstructXExportDialog({
     ),
     [tasks, selectedTaskUids],
   );
-
-  const download = async () => {
-    setIsValidating(true);
-    setError("");
+  const preview = useMemo(() => {
     try {
       const data = buildConstructXPlanningContext({
         project,
@@ -62,11 +60,29 @@ export function ConstructXExportDialog({
         selectedTaskUids,
         baseUri,
       });
+      return { data, source: `${JSON.stringify(data, null, 2)}\n`, error: "" };
+    } catch (cause) {
+      return {
+        data: null,
+        source: "",
+        error: cause instanceof Error ? cause.message : "Die JSON-Vorschau konnte nicht erstellt werden.",
+      };
+    }
+  }, [project, tasks, wbsNodes, lbsNodes, gaebDocument, selectedTaskUids, baseUri]);
+
+  const download = async () => {
+    if (!preview.data) {
+      setError(preview.error || "Die JSON-Vorschau konnte nicht erstellt werden.");
+      return;
+    }
+    setIsValidating(true);
+    setError("");
+    try {
       const [{ validateConstructXPlanningContext }, { constructXShapeSources }] = await Promise.all([
         import("@/lib/construct-x-validation"),
         import("@/lib/construct-x-shape-sources"),
       ]);
-      const validation = await validateConstructXPlanningContext(data, constructXShapeSources);
+      const validation = await validateConstructXPlanningContext(preview.data, constructXShapeSources);
       if (!validation.conforms) {
         const visibleIssues = validation.issues.map((issue) => `• ${issue}`).join("\n");
         const hiddenIssueCount = validation.totalIssues - validation.issues.length;
@@ -75,7 +91,7 @@ export function ConstructXExportDialog({
         );
         return;
       }
-      const blob = new Blob([`${JSON.stringify(data, null, 2)}\n`], {
+      const blob = new Blob([preview.source], {
         type: "application/json;charset=utf-8",
       });
       const url = URL.createObjectURL(blob);
@@ -160,6 +176,9 @@ export function ConstructXExportDialog({
             {!gaebDocument && <span>Für dieses Projekt ist kein Leistungsverzeichnis hinterlegt.</span>}
           </div>
 
+          {preview.source
+            ? <ConstructXJsonPreview source={preview.source}/>
+            : <div className="construct-x-export-error" role="alert" data-testid="construct-x-preview-error">{preview.error}</div>}
           {error && <div className="construct-x-export-error" role="alert" data-testid="construct-x-export-error" style={{ whiteSpace: "pre-line" }}>{error}</div>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel-construct-x-export">
@@ -168,7 +187,7 @@ export function ConstructXExportDialog({
             <Button
               type="button"
               onClick={download}
-              disabled={tasks.length === 0 || isValidating}
+              disabled={tasks.length === 0 || isValidating || !preview.data}
               data-testid="button-download-construct-x-json"
             >
               {isValidating ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
