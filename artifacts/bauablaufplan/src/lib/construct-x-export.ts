@@ -27,6 +27,13 @@ export type ConstructXTaskSelection = {
   primaryTaskUids: Set<string>;
   includedTaskUids: Set<string>;
   contextTaskUids: Set<string>;
+  predecessorContextTaskUids: Set<string>;
+  successorContextTaskUids: Set<string>;
+};
+
+export type ConstructXDependencyOptions = {
+  includePredecessors?: boolean;
+  includeSuccessors?: boolean;
 };
 
 export type ConstructXExportInput = {
@@ -37,6 +44,7 @@ export type ConstructXExportInput = {
   gaebDocument: GaebDocument | null;
   selectedTaskUids: Iterable<string>;
   baseUri: string;
+  dependencyOptions?: ConstructXDependencyOptions;
   generatedAt?: string;
 };
 
@@ -104,42 +112,47 @@ function getTaskParents(tasks: ScheduleTask[]): Map<string, string> {
 export function getConstructXTaskSelection(
   tasks: ScheduleTask[],
   selectedTaskUids: Iterable<string>,
+  dependencyOptions: ConstructXDependencyOptions = {},
 ): ConstructXTaskSelection {
   const taskByUid = new Map(tasks.map((task) => [task.uid, task]));
   const selected = new Set([...selectedTaskUids].filter((uid) => taskByUid.has(uid)));
   const primary = new Set(selected);
-  const included = new Set<string>();
-  const parentByUid = getTaskParents(tasks);
-  const queue: string[] = [];
-  const add = (uid: string | undefined) => {
-    if (!uid || !taskByUid.has(uid) || included.has(uid)) return;
-    included.add(uid);
-    queue.push(uid);
-  };
-
   for (const uid of selected) {
     const task = taskByUid.get(uid)!;
-    add(uid);
     if (!task.isSummary) continue;
     const taskIndex = tasks.findIndex((candidate) => candidate.uid === uid);
     for (let index = taskIndex + 1; index < tasks.length; index += 1) {
       const child = tasks[index];
       if (Math.max(1, child.outlineLevel) <= Math.max(1, task.outlineLevel)) break;
       primary.add(child.uid);
-      add(child.uid);
     }
   }
 
-  for (let index = 0; index < queue.length; index += 1) {
-    const task = taskByUid.get(queue[index]);
-    if (!task) continue;
-    for (const predecessorUid of task.predecessorUids) add(predecessorUid);
-    add(parentByUid.get(task.uid));
+  const predecessorContext = new Set<string>();
+  const successorContext = new Set<string>();
+  if (dependencyOptions.includePredecessors) {
+    for (const uid of primary) {
+      for (const predecessorUid of taskByUid.get(uid)?.predecessorUids ?? []) {
+        if (taskByUid.has(predecessorUid) && !primary.has(predecessorUid)) {
+          predecessorContext.add(predecessorUid);
+        }
+      }
+    }
+  }
+  if (dependencyOptions.includeSuccessors) {
+    for (const task of tasks) {
+      if (
+        !primary.has(task.uid) &&
+        task.predecessorUids.some((predecessorUid) => primary.has(predecessorUid))
+      ) {
+        successorContext.add(task.uid);
+      }
+    }
   }
 
-  const orderedIncluded = new Set(tasks
-    .filter((task) => included.has(task.uid))
-    .map((task) => task.uid));
+  const context = new Set([...predecessorContext, ...successorContext]);
+  const included = new Set([...primary, ...context]);
+  const orderedIncluded = new Set(tasks.filter((task) => included.has(task.uid)).map((task) => task.uid));
   const orderedPrimary = new Set(tasks
     .filter((task) => primary.has(task.uid))
     .map((task) => task.uid));
@@ -147,6 +160,12 @@ export function getConstructXTaskSelection(
     primaryTaskUids: orderedPrimary,
     includedTaskUids: orderedIncluded,
     contextTaskUids: new Set([...orderedIncluded].filter((uid) => !orderedPrimary.has(uid))),
+    predecessorContextTaskUids: new Set(
+      tasks.filter((task) => predecessorContext.has(task.uid)).map((task) => task.uid),
+    ),
+    successorContextTaskUids: new Set(
+      tasks.filter((task) => successorContext.has(task.uid)).map((task) => task.uid),
+    ),
   };
 }
 
@@ -456,6 +475,7 @@ export function buildConstructXPlanningContext(
   const selection = getConstructXTaskSelection(
     input.tasks,
     requestedTaskUids.length > 0 ? requestedTaskUids : input.tasks.map((task) => task.uid),
+    input.dependencyOptions,
   );
   if (selection.primaryTaskUids.size === 0) {
     throw new Error("Wählen Sie mindestens einen Vorgang für den Export aus.");
@@ -537,7 +557,11 @@ export function buildConstructXPlanningContext(
 
   for (const task of includedTasks) {
     for (const predecessorUid of task.predecessorUids) {
-      if (!selection.includedTaskUids.has(predecessorUid) || !taskByUid.has(predecessorUid)) continue;
+      if (
+        !selection.includedTaskUids.has(predecessorUid) ||
+        !taskByUid.has(predecessorUid) ||
+        (!selection.primaryTaskUids.has(task.uid) && !selection.primaryTaskUids.has(predecessorUid))
+      ) continue;
       const predecessor = taskByUid.get(predecessorUid)!;
       const relationIdentifier = `PR-${safeSegment(predecessor.uid)}-${safeSegment(task.uid)}`;
       entities.push({

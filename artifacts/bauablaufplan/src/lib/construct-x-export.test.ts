@@ -63,7 +63,7 @@ const tasks = [
     predecessorUids: ["pred"],
     gaebAllocations: [{ splitId: "split-1", quantity: 180 }],
   }),
-  task("sibling", "2.3", "Sockelleisten", 2),
+  task("sibling", "2.3", "Sockelleisten", 2, { predecessorUids: ["selected"] }),
 ];
 
 const wbsNodes: BreakdownNode[] = [
@@ -139,14 +139,40 @@ async function loadOfficialConstructXProfiles() {
   ])));
 }
 
-test("selected task export includes predecessors and parent summaries, but not unrelated siblings", () => {
+test("selected task export can be refined with direct predecessors and successors", () => {
   const selection = getConstructXTaskSelection(tasks, ["selected"]);
   assert.deepEqual([...selection.primaryTaskUids], ["selected"]);
-  assert.deepEqual([...selection.includedTaskUids], ["group", "pred", "selected"]);
-  assert.deepEqual([...selection.contextTaskUids], ["group", "pred"]);
+  assert.deepEqual([...selection.includedTaskUids], ["selected"]);
+  assert.deepEqual([...selection.contextTaskUids], []);
+
+  const withPredecessors = getConstructXTaskSelection(
+    tasks,
+    ["selected"],
+    { includePredecessors: true },
+  );
+  assert.deepEqual([...withPredecessors.includedTaskUids], ["pred", "selected"]);
+  assert.deepEqual([...withPredecessors.predecessorContextTaskUids], ["pred"]);
+  assert.deepEqual([...withPredecessors.successorContextTaskUids], []);
+
+  const withSuccessors = getConstructXTaskSelection(
+    tasks,
+    ["selected"],
+    { includeSuccessors: true },
+  );
+  assert.deepEqual([...withSuccessors.includedTaskUids], ["selected", "sibling"]);
+  assert.deepEqual([...withSuccessors.predecessorContextTaskUids], []);
+  assert.deepEqual([...withSuccessors.successorContextTaskUids], ["sibling"]);
+
+  const withBoth = getConstructXTaskSelection(
+    tasks,
+    ["selected"],
+    { includePredecessors: true, includeSuccessors: true },
+  );
+  assert.deepEqual([...withBoth.includedTaskUids], ["pred", "selected", "sibling"]);
+  assert.deepEqual([...withBoth.contextTaskUids], ["pred", "sibling"]);
 });
 
-test("selecting a summary includes its descendants and their predecessor context", () => {
+test("selecting a summary includes its descendants without adding unselected context", () => {
   const selection = getConstructXTaskSelection(tasks, ["group"]);
   assert.deepEqual([...selection.primaryTaskUids], ["group", "pred", "selected", "sibling"]);
   assert.deepEqual([...selection.includedTaskUids], ["group", "pred", "selected", "sibling"]);
@@ -171,7 +197,7 @@ test("an empty selection exports the complete schedule", () => {
   );
 });
 
-test("Construct-X export preserves task, dependency, progress, structure, and quantity links", () => {
+test("Construct-X export preserves selected task data and explicitly requested dependency context", () => {
   const context = buildConstructXPlanningContext({
     project,
     tasks,
@@ -179,6 +205,7 @@ test("Construct-X export preserves task, dependency, progress, structure, and qu
     lbsNodes,
     gaebDocument,
     selectedTaskUids: ["selected"],
+    dependencyOptions: { includePredecessors: true },
     baseUri: "https://data.example.org/project/campuslabor",
     generatedAt: "2027-03-01T09:00:00.000Z",
   });
@@ -194,12 +221,9 @@ test("Construct-X export preserves task, dependency, progress, structure, and qu
     .find((entity) => entity["conx-sprl:reportsOnActivity"] === selectedActivity?.id);
 
   assert.equal(context.semanticModel.type, "PlanningContext");
-  assert.equal(activities.length, 3, "selected task, predecessor, and parent summary should be present");
+  assert.equal(activities.length, 2, "selected task and explicitly requested predecessor should be present");
   assert.ok(selectedActivity);
-  assert.deepEqual(summaryActivity?.["conx-cs:hasSubActivity"], [
-    "https://data.example.org/project/campuslabor/activity/pred",
-    "https://data.example.org/project/campuslabor/activity/selected",
-  ]);
+  assert.equal(summaryActivity, undefined, "unselected parent summaries should not be added implicitly");
   assert.equal(selectedActivity["conx-cs:plannedStart"] && (selectedActivity["conx-cs:plannedStart"] as { value: string }).value, "2027-03-08T00:00:00");
   assert.equal(selectedActivity["conx-sbl:isClassifiedByWBSNode"], "https://data.example.org/project/campuslabor/breakdown/wbs/node/wbs-floor");
   assert.equal(predecessor["conx-cs:hasPredecessor"], "https://data.example.org/project/campuslabor/activity/pred");
@@ -213,6 +237,32 @@ test("Construct-X export preserves task, dependency, progress, structure, and qu
   assert.equal(entities.some((entity) => entity["conx-bs:identifier"] === "wbs-root"), true);
   assert.equal(entities.some((entity) => entity["conx-bs:identifier"] === "lbs-root"), true);
   assert.equal(activities.some((entity) => entity["conx-cs:identifier"] === "2.3"), false);
+});
+
+test("selected successors are included as one-hop context with their relationship", () => {
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    dependencyOptions: { includeSuccessors: true },
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const entities = context.content.entities;
+  const activities = entities.filter((entity) => hasType(entity, "conx-cs:Activity"));
+  const relationships = entities.filter((entity) => hasType(entity, "conx-cs:PrecedenceRelationship"));
+
+  assert.deepEqual(
+    activities.map((activity) => activity["conx-cs:identifier"]),
+    ["2.2", "2.3"],
+    "only the selected activity and its direct successor should be included",
+  );
+  assert.equal(relationships.length, 1);
+  assert.equal(relationships[0]["conx-cs:hasPredecessor"], "https://data.example.org/project/campuslabor/activity/selected");
+  assert.equal(relationships[0]["conx-cs:hasSuccessor"], "https://data.example.org/project/campuslabor/activity/sibling");
 });
 
 test("root-level LV positions use the direct-item branch of the GAEB profile", async () => {

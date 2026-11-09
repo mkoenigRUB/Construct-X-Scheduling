@@ -85,7 +85,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     },
     tasks: [
       task("a", "Montage", 1),
-      task("b", "Abnahme", 1),
+      { ...task("b", "Abnahme", 1), predecessorUids: ["a"] },
       task("group", "Gebäudeausbau", 1, true),
       task("c", "Boden vorbereiten", 2),
       task("d", "Boden einbauen", 2),
@@ -378,6 +378,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
       true,
       "the export dialog should show the structured JSON preview before download",
     );
+    assert.equal(
+      await evaluate<boolean>(`!document.querySelector('[data-testid="checkbox-include-predecessors"]').checked && !document.querySelector('[data-testid="checkbox-include-successors"]').checked`),
+      true,
+      "dependency context should be explicitly disabled by default",
+    );
     await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
     assert.equal(
       await evaluate<boolean>(`(() => { const code = document.querySelector('[data-testid="construct-x-json-preview-code"]'); return Boolean(code && code.textContent.includes('"content"') && code.querySelector('.json-token-key') && code.querySelector('.json-token-string')); })()`),
@@ -387,22 +392,44 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await evaluate(`document.querySelector('[data-testid="button-json-preview-structure"]').click()`);
     await evaluate(`document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
     await waitForBrowser(`window.__lastExportBlob !== null`, "the downloaded Construct-X JSON");
-    const exportedFile = await evaluate<{ fileName: string; identifier: string; taskIdentifiers: string[] }>(
+    const exportedFile = await evaluate<{ fileName: string; identifier: string; taskIdentifiers: string[]; relationshipCount: number }>(
       `window.__lastExportBlob.text().then(text => {
         const json = JSON.parse(text);
         return {
           fileName: window.__lastExportName,
           identifier: json.identifier,
           taskIdentifiers: json.content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+          relationshipCount: json.content.entities.filter(entity => entity.type === "conx-cs:PrecedenceRelationship").length,
         };
       })`,
     );
     assert.equal(exportedFile.fileName, "construct-x-ui-testprojekt.json");
     assert.deepEqual(exportedFile.taskIdentifiers, ["a"], "the exported file should contain the selected task");
+    assert.equal(exportedFile.relationshipCount, 0, "unselected dependencies should stay out of the JSON");
     assert.ok(exportedFile.identifier.startsWith("PCS-"));
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
       "the closed Construct-X export dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-construct-x-export"]') !== null`,
+      "the export dialog for dependency refinement",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-include-successors"]').click()`);
+    await evaluate(`window.__lastExportBlob = null; document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
+    await waitForBrowser(`window.__lastExportBlob !== null`, "the successor-enriched Construct-X JSON");
+    const successorExport = await evaluate<{ taskIdentifiers: string[]; relationshipCount: number }>(
+      `window.__lastExportBlob.text().then(text => ({
+        taskIdentifiers: JSON.parse(text).content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+        relationshipCount: JSON.parse(text).content.entities.filter(entity => entity.type === "conx-cs:PrecedenceRelationship").length,
+      }))`,
+    );
+    assert.deepEqual(successorExport.taskIdentifiers, ["a", "b"]);
+    assert.equal(successorExport.relationshipCount, 1, "the selected task and its chosen successor should be connected");
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
+      "the closed successor-enriched export dialog",
     );
     await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-a"]').click()`);
     await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);

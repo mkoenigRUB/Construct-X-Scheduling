@@ -556,6 +556,15 @@ tbody tr:hover { background: #f7fafc; }
 .construct-x-uri-field p { color: #718592; font-size: 9px; line-height: 1.45; margin: 0; }
 .construct-x-export-summary { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #e0eaf0; border-radius: 3px; background: #f7fafc; color: #627988; font-size: 9px; line-height: 1.45; }
 .construct-x-export-summary b { color: #284b62; font-size: 10px; }
+.construct-x-context-options { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #dce7ed; border-radius: 4px; }
+.construct-x-context-options legend { padding: 0 4px; color: #365b72; font-size: 10px; font-weight: 700; }
+.construct-x-context-options label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; color: #38566a; cursor: pointer; }
+.construct-x-context-options input { flex: 0 0 auto; width: 14px; height: 14px; margin: 2px 0 0; accent-color: #07517c; }
+.construct-x-context-options label > span { display: grid; gap: 2px; min-width: 0; }
+.construct-x-context-options label b { font-size: 10px; }
+.construct-x-context-options label small, .construct-x-context-options > p { margin: 0; color: #718592; font-size: 9px; line-height: 1.4; }
+.construct-x-context-options:disabled { opacity: .72; }
+.construct-x-context-options:disabled label { cursor: not-allowed; }
 .construct-x-export-error { padding: 9px 11px; border: 1px solid #efcfca; border-radius: 3px; background: #fff8f7; color: #873930; font-size: 10px; line-height: 1.45; }
 .construct-x-json-preview { display: grid; gap: 7px; min-height: 0; }
 .construct-x-json-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
