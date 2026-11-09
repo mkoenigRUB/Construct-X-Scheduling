@@ -72,9 +72,16 @@ function Shell({ children }: { children: ReactNode }) {
     </aside>
     {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Navigation schließen"/>}
     <div className="main-column">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Construct-X <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div></header>
       <main className="page-content">{children}</main>
-      <footer className="page-footer"><span>Ruhr-Universität Bochum</span><span>Computing in Engineering <i>·</i> Terminkoordination</span></footer>
+      <footer className="page-footer">
+        <span className="footer-brand">Construct-X</span>
+        <nav className="footer-links" aria-label="Rechtliche Informationen und Kontakt">
+          <a href="https://www.ruhr-uni-bochum.de/de/impressum" target="_blank" rel="noopener noreferrer">Impressum</a>
+          <a href="https://www.ruhr-uni-bochum.de/de/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>
+          <a href="https://www.inf.bi.ruhr-uni-bochum.de/iib/kontakt/index.html.de" target="_blank" rel="noopener noreferrer">Kontakt</a>
+        </nav>
+      </footer>
     </div>
   </div>;
 }
