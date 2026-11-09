@@ -351,12 +351,22 @@ test("Task editor saves changes and shows them again after a full page reload", 
       true,
       "the project schedule should offer the Construct-X JSON exporter",
     );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-a"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="dialog-task-editor"]') === null`),
+      true,
+      "selecting a Gantt checkbox should not open the task editor",
+    );
     await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-construct-x-export"]') !== null`,
-      "the Construct-X task selection dialog",
+      "the Construct-X export dialog",
     );
-    await evaluate(`document.querySelector('[data-testid="checkbox-export-task-a"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-export-summary"]').textContent.includes('1 Vorgang für den Export markiert')`),
+      true,
+      "the export dialog should reflect the Gantt selection",
+    );
     await evaluate(`document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
     await waitForBrowser(`window.__lastExportBlob !== null`, "the downloaded Construct-X JSON");
     const exportedFile = await evaluate<{ fileName: string; identifier: string; taskIdentifiers: string[] }>(
@@ -372,6 +382,50 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(exportedFile.fileName, "construct-x-ui-testprojekt.json");
     assert.deepEqual(exportedFile.taskIdentifiers, ["a"], "the exported file should contain the selected task");
     assert.ok(exportedFile.identifier.startsWith("PCS-"));
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
+      "the closed Construct-X export dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-a"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="construct-x-export-summary"]').textContent.includes('gesamte Plan')`,
+      "the all-plan export status",
+    );
+    await evaluate(`window.__lastExportBlob = null; document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
+    await waitForBrowser(`window.__lastExportBlob !== null`, "the complete schedule JSON");
+    const completeExport = await evaluate<{ taskIdentifiers: string[] }>(
+      `window.__lastExportBlob.text().then(text => ({
+        taskIdentifiers: JSON.parse(text).content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+      }))`,
+    );
+    assert.deepEqual(completeExport.taskIdentifiers, ["a", "b"], "an empty selection should export the complete plan");
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
+      "the closed all-plan export dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-view-network"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="checkbox-export-network-b"]') !== null`,
+      "the network plan selection checkbox",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-network-b"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="checkbox-export-network-b"]').checked && document.querySelector('[data-testid="dialog-task-editor"]') === null`),
+      true,
+      "selecting a network checkbox should update export selection without opening the task editor",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="construct-x-export-summary"]').textContent.includes('1 Vorgang für den Export markiert')`,
+      "the network selection in the export dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-cancel-construct-x-export"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
+      "the cancelled network selection dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-view-gantt"]').click()`);
     assert.equal(
       await evaluate<boolean>(`(() => { const schedule = document.querySelector(".schedule-section"); const structures = document.querySelector(".structure-columns"); return Boolean(schedule && structures && (schedule.compareDocumentPosition(structures) & Node.DOCUMENT_POSITION_FOLLOWING)); })()`),
       true,

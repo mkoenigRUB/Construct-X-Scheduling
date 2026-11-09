@@ -153,6 +153,24 @@ test("selecting a summary includes its descendants and their predecessor context
   assert.equal(selection.contextTaskUids.size, 0);
 });
 
+test("an empty selection exports the complete schedule", () => {
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: [],
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const activities = context.content.entities.filter((entity) => hasType(entity, "conx-cs:Activity"));
+  assert.deepEqual(
+    activities.map((activity) => activity["conx-cs:identifier"]),
+    tasks.map((entry) => entry.id),
+  );
+});
+
 test("Construct-X export preserves task, dependency, progress, structure, and quantity links", () => {
   const context = buildConstructXPlanningContext({
     project,

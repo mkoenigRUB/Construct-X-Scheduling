@@ -452,7 +452,11 @@ export function buildConstructXPlanningContext(
     throw new Error("Der Exportzeitpunkt ist ungültig.");
   }
   const generatedAtIso = new Date(generatedAt).toISOString();
-  const selection = getConstructXTaskSelection(input.tasks, input.selectedTaskUids);
+  const requestedTaskUids = [...input.selectedTaskUids];
+  const selection = getConstructXTaskSelection(
+    input.tasks,
+    requestedTaskUids.length > 0 ? requestedTaskUids : input.tasks.map((task) => task.uid),
+  );
   if (selection.primaryTaskUids.size === 0) {
     throw new Error("Wählen Sie mindestens einen Vorgang für den Export aus.");
   }

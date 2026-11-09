@@ -217,7 +217,15 @@ function ProjectsPage() {
   </>;
 }
 
-function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter }: { tasks: ScheduleTask[]; onEditTask: (task: ScheduleTask) => void; structureFilter: StructureTaskFilter | null; onClearStructureFilter: () => void }) {
+function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, selectedExportTaskUids, onToggleExportTask, onClearExportSelection }: {
+  tasks: ScheduleTask[];
+  onEditTask: (task: ScheduleTask) => void;
+  structureFilter: StructureTaskFilter | null;
+  onClearStructureFilter: () => void;
+  selectedExportTaskUids: Set<string>;
+  onToggleExportTask: (uid: string) => void;
+  onClearExportSelection: () => void;
+}) {
   const [view, setView] = useState<'gantt' | 'network'>('gantt');
   const [ganttScale, setGanttScale] = useState<GanttScale>('month');
   const [showDependencies, setShowDependencies] = useState(false);
@@ -311,10 +319,16 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter }
             <span>Beziehungen</span>
           </label>}
         </div>
-        {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
-          <span><b>{structureFilterSourceName(structureFilter.kind)}:</b> {structureFilter.label || 'Strukturpunkt'} <i>·</i> {structureFilter.matchTaskUids.size} Treffer</span>
-          <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
-        </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
+        <div className="plan-toolbar-right">
+          {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
+            <span><b>{structureFilterSourceName(structureFilter.kind)}:</b> {structureFilter.label || 'Strukturpunkt'} <i>·</i> {structureFilter.matchTaskUids.size} Treffer</span>
+            <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
+          </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
+          <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
+            <span>{selectedExportTaskUids.size > 0 ? `JSON: ${selectedExportTaskUids.size} markiert` : 'JSON: gesamter Plan'}</span>
+            {selectedExportTaskUids.size > 0 && <button type="button" onClick={onClearExportSelection} data-testid="button-clear-plan-export-selection">Auswahl leeren</button>}
+          </div>
+        </div>
       </div>
       {structureFilter && <div className="structure-filter-count" data-testid="structure-filter-count">{structureFilter.matchTaskUids.size} von {tasks.length} Vorgängen im Filter</div>}
       {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head" ref={ganttTimeHeadRef}>{ticks.filter(tick => tick.showLabel).map(tick => <span key={tick.left} title={tick.title} style={{ left: `${tick.left}%` }}>{tick.label}</span>)}</div></div>
@@ -338,6 +352,15 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter }
            : `Dauer: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(task.durationDays)} Tage`;
           return <div key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected', structureFilter?.matchTaskUids.has(task.uid) && 'structure-filter-match', structureFilter?.contextTaskUids.has(task.uid) && 'structure-filter-context')} data-testid={`gantt-row-${task.uid}`}>
            <span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}>
+             <input
+               className="plan-export-checkbox"
+               type="checkbox"
+               checked={selectedExportTaskUids.has(task.uid)}
+               onChange={() => onToggleExportTask(task.uid)}
+               aria-label={`Für JSON-Export auswählen: ${task.outlineNumber || task.id} ${task.name}`}
+               title={task.isSummary ? 'Sammelvorgang auswählen; Untervorgänge werden mit exportiert' : 'Für JSON-Export auswählen'}
+               data-testid={`checkbox-export-gantt-${task.uid}`}
+             />
              {hasChildren
                 ? <button type="button" className="gantt-collapse-toggle" onClick={() => toggleSummary(task.uid)} disabled={!!structureFilter?.contextTaskUids.has(task.uid)} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} title={structureFilter?.contextTaskUids.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} data-testid={`gantt-toggle-summary-${task.uid}`}>{isCollapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button>
                : <span className="gantt-collapse-spacer"/>}
@@ -347,7 +370,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter }
               <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
            </button>
          </div>;
-         })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
+         })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} selectedExportTaskUids={selectedExportTaskUids} onToggleExportTask={onToggleExportTask}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
       <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
   </div>;
@@ -363,6 +386,8 @@ function NetworkView({
   onSetCollapsedSummaries,
   matchTaskUids,
   contextTaskUids,
+  selectedExportTaskUids,
+  onToggleExportTask,
 }: {
   tasks: ScheduleTask[];
   selectedUid: string | null;
@@ -373,6 +398,8 @@ function NetworkView({
   onSetCollapsedSummaries: (uids: string[]) => void;
   matchTaskUids: Set<string> | null;
   contextTaskUids: Set<string> | null;
+  selectedExportTaskUids: Set<string>;
+  onToggleExportTask: (uid: string) => void;
 }) {
   type NetworkTreeNode = { task: ScheduleTask; level: number; children: NetworkTreeNode[] };
   const roots: NetworkTreeNode[] = [];
@@ -478,12 +505,32 @@ function NetworkView({
             data-testid={`network-summary-${task.uid}`}
           >
             <button type="button" className="network-group-chevron" onClick={() => onToggleSummary(task.uid)} disabled={!!contextTaskUids?.has(task.uid)} title={contextTaskUids?.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} data-testid={`button-toggle-summary-${task.uid}`}>{collapsed ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button>
+            <input
+              className="plan-export-checkbox network-export-checkbox"
+              type="checkbox"
+              checked={selectedExportTaskUids.has(task.uid)}
+              onChange={() => onToggleExportTask(task.uid)}
+              aria-label={`Für JSON-Export auswählen: Sammelvorgang ${task.name}`}
+              title="Sammelvorgang auswählen; Untervorgänge werden mit exportiert"
+              data-testid={`checkbox-export-network-${task.uid}`}
+            />
             <button type="button" className="network-group-copy" onClick={() => { onSelect(task.uid); onEditTask(task); }} aria-label={`${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><strong>{task.name}</strong><small>{range.descendantCount} Untervorgänge · {fmtShort(task.startDate)} – {fmtShort(task.finishDate)}</small></button>
             <b className="network-group-percent">{task.percentComplete}%</b>
             <i className="network-group-progress"><em style={{ width: `${task.percentComplete}%` }}/></i>
           </div>;
         }
-        return <button key={task.uid} onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: point.x - taskHalfWidth, top: point.y - 29 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>;
+        return <div key={task.uid} className="network-node-container" style={{ left: point.x - taskHalfWidth - 20, top: point.y - 29 }}>
+          <input
+            className="plan-export-checkbox network-leaf-export-checkbox"
+            type="checkbox"
+            checked={selectedExportTaskUids.has(task.uid)}
+            onChange={() => onToggleExportTask(task.uid)}
+            aria-label={`Für JSON-Export auswählen: ${task.outlineNumber || task.id} ${task.name}`}
+            title="Für JSON-Export auswählen"
+            data-testid={`checkbox-export-network-${task.uid}`}
+          />
+          <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
+        </div>;
       })}
       {!tasks.length && <div className="plan-empty">Noch keine Vorgänge vorhanden.</div>}
     </div></div>
@@ -689,7 +736,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
           if (!value) return;
           setNodesFor(kind, nodesFor(kind).map(item => item.id === node.id ? { ...item, name: value.slice(0, 160) } : item));
           setEditing(null);
-        }}><Input autoFocus value={editName} maxLength={160} aria-label="Bezeichnung bearbeiten" onChange={event => setEditName(event.target.value)}/><button aria-label="Änderung übernehmen" type="submit" className="icon-action"><Check size={15}/></button><button aria-label="Bearbeitung abbrechen" type="button" className="icon-action" onClick={() => setEditing(null)}><X size={15}/></button></form> : <button type="button" className="structure-node-select" onClick={() => onSelectStructure(kind, node.id)} aria-pressed={structureSelection?.kind === kind && structureSelection.nodeId === node.id} data-testid={`button-select-structure-${kind}-${node.id}`} title="Vorgänge im Bauablauf filtern">{node.name}<small>{createStructureTaskFilter(kind, node.id, nodesFor(kind), tasks)?.matchTaskUids.size ?? 0}</small></button>}
+        }}><Input autoFocus value={editName} maxLength={160} aria-label="Bezeichnung bearbeiten" onChange={event => setEditName(event.target.value)}/><button aria-label="Änderung übernehmen" type="submit" className="icon-action"><Check size={15}/></button><button aria-label="Bearbeitung abbrechen" type="button" className="icon-action" onClick={() => setEditing(null)}><X size={15}/></button></form> : <button type="button" className="structure-node-select" onClick={() => onSelectStructure(kind, node.id)} aria-pressed={structureSelection?.kind === kind && structureSelection.nodeId === node.id} data-testid={`button-select-structure-${kind}-${node.id}`} title="Vorgänge im Bauablauf filtern">{node.name}</button>}
         {structureEditMode[kind] && <span className="structure-node-actions">
           <button className="icon-action" aria-label={`${node.name}: Unterpunkt hinzufügen`} title="Unterpunkt hinzufügen" onClick={() => { setEditing(null); expandStructureNode(kind, node.id); setAdding({ kind, parentId: node.id }); setNewName(''); }}><Plus size={14}/></button>
           <button className="icon-action" aria-label={`${node.name}: umbenennen`} title="Umbenennen" onClick={() => { setEditing({ kind, id: node.id }); setEditName(node.name); setAdding(null); }}><Pencil size={13}/></button>
@@ -868,7 +915,6 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         </button>
       </div>
       <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
-      <div className="structure-assigned-count">{Object.values(assignments).length} Vorgänge zugeordnet</div>
       {(editingEnabled || dirty[kind]) && <>
         {dirty[kind] && <p className="structure-unsaved-note" role="status">Ungespeicherte Änderungen</p>}
         <Button className="structure-save" onClick={() => save(kind)} disabled={!dirty[kind] || saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>
@@ -878,7 +924,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   };
 
   return <section className="breakdown-section">
-    <div className="schedule-title breakdown-title"><div><div className="eyebrow">PROJEKT- UND LEISTUNGSSTRUKTUR</div><h2>Projektstrukturen & Leistungsverzeichnis</h2><p>PSP, Ortsstrukturplan und GAEB-Leistungsverzeichnis in einer gemeinsamen Übersicht.</p></div><span className="structure-count">{tasks.length} Vorgänge</span></div>
+    <div className="schedule-title breakdown-title"><div><div className="eyebrow">PROJEKT- UND LEISTUNGSSTRUKTUR</div><h2>Projektstrukturen & Leistungsverzeichnis</h2><p>PSP, Ortsstrukturplan und GAEB-Leistungsverzeichnis in einer gemeinsamen Übersicht.</p></div></div>
     <div className="structure-columns">
       {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
       {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
@@ -989,8 +1035,12 @@ function ProjectDetail() {
   const projectId = params?.projectId || '';
   const [editingTask, setEditingTask] = useState<ScheduleTask | null>(null);
   const [structureSelection, setStructureSelection] = useState<{ kind: StructureSelectionKind; nodeId: string } | null>(null);
+  const [selectedExportTaskUids, setSelectedExportTaskUids] = useState<Set<string>>(() => new Set());
   const [msProjectImportOpen, setMsProjectImportOpen] = useState(false);
   const [gaebImportOpen, setGaebImportOpen] = useState(false);
+  useEffect(() => {
+    setSelectedExportTaskUids(new Set());
+  }, [projectId]);
   const plan = useGetProjectPlan(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectPlanQueryKey(projectId) } });
   const structureFilter = useMemo(() => {
     if (!plan.data || !structureSelection) return null;
@@ -1003,6 +1053,14 @@ function ProjectDetail() {
   if (plan.isLoading) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projektplan" description="Projektinformationen und Bauablauf."/><div className="content-panel"><Skeleton rows={6}/></div></>;
   if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
   const { project, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt } = plan.data;
+  const currentTaskUids = new Set(tasks.map(task => task.uid));
+  const currentExportTaskUids = new Set([...selectedExportTaskUids].filter(uid => currentTaskUids.has(uid)));
+  const toggleExportTask = (uid: string) => setSelectedExportTaskUids(current => {
+    const next = new Set(current);
+    if (next.has(uid)) next.delete(uid);
+    else next.add(uid);
+    return next;
+  });
   const selectStructure = (kind: StructureSelectionKind, nodeId: string) => {
     if (structureSelection?.kind === kind && structureSelection.nodeId === nodeId) {
       setStructureSelection(null);
@@ -1012,11 +1070,11 @@ function ProjectDetail() {
     document.querySelector('.schedule-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
-    <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<div className="project-heading-actions"><span className="project-status"><i/>{project.sourceFileName ? 'Plan importiert' : 'Plan ausstehend'}</span><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button></div></div>}/>
+    <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<div className="project-heading-actions"><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button></div></div>}/>
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
     <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
     <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
-    <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><div className="schedule-title-actions"><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument}/><span className="saved-tag"><i/> Gespeichert</span></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
+    <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><div className="schedule-title-actions"><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;
 }
