@@ -23,6 +23,7 @@ import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib
 import { getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
 import { createGaebTaskFilter, createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
+import { getTaskSelectionCheckboxStates, normalizeTaskSelection, toggleTaskSelection, type TaskSelectionCheckboxState } from '@/lib/task-selection';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -217,6 +218,32 @@ function ProjectsPage() {
   </>;
 }
 
+function PlanExportCheckbox({ state, label, title, testId, onChange, className }: {
+  state: TaskSelectionCheckboxState;
+  label: string;
+  title: string;
+  testId: string;
+  onChange: () => void;
+  className?: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.indeterminate = state.indeterminate;
+  }, [state.indeterminate]);
+
+  return <input
+    ref={inputRef}
+    className={cls('plan-export-checkbox', className)}
+    type="checkbox"
+    checked={state.checked}
+    aria-checked={state.indeterminate ? 'mixed' : state.checked}
+    aria-label={label}
+    title={title}
+    onChange={onChange}
+    data-testid={testId}
+  />;
+}
+
 function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, selectedExportTaskUids, onToggleExportTask, onClearExportSelection }: {
   tasks: ScheduleTask[];
   onEditTask: (task: ScheduleTask) => void;
@@ -231,6 +258,10 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
   const [showDependencies, setShowDependencies] = useState(false);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [collapsedSummaryUids, setCollapsedSummaryUids] = useState<Set<string>>(() => new Set());
+  const exportCheckboxStates = useMemo(
+    () => getTaskSelectionCheckboxStates(tasks, selectedExportTaskUids),
+    [tasks, selectedExportTaskUids],
+  );
   const ganttTimeHeadRef = useRef<HTMLDivElement>(null);
   const [ganttAxisGeometry, setGanttAxisGeometry] = useState({ width: 600, left: 155 });
   useEffect(() => {
@@ -352,15 +383,13 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
            : `Dauer: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(task.durationDays)} Tage`;
           return <div key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected', structureFilter?.matchTaskUids.has(task.uid) && 'structure-filter-match', structureFilter?.contextTaskUids.has(task.uid) && 'structure-filter-context')} data-testid={`gantt-row-${task.uid}`}>
            <span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}>
-             <input
-               className="plan-export-checkbox"
-               type="checkbox"
-               checked={selectedExportTaskUids.has(task.uid)}
-               onChange={() => onToggleExportTask(task.uid)}
-               aria-label={`Für JSON-Export auswählen: ${task.outlineNumber || task.id} ${task.name}`}
-               title={task.isSummary ? 'Sammelvorgang auswählen; Untervorgänge werden mit exportiert' : 'Für JSON-Export auswählen'}
-               data-testid={`checkbox-export-gantt-${task.uid}`}
-             />
+              <PlanExportCheckbox
+                state={exportCheckboxStates.get(task.uid) ?? { checked: false, indeterminate: false }}
+                onChange={() => onToggleExportTask(task.uid)}
+                label={`Für JSON-Export auswählen: ${task.outlineNumber || task.id} ${task.name}`}
+                title={task.isSummary ? 'Sammelvorgang auswählen; damit werden alle Untervorgänge markiert' : 'Für JSON-Export auswählen'}
+                testId={`checkbox-export-gantt-${task.uid}`}
+              />
              {hasChildren
                 ? <button type="button" className="gantt-collapse-toggle" onClick={() => toggleSummary(task.uid)} disabled={!!structureFilter?.contextTaskUids.has(task.uid)} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} title={structureFilter?.contextTaskUids.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} data-testid={`gantt-toggle-summary-${task.uid}`}>{isCollapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button>
                : <span className="gantt-collapse-spacer"/>}
@@ -370,7 +399,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
               <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
            </button>
          </div>;
-         })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} selectedExportTaskUids={selectedExportTaskUids} onToggleExportTask={onToggleExportTask}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
+          })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={onToggleExportTask}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
       <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
   </div>;
@@ -386,7 +415,7 @@ function NetworkView({
   onSetCollapsedSummaries,
   matchTaskUids,
   contextTaskUids,
-  selectedExportTaskUids,
+  exportCheckboxStates,
   onToggleExportTask,
 }: {
   tasks: ScheduleTask[];
@@ -398,7 +427,7 @@ function NetworkView({
   onSetCollapsedSummaries: (uids: string[]) => void;
   matchTaskUids: Set<string> | null;
   contextTaskUids: Set<string> | null;
-  selectedExportTaskUids: Set<string>;
+  exportCheckboxStates: Map<string, TaskSelectionCheckboxState>;
   onToggleExportTask: (uid: string) => void;
 }) {
   type NetworkTreeNode = { task: ScheduleTask; level: number; children: NetworkTreeNode[] };
@@ -505,14 +534,13 @@ function NetworkView({
             data-testid={`network-summary-${task.uid}`}
           >
             <button type="button" className="network-group-chevron" onClick={() => onToggleSummary(task.uid)} disabled={!!contextTaskUids?.has(task.uid)} title={contextTaskUids?.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} data-testid={`button-toggle-summary-${task.uid}`}>{collapsed ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button>
-            <input
-              className="plan-export-checkbox network-export-checkbox"
-              type="checkbox"
-              checked={selectedExportTaskUids.has(task.uid)}
+            <PlanExportCheckbox
+              state={exportCheckboxStates.get(task.uid) ?? { checked: false, indeterminate: false }}
+              className="network-export-checkbox"
               onChange={() => onToggleExportTask(task.uid)}
-              aria-label={`Für JSON-Export auswählen: Sammelvorgang ${task.name}`}
-              title="Sammelvorgang auswählen; Untervorgänge werden mit exportiert"
-              data-testid={`checkbox-export-network-${task.uid}`}
+              label={`Für JSON-Export auswählen: Sammelvorgang ${task.name}`}
+              title="Sammelvorgang auswählen; damit werden alle Untervorgänge markiert"
+              testId={`checkbox-export-network-${task.uid}`}
             />
             <button type="button" className="network-group-copy" onClick={() => { onSelect(task.uid); onEditTask(task); }} aria-label={`${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><strong>{task.name}</strong><small>{range.descendantCount} Untervorgänge · {fmtShort(task.startDate)} – {fmtShort(task.finishDate)}</small></button>
             <b className="network-group-percent">{task.percentComplete}%</b>
@@ -520,14 +548,13 @@ function NetworkView({
           </div>;
         }
         return <div key={task.uid} className="network-node-container" style={{ left: point.x - taskHalfWidth - 20, top: point.y - 29 }}>
-          <input
-            className="plan-export-checkbox network-leaf-export-checkbox"
-            type="checkbox"
-            checked={selectedExportTaskUids.has(task.uid)}
+          <PlanExportCheckbox
+            state={exportCheckboxStates.get(task.uid) ?? { checked: false, indeterminate: false }}
+            className="network-leaf-export-checkbox"
             onChange={() => onToggleExportTask(task.uid)}
-            aria-label={`Für JSON-Export auswählen: ${task.outlineNumber || task.id} ${task.name}`}
+            label={`Für JSON-Export auswählen: ${task.outlineNumber || task.id} ${task.name}`}
             title="Für JSON-Export auswählen"
-            data-testid={`checkbox-export-network-${task.uid}`}
+            testId={`checkbox-export-network-${task.uid}`}
           />
           <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
         </div>;
@@ -1053,14 +1080,10 @@ function ProjectDetail() {
   if (plan.isLoading) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projektplan" description="Projektinformationen und Bauablauf."/><div className="content-panel"><Skeleton rows={6}/></div></>;
   if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
   const { project, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt } = plan.data;
-  const currentTaskUids = new Set(tasks.map(task => task.uid));
-  const currentExportTaskUids = new Set([...selectedExportTaskUids].filter(uid => currentTaskUids.has(uid)));
-  const toggleExportTask = (uid: string) => setSelectedExportTaskUids(current => {
-    const next = new Set(current);
-    if (next.has(uid)) next.delete(uid);
-    else next.add(uid);
-    return next;
-  });
+  const currentExportTaskUids = normalizeTaskSelection(tasks, selectedExportTaskUids);
+  const toggleExportTask = (uid: string) => setSelectedExportTaskUids(current =>
+    toggleTaskSelection(tasks, current, uid),
+  );
   const selectStructure = (kind: StructureSelectionKind, nodeId: string) => {
     if (structureSelection?.kind === kind && structureSelection.nodeId === nodeId) {
       setStructureSelection(null);

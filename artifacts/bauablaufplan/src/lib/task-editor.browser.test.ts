@@ -12,7 +12,7 @@ type CdpMessage = { id?: number; result?: unknown; error?: { message: string } }
 
 const projectId = "00000000-0000-4000-8000-000000000001";
 
-function task(uid: string, name: string, outlineLevel: number) {
+function task(uid: string, name: string, outlineLevel: number, isSummary = false) {
   return {
     uid,
     id: uid,
@@ -24,7 +24,7 @@ function task(uid: string, name: string, outlineLevel: number) {
     durationDays: 1,
     percentComplete: 0,
     isMilestone: false,
-    isSummary: false,
+    isSummary,
     predecessorUids: [],
     wbsNodeId: null,
     lbsNodeId: null,
@@ -75,7 +75,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       name: "UI-Testprojekt",
       projectCode: "UI-TEST",
       location: null,
-      taskCount: 2,
+      taskCount: 5,
       startDate: "2026-01-01",
       finishDate: "2026-01-02",
       sourceFileName: "test.xml",
@@ -83,7 +83,13 @@ test("Task editor saves changes and shows them again after a full page reload", 
       updatedAt: "2026-01-01T00:00:00.000Z",
       scheduleRevision: "1".repeat(64),
     },
-    tasks: [task("a", "Montage", 1), task("b", "Abnahme", 1)],
+    tasks: [
+      task("a", "Montage", 1),
+      task("b", "Abnahme", 1),
+      task("group", "Gebäudeausbau", 1, true),
+      task("c", "Boden vorbereiten", 2),
+      task("d", "Boden einbauen", 2),
+    ],
     wbsNodes: [
       { id: "psp-1", name: "Rohbau", parentId: null },
       { id: "psp-1-child", name: "Baustelleneinrichtung", parentId: "psp-1" },
@@ -249,9 +255,9 @@ test("Task editor saves changes and shows them again after a full page reload", 
           return Response.json({
             projectCount: 1,
             importedPlanCount: 1,
-            totalTaskCount: 2,
+            totalTaskCount: 5,
             milestoneCount: 1,
-            recentProjects: [{ ...initialPlan.project, taskCount: 2 }],
+            recentProjects: [{ ...initialPlan.project, taskCount: 5 }],
             upcomingMilestones: [{
               projectId: initialPlan.project.id,
               projectName: initialPlan.project.name,
@@ -399,7 +405,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
         taskIdentifiers: JSON.parse(text).content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
       }))`,
     );
-    assert.deepEqual(completeExport.taskIdentifiers, ["a", "b"], "an empty selection should export the complete plan");
+    assert.deepEqual(completeExport.taskIdentifiers, ["a", "b", "group", "c", "d"], "an empty selection should export the complete plan");
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
       "the closed all-plan export dialog",
@@ -424,6 +430,31 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
       "the cancelled network selection dialog",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-network-group"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="checkbox-export-network-group"]').checked && document.querySelector('[data-testid="checkbox-export-network-c"]').checked && document.querySelector('[data-testid="checkbox-export-network-d"]').checked`,
+      "the selected network group and its descendants",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-network-c"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="checkbox-export-network-group"]').indeterminate`,
+      "the partially selected network group",
+    );
+    assert.equal(
+      await evaluate<boolean>(`!document.querySelector('[data-testid="checkbox-export-network-group"]').checked && document.querySelector('[data-testid="checkbox-export-network-c"]').checked === false && document.querySelector('[data-testid="checkbox-export-network-d"]').checked`),
+      true,
+      "deselecting one network child should leave its sibling selected and the parent mixed",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-view-gantt"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="checkbox-export-gantt-group"]').indeterminate`,
+      "the mixed parent state in the Gantt",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-group"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="checkbox-export-gantt-group"]').checked && document.querySelector('[data-testid="checkbox-export-gantt-c"]').checked && document.querySelector('[data-testid="checkbox-export-gantt-d"]').checked`,
+      "selecting all Gantt descendants from the parent checkbox",
     );
     await evaluate(`document.querySelector('[data-testid="button-view-gantt"]').click()`);
     assert.equal(
@@ -768,7 +799,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the GAEB position filter",
     );
     assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 2") || false`),
+      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 5") || false`),
       true,
       "selecting a GAEB position should filter to its allocated task",
     );
@@ -783,7 +814,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the GAEB title filter",
     );
     assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 2") || false`),
+      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 5") || false`),
       true,
       "selecting a GAEB title should include allocations to descendant positions",
     );
