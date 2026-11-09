@@ -1,6 +1,7 @@
 import { DataFactory, Parser, Store } from "n3";
 import Validator, { type ShaclValidationResult } from "shacl-engine/Validator.js";
 import { targetResolvers, validations } from "shacl-engine/sparql.js";
+import { bindingsToObject, select as executeShaclSparql } from "shacl-engine/lib/sparql.js";
 import type { ConstructXPlanningContext } from "./construct-x-export.ts";
 
 const PREFIXES: Record<string, string> = {
@@ -20,6 +21,7 @@ const PREFIXES: Record<string, string> = {
   "conx-sprl": "https://www.construct-x.org/ontology/schedule-progress-report-link#",
 };
 
+const SH = "http://www.w3.org/ns/shacl#";
 const RESOURCE_PROPERTIES = new Set([
   "dcterms:conformsTo",
   "prov:wasDerivedFrom",
@@ -142,13 +144,58 @@ function getValidator(shapeSources: ConstructXValidationSources): Validator {
     shapes.addQuads(parser.parse(turtle));
   }
   const normalizedShapes = separateNodeShapeSparqlConstraints(shapes);
+  const profileValidations = new Map(validations);
+  profileValidations.set(DataFactory.namedNode(`${SH}sparql`), compileConstructXSparql);
   const validator = new Validator(normalizedShapes, {
     factory: DataFactory,
-    validations,
+    validations: profileValidations,
     targetResolvers,
   });
   validatorCache.set(shapeSources, validator);
   return validator;
+}
+
+function compileConstructXSparql(shape: any) {
+  const constraints = [...shape.sparql];
+  return {
+    generic: async (context: any) => {
+      const focusNode = context.focusNode.term;
+      if (focusNode?.termType !== "NamedNode") {
+        throw new Error("Das SHACL-Profil kann nur benannte Construct-X-Entitäten prüfen.");
+      }
+
+      for (const constraint of constraints) {
+        const select = constraint.out([DataFactory.namedNode(`${SH}select`)]).term?.value;
+        if (!select) throw new Error("Ein offizielles Construct-X-SHACL-Profil enthält keine SELECT-Regel.");
+        if (!/\bWHERE\s*\{/i.test(select)) {
+          throw new Error("Eine offizielle Construct-X-SHACL-Regel hat keine WHERE-Klausel.");
+        }
+        // Use a VALUES clause instead of shacl-engine's initial binding: Comunica
+        // rejects pre-bound focus variables in GROUP BY queries in the GAEB profile.
+        const query = select
+          .replace(/\$this\b/g, "?this")
+          .replace(
+            /(\bWHERE\s*\{)/i,
+            (where: string) => `${where}\n  VALUES ?this { <${focusNode.value}> }`,
+          );
+        const rows = await executeShaclSparql({
+          bindings: [],
+          dataset: context.focusNode.dataset,
+          factory: context.factory,
+          query,
+        });
+
+        for (const row of rows) {
+          context.violation(DataFactory.namedNode(`${SH}SPARQLConstraintComponent`), {
+            args: bindingsToObject(row),
+            message: constraint.out([DataFactory.namedNode(`${SH}message`)]).terms,
+            source: constraint.terms,
+            value: context.focusNode.node([focusNode]),
+          });
+        }
+      }
+    },
+  };
 }
 
 function separateNodeShapeSparqlConstraints(shapes: Store): Store {

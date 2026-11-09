@@ -122,6 +122,23 @@ function hasType(entity: ConstructXEntity, type: string): boolean {
   return Array.isArray(entity.type) ? entity.type.includes(type) : entity.type === type;
 }
 
+const profileFiles = [
+  "construction-schedule-core-0.5.0.ttl",
+  "breakdown-structure-core-0.7.0.ttl",
+  "gaeb-boq-core-0.5.0.ttl",
+  "construction-progress-report-core-0.1.0.ttl",
+  "schedule-breakdown-link-core-0.6.0.ttl",
+  "schedule-boq-link-core-0.2.1.ttl",
+  "schedule-progress-report-link-core-0.1.0.ttl",
+];
+
+async function loadOfficialConstructXProfiles() {
+  return Object.fromEntries(await Promise.all(profileFiles.map(async (fileName) => [
+    fileName,
+    await readFile(new URL(`./construct-x-shapes/${fileName}`, import.meta.url), "utf8"),
+  ])));
+}
+
 test("selected task export includes predecessors and parent summaries, but not unrelated siblings", () => {
   const selection = getConstructXTaskSelection(tasks, ["selected"]);
   assert.deepEqual([...selection.primaryTaskUids], ["selected"]);
@@ -180,10 +197,10 @@ test("Construct-X export preserves task, dependency, progress, structure, and qu
   assert.equal(activities.some((entity) => entity["conx-cs:identifier"] === "2.3"), false);
 });
 
-test("root-level LV positions use the direct-item branch of the GAEB profile", () => {
+test("root-level LV positions use the direct-item branch of the GAEB profile", async () => {
   const directPositionDocument: GaebDocument = {
     ...gaebDocument,
-    entries: [gaebDocument.entries[1]],
+    entries: [{ ...gaebDocument.entries[1], parentId: null, depth: 0 }],
   };
   const context = buildConstructXPlanningContext({
     project,
@@ -202,22 +219,16 @@ test("root-level LV positions use the direct-item branch of the GAEB profile", (
   assert.equal(boq["conx-gaeb:hasRootSection"], undefined);
   assert.equal(boq["conx-gaeb:hasDirectItem"], item.id);
   assert.equal(item["conx-gaeb:isDirectItemOf"], boq.id);
+
+  const validation = await validateConstructXPlanningContext(
+    context,
+    await loadOfficialConstructXProfiles(),
+  );
+  assert.equal(validation.conforms, true, validation.issues.join("\n"));
 });
 
 test("the generated Planning Context passes the pinned official Construct-X SHACL profiles", async () => {
-  const profileFiles = [
-    "construction-schedule-core-0.5.0.ttl",
-    "breakdown-structure-core-0.7.0.ttl",
-    "gaeb-boq-core-0.5.0.ttl",
-    "construction-progress-report-core-0.1.0.ttl",
-    "schedule-breakdown-link-core-0.6.0.ttl",
-    "schedule-boq-link-core-0.2.1.ttl",
-    "schedule-progress-report-link-core-0.1.0.ttl",
-  ];
-  const shapeSources = Object.fromEntries(await Promise.all(profileFiles.map(async (fileName) => [
-    fileName,
-    await readFile(new URL(`./construct-x-shapes/${fileName}`, import.meta.url), "utf8"),
-  ])));
+  const shapeSources = await loadOfficialConstructXProfiles();
   const context = buildConstructXPlanningContext({
     project,
     tasks,
@@ -239,6 +250,108 @@ test("the generated Planning Context passes the pinned official Construct-X SHAC
   const invalid = await validateConstructXPlanningContext(invalidContext, shapeSources);
   assert.equal(invalid.conforms, false, "the official schedule shape requires at least one activity");
   assert.ok(invalid.totalIssues > 0);
+
+  const cyclicContext = structuredClone(context);
+  const cyclicActivity = cyclicContext.content.entities.find(
+    (entity) => entity["conx-cs:identifier"] === "2.2",
+  );
+  assert.ok(cyclicActivity);
+  cyclicActivity["conx-cs:isSubActivityOf"] = cyclicActivity.id;
+  const cycle = await validateConstructXPlanningContext(cyclicContext, shapeSources);
+  assert.equal(cycle.conforms, false, "official SPARQL cycle constraints must be applied");
+  assert.match(cycle.issues.join("\n"), /Vorgangshierarchie darf keinen Zyklus enthalten/);
+
+  const falselyExhaustiveContext = structuredClone(context);
+  const falselyExhaustivePosition = falselyExhaustiveContext.content.entities.find(
+    (entity) => hasType(entity, "conx-gaeb:BoQItem"),
+  );
+  assert.ok(falselyExhaustivePosition);
+  falselyExhaustivePosition["conx-gaeb:splitsAreExhaustive"] = true;
+  const splitSum = await validateConstructXPlanningContext(falselyExhaustiveContext, shapeSources);
+  assert.equal(splitSum.conforms, false, "the official grouped quantity-sum rule must be applied");
+  assert.match(splitSum.issues.join("\n"), /als vollständig gekennzeichneten Mengensplits/);
+});
+
+test("official profiles accept nested and mixed root-level LV hierarchies with partial task splits", async () => {
+  const nestedAndDirectDocument: GaebDocument = {
+    ...gaebDocument,
+    entries: [
+      {
+        ...gaebDocument.entries[0],
+        id: "root-heading",
+        parentId: null,
+        depth: 0,
+        ordinalNumber: "03",
+      },
+      {
+        ...gaebDocument.entries[0],
+        id: "nested-heading",
+        parentId: "root-heading",
+        depth: 1,
+        ordinalNumber: "03.02",
+        label: "Doppelboden Unterbereich",
+        shortText: "Doppelboden Unterbereich",
+      },
+      {
+        ...gaebDocument.entries[1],
+        id: "nested-position",
+        parentId: "nested-heading",
+        depth: 2,
+        ordinalNumber: "03.02.010",
+        quantitySplits: [{ id: "split-nested", label: "Obergeschoss", quantity: 300 }],
+      },
+      {
+        ...gaebDocument.entries[1],
+        id: "root-position",
+        parentId: null,
+        depth: 0,
+        ordinalNumber: "04.010",
+        label: "Nicht gegliederte Position",
+        shortText: "Nicht gegliederte Position",
+        quantity: 50,
+        quantitySplits: [{ id: "split-root", label: "Pauschal", quantity: 50 }],
+      },
+    ],
+  };
+  const tasksWithTwoPartialSplits = tasks.map((entry) => entry.uid === "selected"
+    ? {
+      ...entry,
+      gaebAllocations: [
+        { splitId: "split-nested", quantity: 180 },
+        { splitId: "split-root", quantity: 20 },
+      ],
+    }
+    : entry);
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks: tasksWithTwoPartialSplits,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument: nestedAndDirectDocument,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+
+  const validation = await validateConstructXPlanningContext(
+    context,
+    await loadOfficialConstructXProfiles(),
+  );
+  assert.equal(validation.conforms, true, validation.issues.join("\n"));
+
+  const entities = context.content.entities;
+  const boq = entities.find((entity) => hasType(entity, "conx-gaeb:BillOfQuantities"));
+  const nestedSection = entities.find((entity) => entity["conx-gaeb:identifier"] === "nested-heading");
+  const nestedItem = entities.find((entity) => entity["conx-gaeb:identifier"] === "03.02.010");
+  const rootItem = entities.find((entity) => entity["conx-gaeb:identifier"] === "04.010");
+  assert.ok(boq);
+  assert.ok(nestedSection);
+  assert.ok(nestedItem);
+  assert.ok(rootItem);
+  assert.equal(nestedItem["conx-gaeb:belongsToSection"], nestedSection.id);
+  assert.notEqual(rootItem["conx-gaeb:belongsToSection"], undefined);
+  assert.equal(rootItem["conx-gaeb:isDirectItemOf"], undefined);
+  assert.equal(boq["conx-gaeb:hasDirectItem"], undefined);
 });
 
 test("URI prefix validation rejects non-web and fragmented addresses", () => {
