@@ -51,7 +51,7 @@ const isScheduleConflict = (error: unknown) => {
 const reloadSchedule = () => window.location.reload();
 
 function Brand() {
-  return <Link href="/" className="brand-link" data-testid="link-brand-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Bauablaufplan</strong></span></Link>;
+  return <Link href="/" className="brand-link" data-testid="link-brand-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Terminkoordination</strong></span></Link>;
 }
 
 function Shell({ children }: { children: ReactNode }) {
@@ -68,19 +68,19 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="sidebar-brand"><Brand /><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Menü schließen"><X size={18}/></button></div>
       <div className="nav-label">ARBEITSBEREICH</div>
       <nav aria-label="Hauptnavigation">{links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setMobileOpen(false)} className={cls('nav-link', path === href || (href === '/projects' && path.startsWith('/projects/')) ? 'active' : '')} data-testid={`link-nav-${label.toLowerCase()}`}><Icon size={18}/><span>{label}</span>{href === '/projects' && <ChevronRight className="nav-chevron" size={15}/>}</Link>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><ShieldCheck size={17}/></div><strong>Projektservice RUB</strong><p>Strukturierte Abläufe. Klare Abhängigkeiten.</p><span>Version 1.0 · intern</span></div><div className="side-foot">Ruhr-Universität Bochum <span>•</span> CiE</div></div>
+      <div className="sidebar-bottom"><div className="side-foot">Ruhr-Universität Bochum</div></div>
     </aside>
     {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Navigation schließen"/>}
     <div className="main-column">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Projektservice <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div><div className="topbar-right"><span className="service-status"><i/> Dienst verfügbar</span><span className="user-monogram">CiE</span></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Construct-X <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div></header>
       <main className="page-content">{children}</main>
-      <footer className="page-footer"><span>Ruhr-Universität Bochum</span><span>Computing in Engineering <i>·</i> Bauablaufplan</span></footer>
+      <footer className="page-footer"><span>Ruhr-Universität Bochum</span><span>Computing in Engineering <i>·</i> Terminkoordination</span></footer>
     </div>
   </div>;
 }
 
 function PageHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
-  return <div className="page-heading"><div><div className="eyebrow">{eyebrow || 'PROJEKTSERVICE'}</div><h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
+  return <div className="page-heading"><div><div className="eyebrow">{eyebrow || 'CONSTRUCT-X'}</div><h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
 }
 
 function Skeleton({ rows = 3 }: { rows?: number }) {
@@ -1015,11 +1015,11 @@ function ProjectDetail() {
 }
 
 function SettingsPage() {
-  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Einstellungen" description="Hinweise zur Nutzung des Projektservice."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Settings2 size={22}/></div><div><h2>Arbeitsbereich</h2><p>Die Einstellungen für diesen Projektservice werden zentral durch den RUB-Projektservice verwaltet. Es sind keine individuellen Einstellungen verfügbar.</p><span className="placeholder-note"><ShieldCheck size={15}/> RUB Computing in Engineering</span></div></section></>;
+  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Einstellungen" description="Hinweise zur Nutzung von Construct-X."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Settings2 size={22}/></div><div><h2>Arbeitsbereich</h2><p>Die Einstellungen für Construct-X werden zentral verwaltet. Es sind derzeit keine individuellen Einstellungen verfügbar.</p><span className="placeholder-note"><ShieldCheck size={15}/> RUB Computing in Engineering</span></div></section></>;
 }
 
 function UsersPage() {
-  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Benutzer" description="Informationen zur Nutzung des Projektservice."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><div><h2>Zugriff über RUB</h2><p>Der Projektservice ist für die interne Planung vorgesehen. Die Benutzerverwaltung erfolgt außerhalb dieser Anwendung.</p><span className="placeholder-note"><ShieldCheck size={15}/> Ruhr-Universität Bochum</span></div></section></>;
+  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Benutzer" description="Informationen zur Nutzerverwaltung in Construct-X."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><div><h2>Zugriff über RUB</h2><p>Construct-X ist für die interne Planung vorgesehen. Die Benutzerverwaltung erfolgt außerhalb dieser Anwendung.</p><span className="placeholder-note"><ShieldCheck size={15}/> Ruhr-Universität Bochum</span></div></section></>;
 }
 
 function NotFound() {
