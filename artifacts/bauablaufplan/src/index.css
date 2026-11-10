@@ -316,13 +316,6 @@ a { color: inherit; text-decoration: none; }
 .project-heading-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .project-import-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .project-import-actions .button { min-height: 34px; height: auto; padding: 7px 10px; gap: 7px; font-size: 10px; }
-.metric-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border: 1px solid #dce6ed; background: #fff; border-radius: 5px; margin-bottom: 25px; overflow: hidden; }
-.metric { padding: 18px 20px 16px; min-height: 117px; border-right: 1px solid #e2eaf0; }
-.metric:last-child { border-right: 0; }
-.metric-top { display: flex; justify-content: space-between; align-items: center; color: #506b7d; font-size: 11px; font-weight: 600; }
-.metric-top svg { color: #64899f; }
-.metric > strong { display: block; color: #003560; font-family: var(--app-font-serif); font-size: 27px; line-height: 1.12; letter-spacing: -.04em; margin-top: 12px; }
-.metric > small { display: block; color: #657a88; font-size: 10px; margin-top: 4px; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
 .content-panel { background: #fff; border: 1px solid #dce6ed; border-radius: 5px; }
 .projects-panel { overflow: hidden; }
@@ -348,12 +341,11 @@ tbody tr:hover { background: #f7fafc; }
 .dashboard-project-table table { min-width: 0; table-layout: fixed; }
 .dashboard-project-table th, .dashboard-project-table td { padding-right: 9px; padding-left: 9px; white-space: normal; overflow-wrap: anywhere; }
 .dashboard-project-table th:first-child, .dashboard-project-table td:first-child { padding-left: 15px; }
-.dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 34%; }
-.dashboard-project-table th:nth-child(2), .dashboard-project-table td:nth-child(2) { width: 13%; }
-.dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 9%; }
-.dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { width: 22%; }
-.dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { width: 15%; }
-.dashboard-project-table th:nth-child(6), .dashboard-project-table td:nth-child(6) { width: 7%; }
+.dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 40%; }
+.dashboard-project-table th:nth-child(2), .dashboard-project-table td:nth-child(2) { width: 15%; }
+.dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 25%; }
+.dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { width: 13%; }
+.dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { width: 7%; }
 .dashboard-project-table .project-name-link { min-width: 0; gap: 8px; }
 .dashboard-project-table .project-name-link > span:last-child { min-width: 0; }
 .dashboard-project-table .project-name-link b { max-width: none; overflow-wrap: anywhere; }
@@ -390,7 +382,6 @@ tbody tr:hover { background: #f7fafc; }
 .empty-panel h3 { color: #234860; margin: 0; font-family: var(--app-font-serif); font-size: 16px; letter-spacing: -.02em; }
 .empty-panel p { max-width: 355px; color: #5c7382; line-height: 1.6; font-size: 11px; margin: 7px 0 11px; }
 .empty-panel > .text-link { margin-top: 3px; }
-.metric.skeleton-metric { min-height: 117px; animation: pulse 1.5s ease-in-out infinite; background: linear-gradient(90deg,#f3f7f9,#fff,#f3f7f9); }
 .skeleton-stack { padding: 16px 20px; display: grid; gap: 14px; }
 .skeleton-row { height: 36px; display: flex; align-items: center; gap: 12px; }
 .skeleton-row i, .skeleton-row span, .skeleton-row b { display: block; height: 9px; background: #edf3f6; border-radius: 5px; animation: pulse 1.5s ease-in-out infinite; }
@@ -841,11 +832,10 @@ tbody tr:hover { background: #f7fafc; }
   .milestone-list { display: grid; grid-template-columns: 1fr 1fr; }
   .milestone-item:nth-child(2) { border-top: 0; }
   .dashboard-project-table th:nth-child(2), .dashboard-project-table td:nth-child(2),
-  .dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { display: none; }
-  .dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 58%; }
-  .dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 13%; }
-  .dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { width: 21%; }
-  .dashboard-project-table th:nth-child(6), .dashboard-project-table td:nth-child(6) { width: 8%; }
+  .dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { display: none; }
+  .dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 64%; }
+  .dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 27%; }
+  .dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { width: 9%; }
   .structure-columns { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 767px) {
@@ -868,18 +858,10 @@ tbody tr:hover { background: #f7fafc; }
   .project-import-actions .button { width: 100%; justify-content: flex-start; }
   .import-dialog-content { width: calc(100vw - 20px); max-width: calc(100vw - 20px) !important; max-height: 92dvh; padding: 18px 13px; }
   .import-dialog-header { padding-right: 23px; }
-  .metric-grid { grid-template-columns: 1fr 1fr; }
-  .metric { min-height: 103px; padding: 14px; border-bottom: 1px solid #e2eaf0; }
-  .metric:nth-child(2) { border-right: 0; }
-  .metric:nth-child(3), .metric:nth-child(4) { border-bottom: 0; }
-  .metric-top { font-size: 10px; }
-  .metric > strong { font-size: 24px; margin-top: 10px; }
   .dashboard-grid { gap: 14px; }
-  .dashboard-project-table th:nth-child(4), .dashboard-project-table td:nth-child(4) { display: none; }
   .dashboard-project-table th:nth-child(1), .dashboard-project-table td:nth-child(1) { width: 69%; }
   .dashboard-project-table th:nth-child(3), .dashboard-project-table td:nth-child(3) { width: 20%; padding-right: 2px; padding-left: 2px; }
-  .dashboard-project-table th:nth-child(3) { font-size: 8px; white-space: nowrap; }
-  .dashboard-project-table th:nth-child(6), .dashboard-project-table td:nth-child(6) { width: 11%; }
+  .dashboard-project-table th:nth-child(5), .dashboard-project-table td:nth-child(5) { width: 11%; }
   .panel-heading { padding: 16px 15px 13px; }
   .milestone-list { grid-template-columns: 1fr; }
   .milestone-item:nth-child(2) { border-top: 1px solid #edf1f4; }

@@ -1,4 +1,4 @@
-import { type ComponentType, type CSSProperties, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -171,13 +171,9 @@ function EmptyPanel({ title, copy, action }: { title: string; copy: string; acti
   return <div className="empty-panel"><div className="empty-art"><FolderKanban size={26}/><span/></div><h3>{title}</h3><p>{copy}</p>{action}</div>;
 }
 
-function Metric({ label, value, hint, icon: Icon }: { label: string; value: number | string; hint: string; icon: ComponentType<{ size?: number }> }) {
-  return <section className="metric"><div className="metric-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong><small>{hint}</small></section>;
-}
-
 function ProjectTable({ projects, compact = false }: { projects: Project[]; compact?: boolean }) {
   if (!projects.length) return <EmptyPanel title="Noch keine Projekte" copy="Legen Sie ein Projekt an, um einen Bauablaufplan zu importieren." action={<Link href="/projects" className="text-link">Zum Projektbereich <ArrowRight size={14}/></Link>}/>;
-  return <div className={cls('table-wrap', compact && 'dashboard-project-table')}><table><thead><tr><th>Projekt</th><th>Ort</th><th>Aufgaben</th><th>Zeitraum</th><th>Zuletzt geändert</th><th/></tr></thead><tbody>{projects.map((p) => <tr key={p.id} data-testid={`row-project-${p.id}`}><td><Link className="project-name-link" href={`/projects/${p.id}`}><span className="project-avatar">{(p.projectCode || p.name).slice(0, 2).toUpperCase()}</span><span><b>{p.name}</b><small>{p.projectCode || p.sourceFileName || 'Projekt'}</small></span></Link></td><td>{p.location || '—'}</td><td><span className="count-pill">{p.taskCount}</span></td><td className="date-cell">{p.startDate ? `${fmtShort(p.startDate)} – ${fmtShort(p.finishDate)}` : 'Noch kein Plan'}</td><td>{fmtDate(p.updatedAt)}</td><td><Link href={`/projects/${p.id}`} className="row-arrow" aria-label={`Projekt ${p.name} öffnen`} data-testid={`link-open-project-${p.id}`}><ArrowRight size={16}/></Link></td></tr>)}</tbody></table></div>;
+  return <div className={cls('table-wrap', compact && 'dashboard-project-table')}><table><thead><tr><th>Projekt</th><th>Ort</th>{!compact && <th>Aufgaben</th>}<th>Zeitraum</th><th>Zuletzt geändert</th><th/></tr></thead><tbody>{projects.map((p) => <tr key={p.id} data-testid={`row-project-${p.id}`}><td><Link className="project-name-link" href={`/projects/${p.id}`}><span className="project-avatar">{(p.projectCode || p.name).slice(0, 2).toUpperCase()}</span><span><b>{p.name}</b><small>{p.projectCode || p.sourceFileName || 'Projekt'}</small></span></Link></td><td>{p.location || '—'}</td>{!compact && <td><span className="count-pill">{p.taskCount}</span></td>}<td className="date-cell">{p.startDate ? `${fmtShort(p.startDate)} – ${fmtShort(p.finishDate)}` : 'Noch kein Plan'}</td><td>{fmtDate(p.updatedAt)}</td><td><Link href={`/projects/${p.id}`} className="row-arrow" aria-label={`Projekt ${p.name} öffnen`} data-testid={`link-open-project-${p.id}`}><ArrowRight size={16}/></Link></td></tr>)}</tbody></table></div>;
 }
 
 const projectSchema = z.object({
@@ -209,8 +205,7 @@ function Dashboard() {
   const refresh = () => summary.refetch();
   const d = summary.data;
   return <><PageHeading eyebrow="ARBEITSPLATZ · RUB" title="Guten Tag." description="Ihre Bauabläufe, Abhängigkeiten und nächsten Meilensteine im Überblick." action={<CreateProjectDialog/>}/>
-    {summary.isLoading ? <><div className="metric-grid">{[1,2,3,4].map(i => <div className="metric skeleton-metric" key={i}/>)}</div><Skeleton rows={4}/></> : summary.isError ? <ErrorPanel onRetry={refresh}/> : d ? <>
-      <div className="metric-grid"><Metric label="Projekte" value={d.projectCount} hint="im Arbeitsbereich" icon={FolderKanban}/><Metric label="Importierte Pläne" value={d.importedPlanCount} hint="MS Project XML" icon={FileCode2}/><Metric label="Aufgaben gesamt" value={d.totalTaskCount.toLocaleString('de-DE')} hint="über alle Projekte" icon={Activity}/><Metric label="Meilensteine" value={d.milestoneCount} hint="in allen Bauabläufen" icon={FlagIcon}/></div>
+    {summary.isLoading ? <Skeleton rows={4}/> : summary.isError ? <ErrorPanel onRetry={refresh}/> : d ? <>
       <div className="dashboard-grid"><section className="content-panel projects-panel"><div className="panel-heading"><div><div className="eyebrow">ZULETZT BEARBEITET</div><h2>Projekte</h2></div><Link href="/projects" className="text-link" data-testid="link-all-projects">Alle Projekte <ArrowRight size={14}/></Link></div><ProjectTable projects={d.recentProjects} compact/></section>
         <section className="content-panel milestone-panel"><div className="panel-heading"><div><div className="eyebrow">ALS NÄCHSTES</div><h2>Meilensteine</h2></div><CalendarDays size={19}/></div>{d.upcomingMilestones.length ? <div className="milestone-list">{d.upcomingMilestones.slice(0, 6).map((m, index) => <Link href={`/projects/${m.projectId}`} className="milestone-item" key={`${m.projectId}-${m.taskUid}`} data-testid={`milestone-${m.taskUid}`}><div className="milestone-date"><b>{fmtShort(m.date).split(' ')[0]}</b><small>{fmtShort(m.date).split(' ')[1]}</small></div><span className="milestone-line"><i/></span><span className="milestone-copy"><b>{m.taskName}</b><small>{m.projectName}</small></span><ChevronRight size={15}/></Link>)}</div> : <div className="milestone-empty"><CalendarDays size={20}/><span>Keine anstehenden Meilensteine.</span></div>}</section></div>
     </> : null}
