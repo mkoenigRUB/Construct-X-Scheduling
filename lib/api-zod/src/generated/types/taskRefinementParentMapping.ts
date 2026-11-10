@@ -5,12 +5,12 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
-import type { TaskRefinementParentCandidate } from './taskRefinementParentCandidate';
+import type { TaskRefinementParentTarget } from './taskRefinementParentTarget';
 
 export interface TaskRefinementParentMapping {
   sourceActivityIri: string;
   /** @nullable */
   sourceIdentifier: string | null;
   sourceName: string;
-  candidates: TaskRefinementParentCandidate[];
+  targetTask: TaskRefinementParentTarget | null;
 }

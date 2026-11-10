@@ -56,7 +56,6 @@ export function TaskRefinementImportDialog({
   const [jsonContent, setJsonContent] = useState("");
   const [sourceKind, setSourceKind] = useState<TaskRefinementInputSourceKind>("file");
   const [preview, setPreview] = useState<TaskRefinementPreview | null>(null);
-  const [parentAssignments, setParentAssignments] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
   const previewMutation = usePreviewProjectTaskRefinementImport();
@@ -64,11 +63,6 @@ export function TaskRefinementImportDialog({
   const removeExampleMutation = useRemoveProjectTaskRefinementExample();
   const hasExampleImport = tasks.some((task) => task.refinement?.sourceKind === "doppelboden-example");
   const hasErrors = preview?.issues.some((issue) => issue.severity === "error") ?? true;
-  const mappingsComplete = !!preview && preview.parentMappings.every((mapping) => {
-    const uid = parentAssignments[mapping.sourceActivityIri]
-      || (mapping.candidates.length === 1 ? mapping.candidates[0].uid : "");
-    return tasks.some((task) => task.uid === uid && !task.isMilestone && !task.refinement);
-  });
 
   const loadFile = async (file: File, kind: TaskRefinementInputSourceKind = "file") => {
     setError("");
@@ -84,7 +78,6 @@ export function TaskRefinementImportDialog({
       setSourceFileName(file.name);
       setJsonContent(text);
       setSourceKind(kind);
-      setParentAssignments({});
     } catch {
       setError("Die JSON-Datei konnte nicht gelesen werden.");
     }
@@ -99,7 +92,6 @@ export function TaskRefinementImportDialog({
       setSourceFileName(EXAMPLE_FILE);
       setJsonContent(text);
       setSourceKind("doppelboden-example");
-      setParentAssignments({});
       previewMutation.mutate(
         { projectId, data: { sourceFileName: EXAMPLE_FILE, jsonContent: text, sourceKind: "doppelboden-example" } },
         { onSuccess: result => setPreview(result), onError: cause => setError(errorMessage(cause, "Das Beispiel konnte nicht geprüft werden.")) },
@@ -120,11 +112,6 @@ export function TaskRefinementImportDialog({
       {
         onSuccess: result => {
           setPreview(result);
-          setParentAssignments(Object.fromEntries(
-            result.parentMappings
-              .filter(mapping => mapping.candidates.length === 1)
-              .map(mapping => [mapping.sourceActivityIri, mapping.candidates[0].uid]),
-          ));
         },
         onError: cause => setError(errorMessage(cause, "Die Datei konnte nicht geprüft werden.")),
       },
@@ -132,7 +119,7 @@ export function TaskRefinementImportDialog({
   };
 
   const importDetails = () => {
-    if (!preview || hasErrors || !mappingsComplete) return;
+    if (!preview || hasErrors) return;
     setError("");
     importMutation.mutate(
       {
@@ -142,7 +129,6 @@ export function TaskRefinementImportDialog({
           jsonContent,
           sourceKind,
           expectedRevision: scheduleRevision,
-          parentAssignments,
         },
       },
       {
@@ -247,29 +233,19 @@ export function TaskRefinementImportDialog({
               </div>
             )}
             {!hasErrors && preview.parentMappings.map(mapping => (
-              <label className="refinement-parent-map" key={mapping.sourceActivityIri}>
-                <span><b>Zuordnung zu vorhandenem Vorgang</b><small>{mapping.sourceIdentifier || mapping.sourceName} · {mapping.sourceName}</small></span>
-                <select
-                  value={parentAssignments[mapping.sourceActivityIri] || (mapping.candidates.length === 1 ? mapping.candidates[0].uid : "")}
-                  onChange={event => setParentAssignments(current => ({ ...current, [mapping.sourceActivityIri]: event.target.value }))}
-                  data-testid={`select-refinement-parent-${mapping.sourceActivityIri}`}
-                >
-                  <option value="">Vorgang auswählen …</option>
-                  {tasks.filter(task => !task.isMilestone && !task.refinement).map(task => (
-                    <option value={task.uid} key={task.uid}>{task.outlineNumber || task.id} · {task.name}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="refinement-parent-map" key={mapping.sourceActivityIri} data-testid={`resolved-refinement-parent-${mapping.sourceActivityIri}`}>
+                <span><b>Detaillierter Vorgang</b><small>{mapping.sourceIdentifier || mapping.sourceName} · {mapping.sourceName}</small></span>
+                <strong>{mapping.targetTask
+                  ? `${mapping.targetTask.outlineNumber || mapping.targetTask.id} · ${mapping.targetTask.name}`
+                  : "Kein eindeutiger Treffer im Terminplan"}</strong>
+              </div>
             ))}
             <div className="refinement-activity-list">
               {preview.activities.map(activity => {
                 const parent = preview.parentMappings.find(item => item.sourceActivityIri === activity.parentSourceActivityIri);
-                const selectedUid = parentAssignments[activity.parentSourceActivityIri]
-                  || (parent?.candidates.length === 1 ? parent.candidates[0].uid : "");
-                const parentTask = tasks.find(task => task.uid === selectedUid);
                 return (
                   <article className="refinement-activity-card" key={activity.sourceActivityIri}>
-                    <div><small>{activity.identifier}</small><b>{activity.name}</b><span>Untervorgang von {parentTask?.name || parent?.sourceName || "—"}</span></div>
+                    <div><small>{activity.identifier}</small><b>{activity.name}</b><span>Untervorgang von {parent?.targetTask?.name || parent?.sourceName || "—"}</span></div>
                     <div className="refinement-activity-meta"><span>{formatDate(activity.startDate)} – {formatDate(activity.finishDate)}</span><span>{activity.activityStatus}{activity.isMilestone ? " · Meilenstein" : ""}</span></div>
                     {activity.description && <p>{activity.description}</p>}
                     {activity.predecessorNames.length > 0 && <small>Vorgänger: {activity.predecessorNames.join(", ")}</small>}
@@ -281,7 +257,7 @@ export function TaskRefinementImportDialog({
               <span><Check size={14}/> Erst mit „Untervorgänge übernehmen“ wird der Terminplan geändert.</span>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setPreview(null)} data-testid="button-close-refinement-preview">Zurück</Button>
-                <Button type="button" onClick={importDetails} disabled={hasErrors || !mappingsComplete || importMutation.isPending} data-testid="button-confirm-refinement-import">
+                <Button type="button" onClick={importDetails} disabled={hasErrors || importMutation.isPending} data-testid="button-confirm-refinement-import">
                   {importMutation.isPending ? <Loader2 size={15} className="animate-spin"/> : <Check size={15}/>}
                   {importMutation.isPending ? "Wird übernommen …" : "Untervorgänge übernehmen"}
                 </Button>

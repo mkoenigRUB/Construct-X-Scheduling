@@ -9,6 +9,7 @@ import type {
 } from "@workspace/api-client-react";
 import {
   buildConstructXPlanningContext,
+  constructXRefinementRequestFileName,
   type ConstructXEntity,
   getConstructXTaskSelection,
   normalizeConstructXBaseUri,
@@ -244,6 +245,86 @@ test("Construct-X export preserves selected task data and explicitly requested d
   assert.equal(entities.some((entity) => entity["conx-bs:identifier"] === "wbs-root"), true);
   assert.equal(entities.some((entity) => entity["conx-bs:identifier"] === "lbs-root"), true);
   assert.equal(activities.some((entity) => entity["conx-cs:identifier"] === "2.3"), false);
+});
+
+test("refinement requests include only selected activities and a clear request message", () => {
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    purpose: "refinement-request",
+    refinementRequestMessage: "Bitte den ausgewählten Vorgang in ausführbare Schritte gliedern.",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const dataset = context.content.entities.find((entity) => hasType(entity, "dcat:Dataset"));
+  const activities = context.content.entities.filter((entity) => hasType(entity, "conx-cs:Activity"));
+  const schedule = context.content.entities.find((entity) => hasType(entity, "conx-cs:ConstructionSchedule"));
+
+  assert.equal(context.semanticModel.type, "PlanningContext");
+  assert.ok(context.identifier.startsWith("PFR-"));
+  assert.equal(
+    dataset?.["dcterms:title"] && (dataset["dcterms:title"] as { value: string }).value,
+    `Anfrage zur Feinterminierung – ${project.name}`,
+  );
+  assert.equal(
+    dataset?.["dcterms:description"] && (dataset["dcterms:description"] as { value: string }).value,
+    "Bitte den ausgewählten Vorgang in ausführbare Schritte gliedern.",
+  );
+  assert.deepEqual(activities.map((activity) => activity["conx-cs:identifier"]), ["2.2"]);
+  assert.deepEqual(
+    schedule?.["conx-cs:hasActivity"],
+    ["https://data.example.org/project/campuslabor/activity/selected"],
+  );
+  assert.throws(
+    () => buildConstructXPlanningContext({
+      project,
+      tasks,
+      wbsNodes,
+      lbsNodes,
+      gaebDocument,
+      selectedTaskUids: [],
+      baseUri: "https://data.example.org/project/campuslabor",
+      purpose: "refinement-request",
+    }),
+    /Wählen Sie mindestens einen Vorgang/,
+  );
+  assert.equal(
+    constructXRefinementRequestFileName("Musterprojekt – Campuslabor"),
+    "construct-x-musterprojekt-campuslabor-feinterminierungsanfrage.json",
+  );
+});
+
+test("Construct-X export reuses the stored activity IRI for nodes and linked data", () => {
+  const taskIri = "https://data.construct-x.example/project/campuslabor/activity/selected";
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks: tasks.map((entry) => entry.uid === "selected" ? { ...entry, iri: taskIri } : entry),
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    dependencyOptions: { includePredecessors: true },
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const activity = context.content.entities.find((entity) =>
+    hasType(entity, "conx-cs:Activity") && entity["conx-cs:identifier"] === "2.2");
+  const relationship = context.content.entities.find((entity) =>
+    hasType(entity, "conx-cs:PrecedenceRelationship")
+    && entity["conx-cs:hasSuccessor"] === taskIri);
+  const split = context.content.entities.find((entity) => hasType(entity, "conx-gaeb:QuantitySplit"));
+  const report = context.content.entities.find((entity) =>
+    hasType(entity, "conx-cpr:ConstructionProgressReport")
+    && entity["conx-sprl:reportsOnActivity"] === taskIri);
+
+  assert.equal(activity?.id, taskIri);
+  assert.equal(relationship?.["conx-cs:hasSuccessor"], taskIri);
+  assert.equal(split?.["conx-sbq:isAssignedToActivity"], taskIri);
+  assert.equal(report?.["conx-sprl:reportsOnActivity"], taskIri);
 });
 
 test("selected successors are included as one-hop context with their relationship", () => {

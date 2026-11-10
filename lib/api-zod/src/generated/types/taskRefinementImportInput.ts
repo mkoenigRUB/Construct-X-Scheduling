@@ -5,7 +5,6 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
-import type { TaskRefinementImportInputParentAssignments } from './taskRefinementImportInputParentAssignments';
 import type { TaskRefinementInput } from './taskRefinementInput';
 
 export type TaskRefinementImportInput = TaskRefinementInput & {
@@ -15,5 +14,4 @@ export type TaskRefinementImportInput = TaskRefinementInput & {
      * @pattern ^[a-f0-9]{64}$
      */
   expectedRevision: string;
-  parentAssignments: TaskRefinementImportInputParentAssignments;
 };

@@ -3,9 +3,11 @@ import type {
   ActivityStatus,
   StoredPrecedenceRelationship,
 } from "@workspace/db";
+import { constructXTaskIri } from "./construct-x-task-iri.ts";
 
 export type ScheduleTask = {
   uid: string;
+  iri: string;
   id: string;
   outlineNumber: string | null;
   outlineLevel: number;
@@ -24,6 +26,7 @@ export type ScheduleTask = {
   isSummary: boolean;
   predecessorUids: string[];
   predecessorRelationships: StoredPrecedenceRelationship[];
+  refinement: null;
 };
 
 export type ImportIssue = {
@@ -197,7 +200,7 @@ function calculateDuration(
   return Math.max(0, Math.round(elapsed * 100) / 100);
 }
 
-export function parseMsProjectXml(xml: string): ParsedProjectXml {
+export function parseMsProjectXml(xml: string, projectId: string): ParsedProjectXml {
   if (xml.length === 0) {
     throw new ProjectXmlError("Die XML-Datei ist leer.");
   }
@@ -337,6 +340,7 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
     const parsedDuration = durationInWorkingDays(getField(rawTask, "Duration"));
     return {
       uid,
+      iri: constructXTaskIri(projectId, uid),
       id: sourceId ?? uid,
       outlineNumber: text(getField(rawTask, "OutlineNumber")),
       outlineLevel,
@@ -361,6 +365,7 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
       isSummary: truthy(getField(rawTask, "Summary")),
       predecessorUids: rawPredecessors,
       predecessorRelationships,
+      refinement: null,
       wbsNodeId: null,
       lbsNodeId: null,
       gaebAllocations: [],

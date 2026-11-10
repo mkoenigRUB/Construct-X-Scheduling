@@ -17,6 +17,7 @@ import {
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ConstructXExportDialog } from '@/components/construct-x-export-dialog';
+import { ConstructXRefinementRequestDialog } from '@/components/construct-x-refinement-request-dialog';
 import { GaebImportPanel } from '@/components/gaeb-import-panel';
 import { GaebStructureCard } from '@/components/gaeb-structure-card';
 import { TaskRefinementImportDialog } from '@/components/task-refinement-import-dialog';
@@ -1097,7 +1098,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
           <Tabs value={activeTaskTab} onValueChange={setActiveTaskTab} className="task-editor-tabs">
             <TabsList className="task-editor-tab-list" aria-label="Bereiche des Vorgangs">
               <TabsTrigger type="button" value="general" data-testid="tab-task-general">Allgemein</TabsTrigger>
-              <TabsTrigger type="button" value="schedule-details" data-testid="tab-task-schedule-details">Termin & Status</TabsTrigger>
+              <TabsTrigger type="button" value="schedule-details" data-testid="tab-task-schedule-details">Termine</TabsTrigger>
               <TabsTrigger type="button" value="psp" data-testid="tab-task-psp">PSP</TabsTrigger>
               <TabsTrigger type="button" value="lbs" data-testid="tab-task-lbs">LBS</TabsTrigger>
               <TabsTrigger type="button" value="gaeb" data-testid="tab-task-gaeb">LV & Mengensplits{editGaebAllocations.length > 0 && <span className="task-tab-count">{editGaebAllocations.length}</span>}</TabsTrigger>
@@ -1109,7 +1110,6 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
                 <label className="task-editor-field"><span>Beginn</span><Input type="date" value={editStartDate} onChange={event => { setEditStartDate(event.target.value); if (editIsMilestone) setEditFinishDate(event.target.value); }} data-testid="input-task-start-date"/></label>
                 <label className="task-editor-field"><span>Ende</span><Input type="date" value={editFinishDate} onChange={event => setEditFinishDate(event.target.value)} data-testid="input-task-finish-date"/></label>
                 <label className="task-editor-field"><span>Dauer (Tage)</span><Input type="number" min={0} step="any" value={editDurationDays} onChange={event => setEditDurationDays(event.target.value)} placeholder="Nicht angegeben" data-testid="input-task-duration"/></label>
-                <label className="task-editor-field"><span>Fortschritt (%)</span><Input type="number" min={0} max={100} step={1} value={editPercentComplete} onChange={event => setEditPercentComplete(event.target.value)} required data-testid="input-task-progress"/></label>
                 <div className="task-editor-field">
                   <span>Vorgangsart</span>
                   {editingTask?.isSummary
@@ -1155,6 +1155,19 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
                     <option value="Completed">Beendet</option>
                     <option value="Cancelled">Abgebrochen</option>
                   </select>
+                </label>
+                <label className="task-editor-field">
+                  <span>Fortschritt (%)</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={editPercentComplete}
+                    onChange={event => setEditPercentComplete(event.target.value)}
+                    required
+                    data-testid="input-task-progress"
+                  />
                 </label>
                 <label className="task-editor-field">
                   <span>Frühester Beginn (FAT)</span>
@@ -1330,7 +1343,7 @@ function ProjectDetail() {
     <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
     <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
     <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
-    <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><div className="schedule-title-actions"><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
+    <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;
 }

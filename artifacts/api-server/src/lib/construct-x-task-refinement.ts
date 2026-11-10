@@ -6,6 +6,7 @@ import type {
   StoredScheduleTask,
   StoredTaskRefinement,
 } from "@workspace/db";
+import { constructXTaskIri } from "./construct-x-task-iri.ts";
 
 export type TaskRefinementSourceKind = "file" | "doppelboden-example";
 export type RefinementIssue = { severity: "warning" | "error"; code: string; message: string };
@@ -13,7 +14,7 @@ export type RefinementParentMapping = {
   sourceActivityIri: string;
   sourceIdentifier: string | null;
   sourceName: string;
-  candidates: Array<Pick<StoredScheduleTask, "uid" | "id" | "outlineNumber" | "name">>;
+  targetTask: Pick<StoredScheduleTask, "uid" | "id" | "outlineNumber" | "name"> | null;
 };
 export type RefinementActivityPreview = {
   sourceActivityIri: string;
@@ -133,18 +134,13 @@ function normalizeRelationshipType(value: string | null): PrecedenceRelationship
 
 function matchingTasks(
   sourceIri: string,
-  sourceIdentifier: string | null,
-  sourceName: string | null,
+  projectId: string,
   tasks: StoredScheduleTask[],
 ): StoredScheduleTask[] {
   const assignableTasks = tasks.filter((task) => !task.refinement && !task.isMilestone);
-  const localId = sourceIdentifier || lastSegment(sourceIri);
-  const exact = assignableTasks.filter((task) =>
-    [task.uid, task.id, task.outlineNumber].some((value) => value === localId || value === lastSegment(sourceIri)),
+  return assignableTasks.filter((task) =>
+    (task.iri ?? constructXTaskIri(projectId, task.uid)) === sourceIri,
   );
-  if (exact.length) return exact;
-  if (sourceName) return assignableTasks.filter((task) => task.name.trim().toLocaleLowerCase() === sourceName.trim().toLocaleLowerCase());
-  return [];
 }
 
 export function parseTaskRefinement(
@@ -152,6 +148,7 @@ export function parseTaskRefinement(
   sourceFileName: string,
   sourceKind: TaskRefinementSourceKind,
   existingTasks: StoredScheduleTask[],
+  projectId: string,
 ): { parsed: ParsedTaskRefinement; response: {
   sourceFileName: string;
   sourceKind: TaskRefinementSourceKind;
@@ -231,12 +228,32 @@ export function parseTaskRefinement(
     const parentIdentifier = parentEntity ? text(parentEntity, "identifier") : lastSegment(rootParentIri);
     const parentName = parentEntity ? text(parentEntity, "name") : parentIdentifier || rootParentIri;
     if (!mappingByIri.has(rootParentIri)) {
-      const candidates = matchingTasks(rootParentIri, parentIdentifier, parentName, existingTasks);
+      const candidates = matchingTasks(rootParentIri, projectId, existingTasks);
+      if (candidates.length === 0) {
+        issues.push({
+          severity: "error",
+          code: "unmatched_parent",
+          message: `Für die IRI des übergeordneten Vorgangs „${parentName || parentIdentifier || rootParentIri}“ gibt es keinen passenden Vorgang im Terminplan.`,
+        });
+      } else if (candidates.length > 1) {
+        issues.push({
+          severity: "error",
+          code: "ambiguous_parent",
+          message: `Die übergeordnete IRI für „${parentName || parentIdentifier || rootParentIri}“ ist mehreren Vorgängen zugeordnet. Der Terminplan kann die Referenz nicht eindeutig auflösen.`,
+        });
+      }
       mappingByIri.set(rootParentIri, {
         sourceActivityIri: rootParentIri,
         sourceIdentifier: parentIdentifier,
         sourceName: parentName || rootParentIri,
-        candidates: candidates.map(({ uid, id, outlineNumber, name: taskName }) => ({ uid, id, outlineNumber, name: taskName })),
+        targetTask: candidates.length === 1
+          ? {
+              uid: candidates[0].uid,
+              id: candidates[0].id,
+              outlineNumber: candidates[0].outlineNumber,
+              name: candidates[0].name,
+            }
+          : null,
       });
     }
     const startDate = dateValue(entity, "plannedStart");
@@ -287,10 +304,6 @@ export function parseTaskRefinement(
   }
 
   const parentMappings = [...mappingByIri.values()];
-  const matchedUids = new Map<string, string>();
-  for (const mapping of parentMappings) {
-    if (mapping.candidates.length === 1) matchedUids.set(mapping.sourceActivityIri, mapping.candidates[0].uid);
-  }
   if (activities.length && parentMappings.length === 0) {
     issues.push({ severity: "error", code: "missing_parent_mapping", message: "Für die Detailvorgänge wurde kein übergeordneter Vorgang erkannt." });
   }
@@ -327,17 +340,20 @@ export function createTaskRefinementImport(input: {
   jsonContent: string;
   sourceFileName: string;
   sourceKind: TaskRefinementSourceKind;
-  parentAssignments: Record<string, string>;
 }): { tasks: StoredScheduleTask[]; batchId: string } {
-  const { parsed } = parseTaskRefinement(input.jsonContent, input.sourceFileName, input.sourceKind, input.existingTasks);
+  const { parsed } = parseTaskRefinement(
+    input.jsonContent,
+    input.sourceFileName,
+    input.sourceKind,
+    input.existingTasks,
+    input.projectId,
+  );
   const errors = parsed.issues.filter((issue) => issue.severity === "error");
   if (errors.length) throw new Error(errors.map((issue) => issue.message).join(" "));
   const parentUidBySourceIri = new Map<string, string>();
   for (const mapping of parsed.parentMappings) {
-    const uid = input.parentAssignments[mapping.sourceActivityIri]
-      || (mapping.candidates.length === 1 ? mapping.candidates[0].uid : "");
-    const parent = input.existingTasks.find((task) => task.uid === uid);
-    if (!parent) throw new Error(`Bitte ordnen Sie „${mapping.sourceName}“ einem vorhandenen Vorgang zu.`);
+    const parent = mapping.targetTask && input.existingTasks.find((task) => task.uid === mapping.targetTask!.uid);
+    if (!parent) throw new Error(`Der übergeordnete Vorgang „${mapping.sourceName}“ ist nicht eindeutig im Terminplan enthalten.`);
     if (parent.refinement) throw new Error(`Der importierte Detailvorgang „${parent.name}“ kann nicht als Ziel verwendet werden.`);
     if (parent.isMilestone) throw new Error(`Der Meilenstein „${parent.name}“ kann keine Untervorgänge aufnehmen.`);
     parentUidBySourceIri.set(mapping.sourceActivityIri, parent.uid);
@@ -408,6 +424,7 @@ export function createTaskRefinementImport(input: {
     };
     return {
       uid,
+      iri: activity.sourceActivityIri,
       id: activity.identifier,
       outlineNumber: activity.hierarchyCode || activity.identifier,
       outlineLevel: 1,

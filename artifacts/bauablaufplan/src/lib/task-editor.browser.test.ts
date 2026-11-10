@@ -511,6 +511,57 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="dialog-construct-x-export"]') === null`,
       "the closed Construct-X export dialog",
     );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-open-refinement-request-export"]').disabled === false`),
+      true,
+      "a selected task should enable the refinement request export",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-refinement-request-export"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-refinement-request-export"]') !== null`,
+      "the refinement request export dialog",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview"]') !== null`),
+      true,
+      "the request dialog should show the highlighted structural preview before download",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview-code"]').textContent.includes('Bitte erstellen Sie eine Feinterminierung')`),
+      true,
+      "the request message should be included in the JSON preview",
+    );
+    await evaluate(`window.__lastExportBlob = null; document.querySelector('[data-testid="button-download-refinement-request-json"]').click()`);
+    await waitForBrowser(`window.__lastExportBlob !== null`, "the Construct-X refinement request JSON");
+    const refinementRequest = await evaluate<{
+      fileName: string;
+      identifier: string;
+      title: string;
+      message: string;
+      taskIdentifiers: string[];
+    }>(
+      `window.__lastExportBlob.text().then(text => {
+        const json = JSON.parse(text);
+        const dataset = json.content.entities.find(entity => entity.type === "dcat:Dataset");
+        return {
+          fileName: window.__lastExportName,
+          identifier: json.identifier,
+          title: dataset["dcterms:title"].value,
+          message: dataset["dcterms:description"].value,
+          taskIdentifiers: json.content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+        };
+      })`,
+    );
+    assert.equal(refinementRequest.fileName, "construct-x-ui-testprojekt-feinterminierungsanfrage.json");
+    assert.ok(refinementRequest.identifier.startsWith("PFR-"));
+    assert.equal(refinementRequest.title, "Anfrage zur Feinterminierung – UI-Testprojekt");
+    assert.match(refinementRequest.message, /isSubActivityOf/);
+    assert.deepEqual(refinementRequest.taskIdentifiers, ["a"], "the request should contain only the selected task");
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-refinement-request-export"]') === null`,
+      "the closed refinement request dialog",
+    );
     await evaluate(`document.querySelector('[data-testid="button-open-construct-x-export"]').click()`);
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-construct-x-export"]') !== null`,
@@ -799,7 +850,6 @@ test("Task editor saves changes and shows them again after a full page reload", 
       setInput('[data-testid="input-task-start-date"]', "2026-03-10");
       setInput('[data-testid="input-task-finish-date"]', "2026-03-25");
       setInput('[data-testid="input-task-duration"]', "15.5");
-      setInput('[data-testid="input-task-progress"]', "75");
       const detailsTab = document.querySelector('[data-testid="tab-task-schedule-details"]');
       detailsTab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     })()`);
@@ -815,6 +865,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
         element.dispatchEvent(new Event("input", { bubbles: true }));
         element.dispatchEvent(new Event("change", { bubbles: true }));
       };
+      setValue('[data-testid="input-task-progress"]', "75", HTMLInputElement.prototype);
       setValue('[data-testid="textarea-task-description"]', "Kontrollierte Ablaufbeschreibung", HTMLTextAreaElement.prototype);
       setValue('[data-testid="select-task-status"]', "InProgress", HTMLSelectElement.prototype);
       setValue('[data-testid="input-task-earliest-start"]', "2026-03-10T08:00", HTMLInputElement.prototype);
@@ -1084,20 +1135,29 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="dialog-task-editor"]') !== null`,
       "the reloaded task editor",
     );
-    const values = await evaluate<{
+    await evaluate(`document.querySelector('[data-testid="tab-task-general"]').dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="input-task-start-date"]') !== null`,
+      "the reloaded general task fields",
+    );
+    const generalValues = await evaluate<{
       name: string;
       startDate: string;
       finishDate: string;
       duration: string;
-      progress: string;
     }>(`(() => ({
       name: document.querySelector('[data-testid="input-task-name"]').value,
       startDate: document.querySelector('[data-testid="input-task-start-date"]').value,
       finishDate: document.querySelector('[data-testid="input-task-finish-date"]').value,
       duration: document.querySelector('[data-testid="input-task-duration"]').value,
-      progress: document.querySelector('[data-testid="input-task-progress"]').value,
     }))()`);
-    assert.deepEqual(values, {
+    await evaluate(`document.querySelector('[data-testid="tab-task-schedule-details"]').dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="input-task-progress"]') !== null`,
+      "the progress field under the Termine tab",
+    );
+    const progress = await evaluate<string>(`document.querySelector('[data-testid="input-task-progress"]').value`);
+    assert.deepEqual({ ...generalValues, progress }, {
       name: "Montage abgeschlossen",
       startDate: "2026-03-10",
       finishDate: "2026-03-25",

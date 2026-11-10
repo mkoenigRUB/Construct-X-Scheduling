@@ -46,6 +46,8 @@ export type ConstructXExportInput = {
   baseUri: string;
   dependencyOptions?: ConstructXDependencyOptions;
   generatedAt?: string;
+  purpose?: "schedule" | "refinement-request";
+  refinementRequestMessage?: string;
 };
 
 const CONFORMS_TO = [
@@ -249,6 +251,7 @@ function addGaebEntities(
   document: GaebDocument | null,
   tasks: ScheduleTask[],
   baseUri: string,
+  activityUri: (uid: string) => string,
 ): string | undefined {
   const allocations = tasks.flatMap((task) =>
     (task.gaebAllocations ?? []).map((allocation) => {
@@ -454,7 +457,7 @@ function addGaebEntities(
         "conx-gaeb:isQuantitySplitOf": itemUri(position.id),
         "conx-gaeb:quantity": literal(allocation.quantity, "xsd:decimal"),
         "conx-gaeb:unitCode": position.unit === "m²" ? "m2" : position.unit === "m³" ? "m3" : position.unit,
-        "conx-sbq:isAssignedToActivity": `${baseUri}/activity/${safeSegment(allocation.task.uid)}`,
+        "conx-sbq:isAssignedToActivity": activityUri(allocation.task.uid),
         "dcterms:source": allocation.split.id,
       });
     }
@@ -472,6 +475,10 @@ export function buildConstructXPlanningContext(
   }
   const generatedAtIso = new Date(generatedAt).toISOString();
   const requestedTaskUids = [...input.selectedTaskUids];
+  const isRefinementRequest = input.purpose === "refinement-request";
+  if (isRefinementRequest && requestedTaskUids.length === 0) {
+    throw new Error("Wählen Sie mindestens einen Vorgang für die Verfeinerungsanfrage aus.");
+  }
   const selection = getConstructXTaskSelection(
     input.tasks,
     requestedTaskUids.length > 0 ? requestedTaskUids : input.tasks.map((task) => task.uid),
@@ -484,9 +491,10 @@ export function buildConstructXPlanningContext(
   const includedTasks = input.tasks.filter((task) => selection.includedTaskUids.has(task.uid));
   const taskByUid = new Map(input.tasks.map((task) => [task.uid, task]));
   const parentByUid = getTaskParents(input.tasks);
-  const activityUri = (uid: string) => `${baseUri}/activity/${safeSegment(uid)}`;
+  const activityUri = (uid: string) =>
+    taskByUid.get(uid)?.iri || `${baseUri}/activity/${safeSegment(uid)}`;
   const scheduleUri = `${baseUri}/schedule/${safeSegment(input.project.id)}`;
-  const datasetIdentifier = `PCS-${safeSegment(input.project.id)}-${generatedAtIso.replace(/[-:.TZ]/g, "")}`;
+  const datasetIdentifier = `${isRefinementRequest ? "PFR" : "PCS"}-${safeSegment(input.project.id)}-${generatedAtIso.replace(/[-:.TZ]/g, "")}`;
   const datasetUri = `${baseUri}/exchange/package/${datasetIdentifier}`;
   const entities: ConstructXEntity[] = [];
   const activities = includedTasks.map((task) => activityUri(task.uid));
@@ -506,9 +514,16 @@ export function buildConstructXPlanningContext(
     id: datasetUri,
     type: "dcat:Dataset",
     "dcterms:identifier": datasetIdentifier,
-    "dcterms:title": { value: `Planning Context – ${input.project.name}`, language: "de" },
+    "dcterms:title": {
+      value: isRefinementRequest
+        ? `Anfrage zur Feinterminierung – ${input.project.name}`
+        : `Planning Context – ${input.project.name}`,
+      language: "de",
+    },
     "dcterms:description": {
-      value: "Construct-X-Planungskontext mit ausgewählten Vorgängen und den zugehörigen Termin-, Fortschritts-, Struktur- und LV-Verknüpfungen. Termine sind im Quellsystem taggenau gespeichert; fehlende Uhrzeiten werden nicht ergänzt.",
+      value: isRefinementRequest
+        ? input.refinementRequestMessage?.trim() || "Bitte erstellen Sie eine Feinterminierung der ausgewählten Vorgänge als ausführbare Untervorgänge. Verweisen Sie jeden neuen Vorgang mit conx-cs:isSubActivityOf auf die IRI des jeweiligen Ausgangsvorgangs."
+        : "Construct-X-Planungskontext mit ausgewählten Vorgängen und den zugehörigen Termin-, Fortschritts-, Struktur- und LV-Verknüpfungen. Termine sind im Quellsystem taggenau gespeichert; fehlende Uhrzeiten werden nicht ergänzt.",
       language: "de",
     },
     "dcterms:conformsTo": CONFORMS_TO,
@@ -626,6 +641,7 @@ export function buildConstructXPlanningContext(
     input.gaebDocument,
     input.tasks.filter((task) => selection.primaryTaskUids.has(task.uid)),
     baseUri,
+    activityUri,
   );
   if (wbsStructureUri) scheduleEntity["conx-sbl:usesWorkBreakdownStructure"] = wbsStructureUri;
   if (lbsStructureUri) scheduleEntity["conx-sbl:usesLocationBreakdownStructure"] = lbsStructureUri;
@@ -643,11 +659,20 @@ export function buildConstructXPlanningContext(
 }
 
 export function constructXExportFileName(projectName: string): string {
-  const safeName = projectName
+  const safeName = safeProjectFileSegment(projectName);
+  return `construct-x-${safeName || "planungskontext"}.json`;
+}
+
+export function constructXRefinementRequestFileName(projectName: string): string {
+  const safeName = safeProjectFileSegment(projectName);
+  return `construct-x-${safeName || "projekt"}-feinterminierungsanfrage.json`;
+}
+
+function safeProjectFileSegment(projectName: string): string {
+  return projectName
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .toLowerCase();
-  return `construct-x-${safeName || "planungskontext"}.json`;
 }

@@ -48,6 +48,7 @@ import {
   type StoredGaebEntry,
 } from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
+import { constructXTaskIri, withConstructXTaskIris } from "../lib/construct-x-task-iri";
 import { GaebX83Error, parseGaebX83Xml } from "../lib/gaeb-x83-xml";
 import { updateProjectTaskEdit } from "../lib/project-task-edit";
 import {
@@ -105,6 +106,7 @@ function planResponse(project: typeof projectsTable.$inferSelect) {
       );
       return {
         ...task,
+        iri: task.iri ?? constructXTaskIri(project.id, task.uid),
         description: task.description ?? null,
         activityStatus:
           task.activityStatus ??
@@ -139,6 +141,34 @@ function planResponse(project: typeof projectsTable.$inferSelect) {
   };
 }
 
+async function persistMissingTaskIris(
+  initialProject: typeof projectsTable.$inferSelect,
+): Promise<typeof projectsTable.$inferSelect | undefined> {
+  let project: typeof projectsTable.$inferSelect | undefined = initialProject;
+  for (let attempt = 0; attempt < 3 && project; attempt += 1) {
+    if (project.tasks.every((task) => Boolean(task.iri))) return project;
+    const tasks = withConstructXTaskIris(project.id, project.tasks);
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ tasks })
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.updatedAt, project.updatedAt),
+        ),
+      )
+      .returning();
+    if (updatedProject) return updatedProject;
+
+    [project] = await db
+      .select()
+      .from(projectsTable)
+      .where(eq(projectsTable.id, initialProject.id));
+  }
+  return project;
+}
+
 function validateBreakdownNodes(nodes: BreakdownNode[]): string | null {
   const byId = new Map<string, BreakdownNode>();
   for (const node of nodes) {
@@ -168,7 +198,7 @@ async function findProject(projectId: string) {
     .select()
     .from(projectsTable)
     .where(eq(projectsTable.id, projectId));
-  return project;
+  return project ? persistMissingTaskIris(project) : project;
 }
 
 function validateXmlFileName(fileName: string): string | null {
@@ -215,10 +245,12 @@ function sendScheduleConflict(res: Response) {
 }
 
 router.get("/dashboard/summary", async (_req, res): Promise<void> => {
-  const projects = await db
+  const projectRows = await db
     .select()
     .from(projectsTable)
     .orderBy(desc(projectsTable.updatedAt));
+  const projects = (await Promise.all(projectRows.map(persistMissingTaskIris)))
+    .filter((project): project is typeof projectRows[number] => project !== undefined);
 
   const milestones = projects
     .flatMap((project) =>
@@ -256,10 +288,12 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
 });
 
 router.get("/projects", async (_req, res): Promise<void> => {
-  const projects = await db
+  const projectRows = await db
     .select()
     .from(projectsTable)
     .orderBy(desc(projectsTable.updatedAt));
+  const projects = (await Promise.all(projectRows.map(persistMissingTaskIris)))
+    .filter((project): project is typeof projectRows[number] => project !== undefined);
   res.json(ListProjectsResponse.parse(projects.map(projectResponse)));
 });
 
@@ -324,7 +358,7 @@ router.post(
     }
 
     try {
-      const parsedXml = parseMsProjectXml(body.data.xmlContent);
+      const parsedXml = parseMsProjectXml(body.data.xmlContent, project.id);
       res.json(
         PreviewProjectImportResponse.parse({
           sourceFileName: body.data.sourceFileName,
@@ -378,7 +412,7 @@ router.post(
 
     let parsedXml;
     try {
-      parsedXml = parseMsProjectXml(body.data.xmlContent);
+      parsedXml = parseMsProjectXml(body.data.xmlContent, project.id);
     } catch (error) {
       if (error instanceof ProjectXmlError) {
         res.status(400).json({ error: error.message });
@@ -410,6 +444,7 @@ router.post(
       const previous = previousTasks.get(task.uid);
       return {
         ...task,
+        iri: previous?.iri ?? task.iri,
         description:
           previous?.description !== undefined
             ? previous.description
@@ -639,6 +674,7 @@ router.post(
         body.data.sourceFileName,
         body.data.sourceKind,
         project.tasks,
+        project.id,
       );
       res.json(PreviewProjectTaskRefinementImportResponse.parse(response));
     } catch (error) {
@@ -679,6 +715,7 @@ router.post(
         body.data.sourceFileName,
         body.data.sourceKind,
         project.tasks,
+        project.id,
       ).parsed;
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : "Die Datei konnte nicht geprüft werden." });
@@ -704,7 +741,6 @@ router.post(
         jsonContent: body.data.jsonContent,
         sourceFileName: body.data.sourceFileName,
         sourceKind: body.data.sourceKind,
-        parentAssignments: body.data.parentAssignments,
       }).tasks;
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : "Die Vorgangsdetails konnten nicht übernommen werden." });

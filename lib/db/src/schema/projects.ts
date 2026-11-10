@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export type StoredScheduleTask = {
   uid: string;
+  iri?: string;
   id: string;
   outlineNumber: string | null;
   outlineLevel: number;

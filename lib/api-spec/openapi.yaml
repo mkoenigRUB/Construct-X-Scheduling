@@ -228,7 +228,7 @@ paths:
               $ref: "#/components/schemas/TaskRefinementInput"
       responses:
         "200":
-          description: Parsed detail activities and target-task mappings
+          description: Parsed detail activities and their resolved existing target tasks
           content:
             application/json:
               schema:
@@ -499,6 +499,8 @@ components:
       properties:
         uid:
           type: string
+        iri:
+          type: string
         id:
           type: string
         outlineNumber:
@@ -611,12 +613,8 @@ components:
               minLength: 64
               maxLength: 64
               pattern: "^[a-f0-9]{64}$"
-            parentAssignments:
-              type: object
-              additionalProperties:
-                type: string
-          required: [expectedRevision, parentAssignments]
-    TaskRefinementParentCandidate:
+          required: [expectedRevision]
+    TaskRefinementParentTarget:
       type: object
       properties:
         uid:
@@ -637,11 +635,11 @@ components:
           type: ["string", "null"]
         sourceName:
           type: string
-        candidates:
-          type: array
-          items:
-            $ref: "#/components/schemas/TaskRefinementParentCandidate"
-      required: [sourceActivityIri, sourceIdentifier, sourceName, candidates]
+        targetTask:
+          oneOf:
+            - $ref: "#/components/schemas/TaskRefinementParentTarget"
+            - type: "null"
+      required: [sourceActivityIri, sourceIdentifier, sourceName, targetTask]
     TaskRefinementActivityPreview:
       type: object
       properties:

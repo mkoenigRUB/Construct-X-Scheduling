@@ -12,6 +12,7 @@ import type { TaskRefinementMetadata } from './taskRefinementMetadata';
 
 export interface ScheduleTask {
   uid: string;
+  iri?: string;
   id: string;
   /** @nullable */
   outlineNumber: string | null;

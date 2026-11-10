@@ -120,6 +120,7 @@ export interface TaskRefinementMetadata {
 
 export interface ScheduleTask {
   uid: string;
+  iri?: string;
   id: string;
   /** @nullable */
   outlineNumber: string | null;
@@ -189,8 +190,6 @@ export interface ExpectedScheduleRevision {
   expectedRevision: string;
 }
 
-export type TaskRefinementImportInputParentAssignments = {[key: string]: string};
-
 export type TaskRefinementImportInput = TaskRefinementInput & {
   /**
      * @minLength 64
@@ -198,10 +197,9 @@ export type TaskRefinementImportInput = TaskRefinementInput & {
      * @pattern ^[a-f0-9]{64}$
      */
   expectedRevision: string;
-  parentAssignments: TaskRefinementImportInputParentAssignments;
 };
 
-export interface TaskRefinementParentCandidate {
+export interface TaskRefinementParentTarget {
   uid: string;
   id: string;
   /** @nullable */
@@ -214,7 +212,7 @@ export interface TaskRefinementParentMapping {
   /** @nullable */
   sourceIdentifier: string | null;
   sourceName: string;
-  candidates: TaskRefinementParentCandidate[];
+  targetTask: TaskRefinementParentTarget | null;
 }
 
 export type TaskRefinementActivityPreviewActivityStatus = typeof TaskRefinementActivityPreviewActivityStatus[keyof typeof TaskRefinementActivityPreviewActivityStatus];

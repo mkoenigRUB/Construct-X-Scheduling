@@ -181,6 +181,7 @@ export const GetProjectPlanResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -302,6 +303,7 @@ export const PreviewProjectImportResponse = zod.object({
   "finishDate": zod.string().date().nullable(),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -424,6 +426,7 @@ export const ImportProjectXmlResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -648,6 +651,7 @@ export const ImportProjectGaebX83Response = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -768,12 +772,12 @@ export const PreviewProjectTaskRefinementImportResponse = zod.object({
   "sourceActivityIri": zod.string(),
   "sourceIdentifier": zod.string().nullable(),
   "sourceName": zod.string(),
-  "candidates": zod.array(zod.object({
+  "targetTask": zod.union([zod.object({
   "uid": zod.string(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "name": zod.string()
-}))
+}),zod.null()])
 })),
   "issues": zod.array(zod.object({
   "severity": zod.enum(['warning', 'error']),
@@ -806,8 +810,7 @@ export const ImportProjectTaskRefinementsBody = zod.object({
   "jsonContent": zod.string().min(1).max(importProjectTaskRefinementsBodyOneJsonContentMax),
   "sourceKind": zod.enum(['file', 'doppelboden-example'])
 }).and(zod.object({
-  "expectedRevision": zod.string().min(importProjectTaskRefinementsBodyTwoExpectedRevisionMin).max(importProjectTaskRefinementsBodyTwoExpectedRevisionMax).regex(importProjectTaskRefinementsBodyTwoExpectedRevisionRegExp),
-  "parentAssignments": zod.record(zod.string(), zod.string())
+  "expectedRevision": zod.string().min(importProjectTaskRefinementsBodyTwoExpectedRevisionMin).max(importProjectTaskRefinementsBodyTwoExpectedRevisionMax).regex(importProjectTaskRefinementsBodyTwoExpectedRevisionRegExp)
 }))
 
 export const importProjectTaskRefinementsResponseProjectScheduleRevisionMin = 64;
@@ -863,6 +866,7 @@ export const ImportProjectTaskRefinementsResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -1016,6 +1020,7 @@ export const RemoveProjectTaskRefinementExampleResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -1315,6 +1320,7 @@ export const UpdateProjectTaskResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -1499,6 +1505,7 @@ export const UpdateGaebEntriesResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
@@ -1666,6 +1673,7 @@ export const UpdateGaebQuantitySplitsResponse = zod.object({
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
+  "iri": zod.string().optional(),
   "id": zod.string(),
   "outlineNumber": zod.string().nullable(),
   "outlineLevel": zod.number().int(),
