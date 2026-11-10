@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import express from "express";
+import test from "node:test";
+import type { StoredScheduleTask } from "@workspace/db";
+import { constructXTaskIri } from "../lib/construct-x-task-iri.ts";
+import { parseTaskRefinement } from "../lib/construct-x-task-refinement.ts";
+
+const projectId = "a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa";
+const legacyIri = `https://data.construct-x.example/project/${projectId}/activity/saved-legacy-ref`;
+const officialIri = constructXTaskIri(projectId, "8");
+const refinementJson = readFileSync(
+  resolve(process.cwd(), "../bauablaufplan/public/doppelboden-feinterminplanung-beispiel.json"),
+  "utf8",
+);
+
+type ApiPlan = {
+  project: { scheduleRevision: string; [key: string]: unknown };
+  tasks: StoredScheduleTask[];
+};
+
+function task(uid: string, iri: string, id: string, name: string): StoredScheduleTask {
+  return {
+    uid,
+    iri,
+    id,
+    outlineNumber: id,
+    outlineLevel: 1,
+    name,
+    description: null,
+    activityStatus: "Planned",
+    startDate: "2027-03-08",
+    finishDate: "2027-03-19",
+    earliestStart: null,
+    earliestFinish: null,
+    latestStart: null,
+    latestFinish: null,
+    durationDays: 11,
+    percentComplete: 0,
+    isMilestone: false,
+    isSummary: false,
+    predecessorUids: [],
+    predecessorRelationships: [],
+    wbsNodeId: null,
+    lbsNodeId: null,
+    gaebAllocations: [],
+  };
+}
+
+function projectRow(tasks: StoredScheduleTask[]) {
+  const now = new Date("2026-11-10T12:00:00.000Z");
+  return {
+    id: projectId,
+    name: "Identifier-Integrationstest",
+    projectCode: "ID-TEST",
+    location: null,
+    tasks,
+    wbsNodes: [],
+    lbsNodes: [],
+    gaebDocument: null,
+    gaebSourceFileName: null,
+    gaebImportedAt: null,
+    startDate: "2027-03-08",
+    finishDate: "2027-03-19",
+    sourceFileName: "previous.xml",
+    importedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function xmlSchedule(): string {
+  return `<Project>
+    <Name>Identifier-Integrationstest</Name>
+    <Tasks>
+      <Task><UID>7</UID><ID>7</ID><Name>Legacy Vorgang</Name><Start>2027-03-08T08:00:00</Start><Finish>2027-03-19T17:00:00</Finish></Task>
+      <Task><UID>8</UID><ID>8</ID><Name>Offizieller Vorgang</Name><Start>2027-03-08T08:00:00</Start><Finish>2027-03-19T17:00:00</Finish></Task>
+    </Tasks>
+  </Project>`;
+}
+
+async function startServer(app: express.Express): Promise<{ server: Server; baseUrl: string }> {
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Testserver konnte nicht gestartet werden.");
+  return { server, baseUrl: `http://127.0.0.1:${address.port}/api` };
+}
+
+test("project API reload and MS Project reimport preserve task IRIs used by refinement and export", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { db } = await import("@workspace/db");
+  const { default: projectsRouter } = await import("./projects.ts");
+  const exportModuleUrl = pathToFileURL(
+    resolve(process.cwd(), "../bauablaufplan/src/lib/construct-x-export.ts"),
+  ).href;
+  const { buildConstructXPlanningContext } = await import(exportModuleUrl);
+
+  let savedProject = projectRow([
+    task("7", legacyIri, "7", "Legacy Vorgang"),
+    task("8", officialIri, "8", "Offizieller Vorgang"),
+  ]);
+  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
+  const previousSelect = mutableDb.select;
+  const previousUpdate = mutableDb.update;
+  mutableDb.select = () => ({
+    from: () => ({
+      where: async () => [structuredClone(savedProject)],
+    }),
+  });
+  mutableDb.update = () => ({
+    set: (values: Record<string, unknown>) => ({
+      where: () => ({
+        returning: async () => {
+          savedProject = { ...savedProject, ...values, updatedAt: new Date() };
+          return [structuredClone(savedProject)];
+        },
+      }),
+    }),
+  });
+  t.after(() => {
+    mutableDb.select = previousSelect;
+    mutableDb.update = previousUpdate;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use("/api", projectsRouter);
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const initialResponse = await fetch(`${baseUrl}/projects/${projectId}`);
+  assert.equal(initialResponse.status, 200);
+  const initialPlan = await initialResponse.json() as ApiPlan;
+  assert.deepEqual(
+    initialPlan.tasks.map((entry) => entry.iri),
+    [legacyIri, officialIri],
+    "API reload must expose the exact saved legacy and official task IRIs",
+  );
+
+  const importResponse = await fetch(`${baseUrl}/projects/${projectId}/imports`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceFileName: "reimport.xml",
+      xmlContent: xmlSchedule(),
+      expectedRevision: initialPlan.project.scheduleRevision,
+    }),
+  });
+  assert.equal(importResponse.status, 200);
+  const importedPlan = await importResponse.json() as ApiPlan;
+  assert.deepEqual(
+    importedPlan.tasks.map((entry) => entry.iri),
+    [legacyIri, officialIri],
+    "MS Project reimport must keep each saved IRI for its matching UID",
+  );
+
+  const reloadedResponse = await fetch(`${baseUrl}/projects/${projectId}`);
+  assert.equal(reloadedResponse.status, 200);
+  const reloadedPlan = await reloadedResponse.json() as ApiPlan;
+  assert.deepEqual(
+    reloadedPlan.tasks.map((entry) => entry.iri),
+    [legacyIri, officialIri],
+    "a second API reload must return the same task references",
+  );
+
+  const refinementJsonWithSavedLegacyReference = refinementJson.replaceAll(
+    `https://www.construct-x.org/id/project/${projectId}/activity/7`,
+    legacyIri,
+  );
+  const refinement = parseTaskRefinement(
+    refinementJsonWithSavedLegacyReference,
+    "doppelboden-feinterminplanung-beispiel.json",
+    "doppelboden-example",
+    reloadedPlan.tasks as unknown as StoredScheduleTask[],
+    projectId,
+  );
+  assert.equal(refinement.response.parentMappings[0]?.targetTask?.uid, "7");
+  assert.equal(refinement.response.issues.some((issue) => issue.code === "unmatched_parent"), false);
+
+  const exported = buildConstructXPlanningContext({
+    project: reloadedPlan.project,
+    tasks: reloadedPlan.tasks,
+    wbsNodes: [],
+    lbsNodes: [],
+    gaebDocument: null,
+    selectedTaskUids: ["7", "8"],
+    baseUri: `https://www.construct-x.org/id/project/${projectId}`,
+    generatedAt: "2026-11-10T12:00:00.000Z",
+  });
+  const exportedTaskIris = exported.content.entities
+    .filter((entity: { type: string | string[] }) => entity.type === "conx-cs:Activity")
+    .map((entity: { id: string }) => entity.id);
+  assert.ok(exportedTaskIris.includes(legacyIri), "Construct-X export must use the saved legacy IRI");
+  assert.ok(exportedTaskIris.includes(officialIri), "Construct-X export must use the official task IRI");
+});
