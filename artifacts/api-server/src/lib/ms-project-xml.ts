@@ -129,6 +129,52 @@ function durationInWorkingDays(value: unknown): number | null {
   return Math.round(result * 100) / 100;
 }
 
+function relationshipType(
+  value: unknown,
+): StoredPrecedenceRelationship["relationshipType"] {
+  const raw = text(value);
+  if (raw == null || !/^\d+$/.test(raw)) return null;
+  switch (Number(raw)) {
+    case 0:
+      return "FinishToFinish";
+    case 1:
+      return "FinishToStart";
+    case 2:
+      return "StartToFinish";
+    case 3:
+      return "StartToStart";
+    default:
+      return null;
+  }
+}
+
+function lagFromLinkLag(value: unknown): string | null {
+  const raw = text(value);
+  if (raw == null || !/^[+-]?\d+(?:\.\d+)?$/.test(raw)) return null;
+
+  // MSPDI stores LinkLag in tenths of a minute, regardless of its display format.
+  const seconds = Number(raw) * 6;
+  if (!Number.isFinite(seconds) || seconds === 0) return null;
+
+  const sign = seconds < 0 ? "-" : "";
+  let remainingSeconds = Math.abs(seconds);
+  const days = Math.floor(remainingSeconds / 86_400);
+  remainingSeconds -= days * 86_400;
+  const hours = Math.floor(remainingSeconds / 3_600);
+  remainingSeconds -= hours * 3_600;
+  const minutes = Math.floor(remainingSeconds / 60);
+  remainingSeconds -= minutes * 60;
+  const normalizedSeconds = Number(remainingSeconds.toFixed(6));
+  const datePart = days ? `${days}D` : "";
+  const timePart = [
+    hours ? `${hours}H` : "",
+    minutes ? `${minutes}M` : "",
+    normalizedSeconds ? `${normalizedSeconds}S` : "",
+  ].join("");
+
+  return `${sign}P${datePart}${timePart ? `T${timePart}` : ""}`;
+}
+
 function minDate(values: Array<string | null>): string | null {
   const dates = values.filter((value): value is string => value !== null);
   return dates.length > 0 ? dates.sort()[0] : null;
@@ -254,11 +300,22 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
     );
     const complete = numeric(getField(rawTask, "PercentComplete"), 0);
     const percentComplete = Math.min(100, Math.max(0, Math.round(complete)));
-    const rawPredecessors = asArray(getField(rawTask, "PredecessorLink"))
+    const rawPredecessorLinks = asArray(getField(rawTask, "PredecessorLink"))
       .map(asRecord)
-      .filter((link): link is Record<string, unknown> => link !== null)
-      .map((link) => text(getField(link, "PredecessorUID")))
-      .filter((predecessor): predecessor is string => predecessor !== null);
+      .filter((link): link is Record<string, unknown> => link !== null);
+    const predecessorRelationships = rawPredecessorLinks.flatMap((link) => {
+      const predecessorUid = text(getField(link, "PredecessorUID"));
+      return predecessorUid
+        ? [{
+            predecessorUid,
+            relationshipType: relationshipType(getField(link, "Type")),
+            lag: lagFromLinkLag(getField(link, "LinkLag")),
+          }]
+        : [];
+    });
+    const rawPredecessors = predecessorRelationships.map(
+      (relationship) => relationship.predecessorUid,
+    );
 
     if (start && finish && finish < start) {
       issues.push({
@@ -303,11 +360,7 @@ export function parseMsProjectXml(xml: string): ParsedProjectXml {
       isMilestone: truthy(getField(rawTask, "Milestone")),
       isSummary: truthy(getField(rawTask, "Summary")),
       predecessorUids: rawPredecessors,
-      predecessorRelationships: rawPredecessors.map((predecessorUid) => ({
-        predecessorUid,
-        relationshipType: null,
-        lag: null,
-      })),
+      predecessorRelationships,
       wbsNodeId: null,
       lbsNodeId: null,
       gaebAllocations: [],

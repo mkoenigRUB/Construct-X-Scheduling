@@ -381,12 +381,6 @@ router.post(
     );
     const importedTasks = parsedXml.tasks.map((task) => {
       const previous = previousTasks.get(task.uid);
-      const previousRelationships = new Map(
-        (previous?.predecessorRelationships ?? []).map((relationship) => [
-          relationship.predecessorUid,
-          relationship,
-        ]),
-      );
       return {
         ...task,
         description:
@@ -403,14 +397,6 @@ router.post(
           previous?.latestStart ?? task.latestStart,
         latestFinish:
           previous?.latestFinish ?? task.latestFinish,
-        predecessorRelationships: task.predecessorUids.map(
-          (predecessorUid) =>
-            previousRelationships.get(predecessorUid) ?? {
-              predecessorUid,
-              relationshipType: null,
-              lag: null,
-            },
-        ),
         wbsNodeId:
           previous?.wbsNodeId && wbsNodeIds.has(previous.wbsNodeId)
             ? previous.wbsNodeId

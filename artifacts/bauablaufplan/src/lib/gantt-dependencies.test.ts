@@ -121,6 +121,21 @@ test("Beziehungsdetails zeigen Typ und lesbaren Zeitabstand", () => {
     label: "EA · +2 Tage",
     description: "Abhängigkeit von a Rohbau zu b Dach: Ende-Anfang (EA), Zeitabstand +2 Tage.",
   });
+  const edge = getGanttDependencyEdges(
+    [predecessor, successor],
+    [predecessor, successor],
+    new Map([
+      ["a", { left: 10, right: 30 }],
+      ["b", { left: 60, right: 80 }],
+    ]),
+    800,
+    37,
+  )[0];
+  assert.equal(edge.label, "EA · +2 Tage");
+  assert.equal(
+    edge.description,
+    "Abhängigkeit von a Rohbau zu b Dach: Ende-Anfang (EA), Zeitabstand +2 Tage.",
+  );
   assert.equal(formatDependencyLag("-PT8H"), "−8 Std.");
   assert.equal(formatDependencyLag(null), null);
 });
