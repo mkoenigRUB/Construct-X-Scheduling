@@ -341,6 +341,16 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
     ganttAxisGeometry.width,
     GANTT_ROW_HEIGHT,
   );
+  const sortedTaskByUid = new Map(sorted.map(task => [task.uid, task]));
+  const dependencyDetails = sorted.flatMap(successor => successor.predecessorUids.flatMap(predecessorUid => {
+    const predecessor = sortedTaskByUid.get(predecessorUid);
+    if (!predecessor) return [];
+    return [{
+      key: `${predecessorUid}-${successor.uid}`,
+      description: getDependencyPresentation(successor, predecessorUid, predecessor).description,
+      successor,
+    }];
+  }));
   const openTask = (task: ScheduleTask) => {
     setSelectedUid(task.uid);
     onEditTask(task);
@@ -421,6 +431,14 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={onToggleExportTask}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
       <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
+      {dependencyDetails.length > 0 && <details className="dependency-details" data-testid="dependency-details">
+        <summary>Abhängigkeiten im Detail anzeigen ({dependencyDetails.length})</summary>
+        <ul>
+          {dependencyDetails.map(({ key, description, successor }) => <li key={key}>
+            <button type="button" onClick={() => openTask(successor)} title={description} aria-label={description} data-testid={`dependency-detail-${key}`}>{description}</button>
+          </li>)}
+        </ul>
+      </details>}
   </div>;
 }
 

@@ -95,8 +95,24 @@ test("Task editor saves changes and shows them again after a full page reload", 
         }],
       },
       task("group", "Gebäudeausbau", 1, true),
-      task("c", "Boden vorbereiten", 2),
-      task("d", "Boden einbauen", 2),
+      {
+        ...task("c", "Boden vorbereiten", 2),
+        predecessorUids: ["b"],
+        predecessorRelationships: [{
+          predecessorUid: "b",
+          relationshipType: "StartToStart",
+          lag: "P1D",
+        }],
+      },
+      {
+        ...task("d", "Boden einbauen", 2),
+        predecessorUids: ["b"],
+        predecessorRelationships: [{
+          predecessorUid: "b",
+          relationshipType: "FinishToFinish",
+          lag: "P3D",
+        }],
+      },
     ],
     wbsNodes: [
       { id: "psp-1", name: "Rohbau", parentId: null },
@@ -397,6 +413,43 @@ test("Task editor saves changes and shows them again after a full page reload", 
       await evaluate<boolean>(`document.querySelector('[data-testid="network-dependency-a-b"]')?.textContent === "EA · +2 Tage"`),
       true,
       "the network plan should show the relationship type and lag",
+    );
+    await evaluate(`document.querySelector('[data-testid="dependency-details"] summary').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dependency-detail-b-d"]') !== null`,
+      "the complete dependency detail list for nearby routes",
+    );
+    const denseDependencyDetails = await evaluate<Array<{ label: string; accessibleName: string }>>(`[
+      "a-b",
+      "b-c",
+      "b-d",
+    ].map(key => {
+      const detail = document.querySelector('[data-testid="dependency-detail-' + key + '"]');
+      return { label: detail.textContent, accessibleName: detail.getAttribute("aria-label") };
+    })`);
+    assert.deepEqual(
+      denseDependencyDetails,
+      [
+        {
+          label: "Abhängigkeit von a Montage zu b Abnahme: Ende-Anfang (EA), Zeitabstand +2 Tage.",
+          accessibleName: "Abhängigkeit von a Montage zu b Abnahme: Ende-Anfang (EA), Zeitabstand +2 Tage.",
+        },
+        {
+          label: "Abhängigkeit von b Abnahme zu c Boden vorbereiten: Anfangsfolge (AA), Zeitabstand +1 Tag.",
+          accessibleName: "Abhängigkeit von b Abnahme zu c Boden vorbereiten: Anfangsfolge (AA), Zeitabstand +1 Tag.",
+        },
+        {
+          label: "Abhängigkeit von b Abnahme zu d Boden einbauen: Endfolge (EE), Zeitabstand +3 Tage.",
+          accessibleName: "Abhängigkeit von b Abnahme zu d Boden einbauen: Endfolge (EE), Zeitabstand +3 Tage.",
+        },
+      ],
+      "nearby dependency routes must each retain identifiable predecessor, successor, type, and lag details",
+    );
+    await evaluate(`document.querySelector('[data-testid="dependency-detail-b-c"]').focus()`);
+    assert.equal(
+      await evaluate<boolean>(`document.activeElement === document.querySelector('[data-testid="dependency-detail-b-c"]')`),
+      true,
+      "relationship details should be reachable by keyboard",
     );
     await evaluate(`document.querySelector('[data-testid="button-view-gantt"]').click()`);
     await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-a"]').click()`);

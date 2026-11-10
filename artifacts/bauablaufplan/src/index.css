@@ -655,6 +655,12 @@ tbody tr:hover { background: #f7fafc; }
 .milestone-diamond { position: absolute; top: 50%; width: 9px; height: 9px; background: #dc8844; transform: translate(-50%, -50%) rotate(45deg); border: 1px solid #fff; box-shadow: 0 0 0 1px #d17934; }
 .plan-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; padding: 11px 14px; border-top: 1px solid #e5edf1; color: #587080; font-size: 9px; }
 .plan-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dependency-details { flex: 1 0 100%; border-top: 1px solid #e5edf1; padding: 8px 14px; color: #31566d; font-size: 10px; }
+.dependency-details summary { width: fit-content; color: #31566d; font-weight: 700; cursor: pointer; }
+.dependency-details summary:focus-visible, .dependency-details button:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
+.dependency-details ul { display: grid; gap: 4px; max-height: 220px; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; }
+.dependency-details button { display: block; width: 100%; padding: 6px 8px; border: 1px solid #d8e5ec; border-radius: 3px; color: #31566d; background: #fff; font: inherit; line-height: 1.45; text-align: left; white-space: normal; cursor: pointer; }
+.dependency-details button:hover { border-color: #8eafc0; background: #f4f9fb; }
 .legend-task { width: 15px; height: 7px; background: #a9cfdf; border-radius: 2px; }
 .legend-summary { width: 15px; height: 5px; background: #437d9c; border-bottom: 2px solid #003560; }
 .legend-milestone { width: 8px; height: 8px; background: #dc8844; transform: rotate(45deg); margin: 0 4px; }
