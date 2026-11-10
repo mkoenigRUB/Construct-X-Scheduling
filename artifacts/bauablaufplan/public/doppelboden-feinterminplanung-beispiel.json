@@ -1,0 +1,96 @@
+{
+  "id": "https://data.general-contractor.example/project/PROJECT-X/exchange/package/PCS-DETAIL-001",
+  "identifier": "PCS-DETAIL-001",
+  "semanticModel": {
+    "type": "PlanningContext",
+    "conformsTo": [
+      "https://www.construct-x.org/ontology/construction-schedule/0.5.0",
+      "https://www.construct-x.org/shapes/construction-schedule/core/0.5.0"
+    ]
+  },
+  "content": {
+    "entities": [
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/schedule/SCH-01",
+        "type": "conx-cs:ConstructionSchedule",
+        "conx-cs:identifier": "SCH-01",
+        "conx-cs:name": "Rahmenterminplan Project-X",
+        "conx-cs:hasActivity": [
+          "https://data.general-contractor.example/project/PROJECT-X/activity/A100",
+          "https://data.general-contractor.example/project/PROJECT-X/activity/A110",
+          "https://data.general-contractor.example/project/PROJECT-X/activity/A120",
+          "https://data.general-contractor.example/project/PROJECT-X/activity/A130"
+        ]
+      },
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/activity/A100",
+        "type": "conx-cs:Activity",
+        "conx-cs:identifier": "A100",
+        "conx-cs:name": "Einbau eines Doppelbodens",
+        "conx-cs:plannedStart": { "value": "2027-03-08T07:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:plannedFinish": { "value": "2027-03-19T16:00:00+01:00", "datatype": "xsd:dateTime" },
+        "dcterms:source": "Kontext aus construct-x-doppelboden-beispieldaten; kein zu importierender Vorgang."
+      },
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/activity/A110",
+        "type": "conx-cs:Activity",
+        "conx-cs:identifier": "A110",
+        "conx-cs:hierarchyCode": "A100.1",
+        "conx-cs:name": "Untergrund prüfen und Arbeitsbereich freigeben",
+        "conx-cs:description": "Der Untergrund wird geprüft und der Arbeitsbereich für den Einbau vorbereitet.",
+        "conx-cs:hasStatus": "conx-status:Planned",
+        "conx-cs:plannedStart": { "value": "2027-03-08T07:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:plannedFinish": { "value": "2027-03-09T16:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:isSubActivityOf": "https://data.general-contractor.example/project/PROJECT-X/activity/A100",
+        "conx-sbl:isClassifiedByWBSNode": "https://data.general-contractor.example/project/PROJECT-X/breakdown/wbs/node/WBS-DOPPELBODEN",
+        "conx-sbl:isPerformedIn": "https://data.general-contractor.example/project/PROJECT-X/breakdown/lbs/node/LBS-05OG"
+      },
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/activity/A120",
+        "type": "conx-cs:Activity",
+        "conx-cs:identifier": "A120",
+        "conx-cs:hierarchyCode": "A100.2",
+        "conx-cs:name": "Unterkonstruktion montieren und ausrichten",
+        "conx-cs:description": "Stützenraster und Tragprofile werden montiert und höhengerecht ausgerichtet.",
+        "conx-cs:hasStatus": "conx-status:Planned",
+        "conx-cs:plannedStart": { "value": "2027-03-10T07:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:plannedFinish": { "value": "2027-03-12T16:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:isSubActivityOf": "https://data.general-contractor.example/project/PROJECT-X/activity/A100",
+        "conx-sbl:isClassifiedByWBSNode": "https://data.general-contractor.example/project/PROJECT-X/breakdown/wbs/node/WBS-DOPPELBODEN",
+        "conx-sbl:isPerformedIn": "https://data.general-contractor.example/project/PROJECT-X/breakdown/lbs/node/LBS-05OG"
+      },
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/activity/A130",
+        "type": "conx-cs:Activity",
+        "conx-cs:identifier": "A130",
+        "conx-cs:hierarchyCode": "A100.3",
+        "conx-cs:name": "Doppelbodenplatten verlegen und abschließen",
+        "conx-cs:description": "Platten werden verlegt, angepasst und die fertige Fläche kontrolliert.",
+        "conx-cs:hasStatus": "conx-status:Planned",
+        "conx-cs:plannedStart": { "value": "2027-03-15T07:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:plannedFinish": { "value": "2027-03-19T16:00:00+01:00", "datatype": "xsd:dateTime" },
+        "conx-cs:isSubActivityOf": "https://data.general-contractor.example/project/PROJECT-X/activity/A100",
+        "conx-sbl:isClassifiedByWBSNode": "https://data.general-contractor.example/project/PROJECT-X/breakdown/wbs/node/WBS-DOPPELBODEN",
+        "conx-sbl:isPerformedIn": "https://data.general-contractor.example/project/PROJECT-X/breakdown/lbs/node/LBS-05OG"
+      },
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/precedence/PR-110-120",
+        "type": "conx-cs:PrecedenceRelationship",
+        "conx-cs:identifier": "PR-110-120",
+        "conx-cs:hasPredecessor": "https://data.general-contractor.example/project/PROJECT-X/activity/A110",
+        "conx-cs:hasSuccessor": "https://data.general-contractor.example/project/PROJECT-X/activity/A120",
+        "conx-cs:relationshipType": "conx-prt:FinishToStart",
+        "conx-cs:lag": { "value": "P0D", "datatype": "xsd:duration" }
+      },
+      {
+        "id": "https://data.general-contractor.example/project/PROJECT-X/precedence/PR-120-130",
+        "type": "conx-cs:PrecedenceRelationship",
+        "conx-cs:identifier": "PR-120-130",
+        "conx-cs:hasPredecessor": "https://data.general-contractor.example/project/PROJECT-X/activity/A120",
+        "conx-cs:hasSuccessor": "https://data.general-contractor.example/project/PROJECT-X/activity/A130",
+        "conx-cs:relationshipType": "conx-prt:FinishToStart",
+        "conx-cs:lag": { "value": "P0D", "datatype": "xsd:duration" }
+      }
+    ]
+  }
+}

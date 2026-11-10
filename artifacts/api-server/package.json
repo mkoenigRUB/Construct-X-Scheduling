@@ -8,7 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/project-task-update.test.ts src/lib/project-task-edit.test.ts src/lib/ms-project-xml.test.ts src/lib/gaeb-x83-xml.test.ts src/lib/gaeb-quantity-links.test.ts src/lib/schedule-revision.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/project-task-update.test.ts src/lib/project-task-edit.test.ts src/lib/ms-project-xml.test.ts src/lib/gaeb-x83-xml.test.ts src/lib/gaeb-quantity-links.test.ts src/lib/schedule-revision.test.ts src/lib/construct-x-task-refinement.test.ts"
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",

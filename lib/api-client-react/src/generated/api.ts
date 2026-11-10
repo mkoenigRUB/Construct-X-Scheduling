@@ -28,6 +28,7 @@ import type {
   BreakdownStructure,
   BreakdownStructureInput,
   DashboardSummary,
+  ExpectedScheduleRevision,
   GaebEntriesUpdate,
   GaebImportInput,
   GaebImportPreview,
@@ -38,6 +39,9 @@ import type {
   ProjectInput,
   ProjectPlan,
   ScheduleTaskUpdate,
+  TaskRefinementImportInput,
+  TaskRefinementInput,
+  TaskRefinementPreview,
   XmlImportInput,
   XmlImportSaveInput
 } from './api.schemas';
@@ -916,6 +920,273 @@ export const useImportProjectGaebX83 = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getImportProjectGaebX83MutationOptions(options), queryClient);
+    }
+
+export const getPreviewProjectTaskRefinementImportUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/task-refinements/preview`
+}
+
+/**
+ * @summary Preview a Construct-X schedule refinement import
+ */
+export const previewProjectTaskRefinementImport = async (projectId: string,
+    taskRefinementInput: TaskRefinementInput, options?: Parameters<typeof customFetch>[1]): Promise<TaskRefinementPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TaskRefinementPreview>(getPreviewProjectTaskRefinementImportUrl(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(taskRefinementInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewProjectTaskRefinementImportMutationKey = () => ['previewProjectTaskRefinementImport'] as const;
+
+export const getPreviewProjectTaskRefinementImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewProjectTaskRefinementImport>>, TError,PreviewProjectTaskRefinementImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewProjectTaskRefinementImport>>, TError,PreviewProjectTaskRefinementImportMutationVariables, TContext> => {
+
+const mutationKey = getPreviewProjectTaskRefinementImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewProjectTaskRefinementImport>>, PreviewProjectTaskRefinementImportMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  previewProjectTaskRefinementImport(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewProjectTaskRefinementImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewProjectTaskRefinementImport>>>
+    export type PreviewProjectTaskRefinementImportMutationBody = BodyType<TaskRefinementInput>
+    export type PreviewProjectTaskRefinementImportMutationError = ErrorType<void>
+    export type PreviewProjectTaskRefinementImportMutationVariables = {projectId: string;data: BodyType<TaskRefinementInput>}
+
+    /**
+ * @summary Preview a Construct-X schedule refinement import
+ */
+export const usePreviewProjectTaskRefinementImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewProjectTaskRefinementImport>>, TError,PreviewProjectTaskRefinementImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewProjectTaskRefinementImport>>,
+        TError,
+        PreviewProjectTaskRefinementImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewProjectTaskRefinementImportMutationOptions(options), queryClient);
+    }
+
+export const getImportProjectTaskRefinementsUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/task-refinements`
+}
+
+/**
+ * @summary Add locked Construct-X detail activities to a project schedule
+ */
+export const importProjectTaskRefinements = async (projectId: string,
+    taskRefinementImportInput: TaskRefinementImportInput, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getImportProjectTaskRefinementsUrl(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(taskRefinementImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportProjectTaskRefinementsMutationKey = () => ['importProjectTaskRefinements'] as const;
+
+export const getImportProjectTaskRefinementsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProjectTaskRefinements>>, TError,ImportProjectTaskRefinementsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importProjectTaskRefinements>>, TError,ImportProjectTaskRefinementsMutationVariables, TContext> => {
+
+const mutationKey = getImportProjectTaskRefinementsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importProjectTaskRefinements>>, ImportProjectTaskRefinementsMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  importProjectTaskRefinements(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportProjectTaskRefinementsMutationResult = NonNullable<Awaited<ReturnType<typeof importProjectTaskRefinements>>>
+    export type ImportProjectTaskRefinementsMutationBody = BodyType<TaskRefinementImportInput>
+    export type ImportProjectTaskRefinementsMutationError = ErrorType<void>
+    export type ImportProjectTaskRefinementsMutationVariables = {projectId: string;data: BodyType<TaskRefinementImportInput>}
+
+    /**
+ * @summary Add locked Construct-X detail activities to a project schedule
+ */
+export const useImportProjectTaskRefinements = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProjectTaskRefinements>>, TError,ImportProjectTaskRefinementsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importProjectTaskRefinements>>,
+        TError,
+        ImportProjectTaskRefinementsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportProjectTaskRefinementsMutationOptions(options), queryClient);
+    }
+
+export const getRemoveProjectTaskRefinementExampleUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/task-refinements/example/remove`
+}
+
+/**
+ * @summary Remove only the stored Doppelboden example refinements
+ */
+export const removeProjectTaskRefinementExample = async (projectId: string,
+    expectedScheduleRevision: ExpectedScheduleRevision, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getRemoveProjectTaskRefinementExampleUrl(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(expectedScheduleRevision)
+  }
+);}
+
+
+
+
+
+export const getRemoveProjectTaskRefinementExampleMutationKey = () => ['removeProjectTaskRefinementExample'] as const;
+
+export const getRemoveProjectTaskRefinementExampleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeProjectTaskRefinementExample>>, TError,RemoveProjectTaskRefinementExampleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeProjectTaskRefinementExample>>, TError,RemoveProjectTaskRefinementExampleMutationVariables, TContext> => {
+
+const mutationKey = getRemoveProjectTaskRefinementExampleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeProjectTaskRefinementExample>>, RemoveProjectTaskRefinementExampleMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  removeProjectTaskRefinementExample(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveProjectTaskRefinementExampleMutationResult = NonNullable<Awaited<ReturnType<typeof removeProjectTaskRefinementExample>>>
+    export type RemoveProjectTaskRefinementExampleMutationBody = BodyType<ExpectedScheduleRevision>
+    export type RemoveProjectTaskRefinementExampleMutationError = ErrorType<void>
+    export type RemoveProjectTaskRefinementExampleMutationVariables = {projectId: string;data: BodyType<ExpectedScheduleRevision>}
+
+    /**
+ * @summary Remove only the stored Doppelboden example refinements
+ */
+export const useRemoveProjectTaskRefinementExample = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeProjectTaskRefinementExample>>, TError,RemoveProjectTaskRefinementExampleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeProjectTaskRefinementExample>>,
+        TError,
+        RemoveProjectTaskRefinementExampleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveProjectTaskRefinementExampleMutationOptions(options), queryClient);
     }
 
 export const getUpdateProjectBreakdownStructureUrl = (projectId: string,

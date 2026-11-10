@@ -12,13 +12,14 @@ import {
 import {
   Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
   CloudUpload, FileCode2, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
-  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3,
+  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ConstructXExportDialog } from '@/components/construct-x-export-dialog';
 import { GaebImportPanel } from '@/components/gaeb-import-panel';
 import { GaebStructureCard } from '@/components/gaeb-structure-card';
+import { TaskRefinementImportDialog } from '@/components/task-refinement-import-dialog';
 import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
 import { getDependencyPresentation, getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
 import { createGaebTaskFilter, createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
@@ -99,8 +100,8 @@ function Shell({ children }: { children: ReactNode }) {
   </div>;
 }
 
-function PageHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
-  return <div className="page-heading"><div><div className="eyebrow">{eyebrow || 'CONSTRUCT-X'}</div><h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
+function PageHeading({ eyebrow, title, description, action, className }: { eyebrow?: string; title: string; description?: string; action?: ReactNode; className?: string }) {
+  return <div className={cls('page-heading', className)}><div><div className="eyebrow">{eyebrow || 'CONSTRUCT-X'}</div><h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
 }
 
 function Skeleton({ rows = 3 }: { rows?: number }) {
@@ -422,7 +423,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
              {hasChildren
                 ? <button type="button" className="gantt-collapse-toggle" onClick={() => toggleSummary(task.uid)} disabled={!!structureFilter?.contextTaskUids.has(task.uid)} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} title={structureFilter?.contextTaskUids.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} data-testid={`gantt-toggle-summary-${task.uid}`}>{isCollapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button>
                : <span className="gantt-collapse-spacer"/>}
-             <button type="button" className="gantt-task-open" onClick={() => openTask(task)} aria-label={`${task.outlineNumber || task.id} ${task.name}: bearbeiten`} data-testid={`gantt-task-${task.uid}`}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b></button>
+              <button type="button" className="gantt-task-open" onClick={() => openTask(task)} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} data-testid={`gantt-task-${task.uid}`}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b>{task.refinement && <span className="imported-refinement-badge"><LockKeyhole size={9}/> Importiert</span>}</button>
            </span>
            <button type="button" className="gantt-track-button" onClick={() => openTask(task)} aria-label={`Terminbalken bearbeiten: ${task.name} · ${durationTooltip}`}>
               <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
@@ -620,7 +621,7 @@ function NetworkView({
             title="Für JSON-Export auswählen"
             testId={`checkbox-export-network-${task.uid}`}
           />
-          <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong><i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
+          <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', task.refinement ? 'network-imported-refinement' : false, selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong>{task.refinement && <small className="network-imported-badge"><LockKeyhole size={9}/> Importiert · gesperrt</small>}<i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
         </div>;
       })}
       {!tasks.length && <div className="plan-empty">Noch keine Vorgänge vorhanden.</div>}
@@ -1077,11 +1078,22 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     <Dialog open={!!editingTask} onOpenChange={open => { if (!open && !saveMutation.isPending && !updateTaskMutation.isPending) onEditTask(null); }}>
       <DialogContent className="dialog-card task-editor-dialog" data-testid="dialog-task-editor">
         <DialogHeader>
-          <div className="dialog-kicker">VORGANG BEARBEITEN</div>
+          <div className="dialog-kicker">{editingTask?.refinement ? "IMPORTIERTE FEINTERMINIERUNG" : "VORGANG BEARBEITEN"}</div>
           <DialogTitle>{editTaskName || 'Vorgang bearbeiten'}</DialogTitle>
-          <DialogDescription>{editingTask ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · UID ${editingTask.uid}${editingTask.isSummary ? ' · Sammelvorgang' : ''}` : 'Bearbeiten Sie Termine, Fortschritt, Abhängigkeiten und Zuordnungen.'}</DialogDescription>
+          <DialogDescription>{editingTask?.refinement ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · schreibgeschützt` : editingTask ? `Vorgang ${editingTask.outlineNumber || editingTask.id} · UID ${editingTask.uid}${editingTask.isSummary ? ' · Sammelvorgang' : ''}` : 'Bearbeiten Sie Termine, Fortschritt, Abhängigkeiten und Zuordnungen.'}</DialogDescription>
         </DialogHeader>
-        <form className="task-editor-form" onSubmit={saveTask}>
+        {editingTask?.refinement ? <div className="refinement-readonly" data-testid="task-refinement-readonly">
+          <div className="refinement-readonly-banner"><LockKeyhole size={15}/><span>Dieser Untervorgang wurde aus einer Construct-X-Feinterminierung importiert und kann hier nicht bearbeitet werden.</span></div>
+          <dl>
+            <div><dt>Übergeordneter Vorgang</dt><dd>{tasks.find(task => task.uid === editingTask.refinement?.parentUid)?.name || editingTask.refinement.parentUid}</dd></div>
+            <div><dt>Quelle</dt><dd>{editingTask.refinement.sourceFileName}</dd></div>
+            <div><dt>Construct-X-ID</dt><dd>{editingTask.refinement.sourceActivityIri}</dd></div>
+            <div><dt>Zeitraum</dt><dd>{fmtDate(editingTask.startDate)} – {fmtDate(editingTask.finishDate)}</dd></div>
+            {editingTask.description && <div><dt>Beschreibung</dt><dd>{editingTask.description}</dd></div>}
+            {editingTask.predecessorUids.length > 0 && <div><dt>Vorgänger</dt><dd>{editingTask.predecessorUids.map(uid => tasks.find(task => task.uid === uid)?.name || uid).join(", ")}</dd></div>}
+          </dl>
+          <DialogFooter><Button type="button" onClick={() => onEditTask(null)} data-testid="button-close-imported-refinement">Schließen</Button></DialogFooter>
+        </div> : <form className="task-editor-form" onSubmit={saveTask}>
           <Tabs value={activeTaskTab} onValueChange={setActiveTaskTab} className="task-editor-tabs">
             <TabsList className="task-editor-tab-list" aria-label="Bereiche des Vorgangs">
               <TabsTrigger type="button" value="general" data-testid="tab-task-general">Allgemein</TabsTrigger>
@@ -1270,7 +1282,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
               <Save size={15}/>{saveMutation.isPending || updateTaskMutation.isPending ? 'Wird gespeichert …' : 'Vorgang speichern'}
             </Button>
           </DialogFooter>
-        </form>
+        </form>}
       </DialogContent>
     </Dialog>
   </section>;
@@ -1284,6 +1296,7 @@ function ProjectDetail() {
   const [selectedExportTaskUids, setSelectedExportTaskUids] = useState<Set<string>>(() => new Set());
   const [msProjectImportOpen, setMsProjectImportOpen] = useState(false);
   const [gaebImportOpen, setGaebImportOpen] = useState(false);
+  const [refinementImportOpen, setRefinementImportOpen] = useState(false);
   useEffect(() => {
     setSelectedExportTaskUids(new Set());
   }, [projectId]);
@@ -1312,10 +1325,11 @@ function ProjectDetail() {
     document.querySelector('.schedule-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
-    <PageHeading eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<div className="project-heading-actions"><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button></div></div>}/>
+    <PageHeading className="project-page-heading" eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<div className="project-heading-actions"><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button><Button variant="outline" onClick={() => setRefinementImportOpen(true)} data-testid="button-open-refinement-import"><FileCode2 size={15}/> Feinterminierung JSON importieren</Button></div></div>}/>
     <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
     <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
     <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
+    <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
     <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><div className="schedule-title-actions"><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;

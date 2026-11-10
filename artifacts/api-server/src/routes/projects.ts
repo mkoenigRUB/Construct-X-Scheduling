@@ -31,6 +31,15 @@ import {
   UpdateProjectTaskBody,
   UpdateProjectTaskParams,
   UpdateProjectTaskResponse,
+  PreviewProjectTaskRefinementImportBody,
+  PreviewProjectTaskRefinementImportParams,
+  PreviewProjectTaskRefinementImportResponse,
+  ImportProjectTaskRefinementsBody,
+  ImportProjectTaskRefinementsParams,
+  ImportProjectTaskRefinementsResponse,
+  RemoveProjectTaskRefinementExampleBody,
+  RemoveProjectTaskRefinementExampleParams,
+  RemoveProjectTaskRefinementExampleResponse,
 } from "@workspace/api-zod";
 import {
   db,
@@ -50,6 +59,12 @@ import {
   getScheduleRevision,
   matchesScheduleRevision,
 } from "../lib/schedule-revision";
+import {
+  createTaskRefinementImport,
+  mergeExistingTaskRefinements,
+  parseTaskRefinement,
+  removeExampleTaskRefinements,
+} from "../lib/construct-x-task-refinement";
 
 const router: IRouter = Router();
 
@@ -113,6 +128,7 @@ function planResponse(project: typeof projectsTable.$inferSelect) {
         wbsNodeId: task.wbsNodeId ?? null,
         lbsNodeId: task.lbsNodeId ?? null,
         gaebAllocations: task.gaebAllocations ?? [],
+        refinement: task.refinement ?? null,
       };
     }),
     wbsNodes: project.wbsNodes ?? [],
@@ -167,6 +183,17 @@ function validateGaebFileName(fileName: string): string | null {
     return "Bitte wählen Sie eine GAEB-X83-Datei mit der Endung .x83 oder .xml.";
   }
   return null;
+}
+
+function validateTaskRefinementFileName(fileName: string): string | null {
+  if (!/^[^/\\]+\.json$/i.test(fileName) || fileName.length > 255) {
+    return "Bitte wählen Sie eine JSON-Datei mit der Endung .json.";
+  }
+  return null;
+}
+
+function refinementFileKindIsValid(sourceKind: string, fileName: string): boolean {
+  return sourceKind !== "doppelboden-example" || fileName === "doppelboden-feinterminplanung-beispiel.json";
 }
 
 function makeGaebPreview(sourceFileName: string, parsed: ReturnType<typeof parseGaebX83Xml>) {
@@ -410,11 +437,16 @@ router.post(
         ),
       };
     });
+    const preservedRefinements = mergeExistingTaskRefinements(importedTasks, project.tasks);
+    if (!preservedRefinements.ok) {
+      res.status(409).json({ code: "REFINEMENT_PARENT_REMOVED", error: preservedRefinements.error });
+      return;
+    }
 
     const [updatedProject] = await db
       .update(projectsTable)
       .set({
-        tasks: importedTasks,
+        tasks: preservedRefinements.tasks,
         startDate: parsedXml.startDate,
         finishDate: parsedXml.finishDate,
         sourceFileName: body.data.sourceFileName,
@@ -579,6 +611,167 @@ router.post(
     }
 
     res.json(ImportProjectGaebX83Response.parse(planResponse(updatedProject)));
+  },
+);
+
+router.post(
+  "/projects/:projectId/task-refinements/preview",
+  async (req, res): Promise<void> => {
+    const params = PreviewProjectTaskRefinementImportParams.safeParse(req.params);
+    const body = PreviewProjectTaskRefinementImportBody.safeParse(req.body);
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: params.error?.message ?? body.error?.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    const fileNameError = validateTaskRefinementFileName(body.data.sourceFileName);
+    if (fileNameError || !refinementFileKindIsValid(body.data.sourceKind, body.data.sourceFileName)) {
+      res.status(400).json({ error: fileNameError ?? "Das fest hinterlegte Beispiel darf nicht umbenannt werden." });
+      return;
+    }
+    try {
+      const { response } = parseTaskRefinement(
+        body.data.jsonContent,
+        body.data.sourceFileName,
+        body.data.sourceKind,
+        project.tasks,
+      );
+      res.json(PreviewProjectTaskRefinementImportResponse.parse(response));
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : "Die Construct-X-Datei konnte nicht geprüft werden.",
+      });
+    }
+  },
+);
+
+router.post(
+  "/projects/:projectId/task-refinements",
+  async (req, res): Promise<void> => {
+    const params = ImportProjectTaskRefinementsParams.safeParse(req.params);
+    const body = ImportProjectTaskRefinementsBody.safeParse(req.body);
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: params.error?.message ?? body.error?.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    if (!matchesScheduleRevision(project, body.data.expectedRevision)) {
+      sendScheduleConflict(res);
+      return;
+    }
+    const fileNameError = validateTaskRefinementFileName(body.data.sourceFileName);
+    if (fileNameError || !refinementFileKindIsValid(body.data.sourceKind, body.data.sourceFileName)) {
+      res.status(400).json({ error: fileNameError ?? "Das fest hinterlegte Beispiel darf nicht umbenannt werden." });
+      return;
+    }
+    let parsed;
+    try {
+      parsed = parseTaskRefinement(
+        body.data.jsonContent,
+        body.data.sourceFileName,
+        body.data.sourceKind,
+        project.tasks,
+      ).parsed;
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "Die Datei konnte nicht geprüft werden." });
+      return;
+    }
+    const errors = parsed.issues.filter((issue) => issue.severity === "error");
+    if (errors.length) {
+      const duplicate = errors.some((issue) => issue.code === "duplicate_activity");
+      res.status(duplicate ? 409 : 400).json({
+        code: duplicate ? "REFINEMENT_ALREADY_IMPORTED" : "INVALID_REFINEMENT",
+        error: errors.map((issue) => issue.message).join(" "),
+        issues: errors,
+      });
+      return;
+    }
+    let tasks: typeof project.tasks;
+    try {
+      tasks = createTaskRefinementImport({
+        projectId: project.id,
+        existingTasks: project.tasks,
+        wbsNodes: project.wbsNodes ?? [],
+        lbsNodes: project.lbsNodes ?? [],
+        jsonContent: body.data.jsonContent,
+        sourceFileName: body.data.sourceFileName,
+        sourceKind: body.data.sourceKind,
+        parentAssignments: body.data.parentAssignments,
+      }).tasks;
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "Die Vorgangsdetails konnten nicht übernommen werden." });
+      return;
+    }
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ tasks })
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
+        ),
+      )
+      .returning();
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
+    res.json(ImportProjectTaskRefinementsResponse.parse(planResponse(updatedProject)));
+  },
+);
+
+router.post(
+  "/projects/:projectId/task-refinements/example/remove",
+  async (req, res): Promise<void> => {
+    const params = RemoveProjectTaskRefinementExampleParams.safeParse(req.params);
+    const body = RemoveProjectTaskRefinementExampleBody.safeParse(req.body);
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: params.error?.message ?? body.error?.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    if (!matchesScheduleRevision(project, body.data.expectedRevision)) {
+      sendScheduleConflict(res);
+      return;
+    }
+    const tasks = removeExampleTaskRefinements(project.tasks);
+    if (tasks.length === project.tasks.length) {
+      res.status(404).json({ error: "Für dieses Projekt gibt es keine importierten Doppelboden-Beispielvorgänge." });
+      return;
+    }
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ tasks })
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.wbsNodes, project.wbsNodes),
+          eq(projectsTable.lbsNodes, project.lbsNodes),
+          eq(projectsTable.gaebDocument, project.gaebDocument),
+        ),
+      )
+      .returning();
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
+    res.json(RemoveProjectTaskRefinementExampleResponse.parse(planResponse(updatedProject)));
   },
 );
 
@@ -781,9 +974,19 @@ router.put(
     const nodeIds = new Set(nodes.map((node) => node.id));
     const taskUids = new Set(project.tasks.map((task) => task.uid));
     for (const [taskUid, nodeId] of Object.entries(body.data.assignments)) {
+      const assignedTask = project.tasks.find((task) => task.uid === taskUid);
       if (!taskUids.has(taskUid)) {
         res.status(400).json({
           error: `Der Vorgang „${taskUid}“ gehört nicht zu diesem Projekt.`,
+        });
+        return;
+      }
+      const currentNodeId = params.data.kind === "wbs"
+        ? assignedTask?.wbsNodeId ?? null
+        : assignedTask?.lbsNodeId ?? null;
+      if (assignedTask?.refinement && nodeId !== currentNodeId) {
+        res.status(400).json({
+          error: `Der importierte Detailvorgang „${assignedTask.name}“ ist schreibgeschützt.`,
         });
         return;
       }
@@ -868,6 +1071,10 @@ router.patch(
     );
     if (!currentTask) {
       res.status(404).json({ error: "Vorgang nicht gefunden." });
+      return;
+    }
+    if (currentTask.refinement) {
+      res.status(400).json({ error: "Importierte Detailvorgänge sind schreibgeschützt." });
       return;
     }
 

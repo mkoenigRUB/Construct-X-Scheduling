@@ -208,6 +208,95 @@ paths:
           description: Invalid or unsupported GAEB XML
         "404":
           description: Project not found
+  /projects/{projectId}/task-refinements/preview:
+    post:
+      operationId: previewProjectTaskRefinementImport
+      tags: [projects]
+      summary: Preview a Construct-X schedule refinement import
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskRefinementInput"
+      responses:
+        "200":
+          description: Parsed detail activities and target-task mappings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskRefinementPreview"
+        "400":
+          description: Invalid Construct-X JSON
+        "404":
+          description: Project not found
+  /projects/{projectId}/task-refinements:
+    post:
+      operationId: importProjectTaskRefinements
+      tags: [projects]
+      summary: Add locked Construct-X detail activities to a project schedule
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskRefinementImportInput"
+      responses:
+        "200":
+          description: Updated project schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid refinement or unresolved target task
+        "404":
+          description: Project not found
+        "409":
+          description: Schedule changed or refinement identifiers already exist
+  /projects/{projectId}/task-refinements/example/remove:
+    post:
+      operationId: removeProjectTaskRefinementExample
+      tags: [projects]
+      summary: Remove only the stored Doppelboden example refinements
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpectedScheduleRevision"
+      responses:
+        "200":
+          description: Updated project schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "404":
+          description: Project not found or no example import exists
+        "409":
+          description: Schedule changed since it was loaded
   /projects/{projectId}/structures/{kind}:
     put:
       operationId: updateProjectBreakdownStructure
@@ -466,7 +555,154 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GaebTaskAllocation"
-      required: [uid, id, outlineNumber, outlineLevel, name, description, activityStatus, startDate, finishDate, earliestStart, earliestFinish, latestStart, latestFinish, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, predecessorRelationships, wbsNodeId, lbsNodeId, gaebAllocations]
+        refinement:
+          oneOf:
+            - $ref: "#/components/schemas/TaskRefinementMetadata"
+            - type: "null"
+      required: [uid, id, outlineNumber, outlineLevel, name, description, activityStatus, startDate, finishDate, earliestStart, earliestFinish, latestStart, latestFinish, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, predecessorRelationships, wbsNodeId, lbsNodeId, gaebAllocations, refinement]
+    TaskRefinementMetadata:
+      type: object
+      properties:
+        sourceActivityIri:
+          type: string
+        sourceFileName:
+          type: string
+        sourceKind:
+          type: string
+          enum: [file, doppelboden-example]
+        batchId:
+          type: string
+        parentUid:
+          type: string
+        parentWasSummary:
+          type: boolean
+      required: [sourceActivityIri, sourceFileName, sourceKind, batchId, parentUid, parentWasSummary]
+    TaskRefinementInput:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        jsonContent:
+          type: string
+          minLength: 1
+          maxLength: 15728640
+        sourceKind:
+          type: string
+          enum: [file, doppelboden-example]
+      required: [sourceFileName, jsonContent, sourceKind]
+    ExpectedScheduleRevision:
+      type: object
+      properties:
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+      required: [expectedRevision]
+    TaskRefinementImportInput:
+      allOf:
+        - $ref: "#/components/schemas/TaskRefinementInput"
+        - type: object
+          properties:
+            expectedRevision:
+              type: string
+              minLength: 64
+              maxLength: 64
+              pattern: "^[a-f0-9]{64}$"
+            parentAssignments:
+              type: object
+              additionalProperties:
+                type: string
+          required: [expectedRevision, parentAssignments]
+    TaskRefinementParentCandidate:
+      type: object
+      properties:
+        uid:
+          type: string
+        id:
+          type: string
+        outlineNumber:
+          type: ["string", "null"]
+        name:
+          type: string
+      required: [uid, id, outlineNumber, name]
+    TaskRefinementParentMapping:
+      type: object
+      properties:
+        sourceActivityIri:
+          type: string
+        sourceIdentifier:
+          type: ["string", "null"]
+        sourceName:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskRefinementParentCandidate"
+      required: [sourceActivityIri, sourceIdentifier, sourceName, candidates]
+    TaskRefinementActivityPreview:
+      type: object
+      properties:
+        sourceActivityIri:
+          type: string
+        identifier:
+          type: string
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+        activityStatus:
+          type: string
+          enum: [Planned, InProgress, Completed, Cancelled]
+        isMilestone:
+          type: boolean
+        parentSourceActivityIri:
+          type: string
+        predecessorNames:
+          type: array
+          items:
+            type: string
+      required: [sourceActivityIri, identifier, name, description, startDate, finishDate, activityStatus, isMilestone, parentSourceActivityIri, predecessorNames]
+    TaskRefinementIssue:
+      type: object
+      properties:
+        severity:
+          type: string
+          enum: [warning, error]
+        code:
+          type: string
+        message:
+          type: string
+      required: [severity, code, message]
+    TaskRefinementPreview:
+      type: object
+      properties:
+        sourceFileName:
+          type: string
+        sourceKind:
+          type: string
+          enum: [file, doppelboden-example]
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskRefinementActivityPreview"
+        parentMappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskRefinementParentMapping"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskRefinementIssue"
+      required: [sourceFileName, sourceKind, activities, parentMappings, issues]
     ScheduleTaskUpdate:
       type: object
       properties:

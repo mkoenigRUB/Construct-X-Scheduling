@@ -25,6 +25,16 @@ export type StoredScheduleTask = {
   wbsNodeId: string | null;
   lbsNodeId: string | null;
   gaebAllocations: GaebTaskAllocation[];
+  refinement?: StoredTaskRefinement | null;
+};
+
+export type StoredTaskRefinement = {
+  sourceActivityIri: string;
+  sourceFileName: string;
+  sourceKind: "file" | "doppelboden-example";
+  batchId: string;
+  parentUid: string;
+  parentWasSummary: boolean;
 };
 
 export type ActivityStatus = "Planned" | "InProgress" | "Completed" | "Cancelled";

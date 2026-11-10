@@ -8,6 +8,7 @@
 import type { GaebTaskAllocation } from './gaebTaskAllocation';
 import type { SchedulePrecedenceRelationship } from './schedulePrecedenceRelationship';
 import type { ScheduleTaskActivityStatus } from './scheduleTaskActivityStatus';
+import type { TaskRefinementMetadata } from './taskRefinementMetadata';
 
 export interface ScheduleTask {
   uid: string;
@@ -46,4 +47,5 @@ export interface ScheduleTask {
   /** @nullable */
   lbsNodeId: string | null;
   gaebAllocations: GaebTaskAllocation[];
+  refinement: TaskRefinementMetadata | null;
 }

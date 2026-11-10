@@ -101,6 +101,23 @@ export interface GaebTaskAllocation {
   quantity: number;
 }
 
+export type TaskRefinementMetadataSourceKind = typeof TaskRefinementMetadataSourceKind[keyof typeof TaskRefinementMetadataSourceKind];
+
+
+export const TaskRefinementMetadataSourceKind = {
+  file: 'file',
+  'doppelboden-example': 'doppelboden-example',
+} as const;
+
+export interface TaskRefinementMetadata {
+  sourceActivityIri: string;
+  sourceFileName: string;
+  sourceKind: TaskRefinementMetadataSourceKind;
+  batchId: string;
+  parentUid: string;
+  parentWasSummary: boolean;
+}
+
 export interface ScheduleTask {
   uid: string;
   id: string;
@@ -138,6 +155,122 @@ export interface ScheduleTask {
   /** @nullable */
   lbsNodeId: string | null;
   gaebAllocations: GaebTaskAllocation[];
+  refinement: TaskRefinementMetadata | null;
+}
+
+export type TaskRefinementInputSourceKind = typeof TaskRefinementInputSourceKind[keyof typeof TaskRefinementInputSourceKind];
+
+
+export const TaskRefinementInputSourceKind = {
+  file: 'file',
+  'doppelboden-example': 'doppelboden-example',
+} as const;
+
+export interface TaskRefinementInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  sourceFileName: string;
+  /**
+     * @minLength 1
+     * @maxLength 15728640
+     */
+  jsonContent: string;
+  sourceKind: TaskRefinementInputSourceKind;
+}
+
+export interface ExpectedScheduleRevision {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
+}
+
+export type TaskRefinementImportInputParentAssignments = {[key: string]: string};
+
+export type TaskRefinementImportInput = TaskRefinementInput & {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
+  parentAssignments: TaskRefinementImportInputParentAssignments;
+};
+
+export interface TaskRefinementParentCandidate {
+  uid: string;
+  id: string;
+  /** @nullable */
+  outlineNumber: string | null;
+  name: string;
+}
+
+export interface TaskRefinementParentMapping {
+  sourceActivityIri: string;
+  /** @nullable */
+  sourceIdentifier: string | null;
+  sourceName: string;
+  candidates: TaskRefinementParentCandidate[];
+}
+
+export type TaskRefinementActivityPreviewActivityStatus = typeof TaskRefinementActivityPreviewActivityStatus[keyof typeof TaskRefinementActivityPreviewActivityStatus];
+
+
+export const TaskRefinementActivityPreviewActivityStatus = {
+  Planned: 'Planned',
+  InProgress: 'InProgress',
+  Completed: 'Completed',
+  Cancelled: 'Cancelled',
+} as const;
+
+export interface TaskRefinementActivityPreview {
+  sourceActivityIri: string;
+  identifier: string;
+  name: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  startDate: string | null;
+  /** @nullable */
+  finishDate: string | null;
+  activityStatus: TaskRefinementActivityPreviewActivityStatus;
+  isMilestone: boolean;
+  parentSourceActivityIri: string;
+  predecessorNames: string[];
+}
+
+export type TaskRefinementIssueSeverity = typeof TaskRefinementIssueSeverity[keyof typeof TaskRefinementIssueSeverity];
+
+
+export const TaskRefinementIssueSeverity = {
+  warning: 'warning',
+  error: 'error',
+} as const;
+
+export interface TaskRefinementIssue {
+  severity: TaskRefinementIssueSeverity;
+  code: string;
+  message: string;
+}
+
+export type TaskRefinementPreviewSourceKind = typeof TaskRefinementPreviewSourceKind[keyof typeof TaskRefinementPreviewSourceKind];
+
+
+export const TaskRefinementPreviewSourceKind = {
+  file: 'file',
+  'doppelboden-example': 'doppelboden-example',
+} as const;
+
+export interface TaskRefinementPreview {
+  sourceFileName: string;
+  sourceKind: TaskRefinementPreviewSourceKind;
+  activities: TaskRefinementActivityPreview[];
+  parentMappings: TaskRefinementParentMapping[];
+  issues: TaskRefinementIssue[];
 }
 
 export type ScheduleTaskUpdateActivityStatus = typeof ScheduleTaskUpdateActivityStatus[keyof typeof ScheduleTaskUpdateActivityStatus];
