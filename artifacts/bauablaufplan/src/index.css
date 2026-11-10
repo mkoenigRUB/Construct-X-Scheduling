@@ -653,6 +653,9 @@ tbody tr:hover { background: #f7fafc; }
 .gantt-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: #edf2f5; }
 .gantt-dependency-layer { position: absolute; z-index: 2; overflow: visible; color: #617f91; pointer-events: none; }
 .gantt-dependency-layer path { fill: none; stroke: currentColor; stroke-width: 1.25; opacity: .9; }
+.dependency-label { position: absolute; z-index: 4; max-width: 150px; overflow: hidden; padding: 2px 4px; border: 1px solid #c8d9e2; border-radius: 3px; color: #31566d; background: #fff; font: 600 8px/1.2 var(--app-font-sans); text-overflow: ellipsis; white-space: nowrap; cursor: help; box-shadow: 0 1px 3px rgba(20,66,91,.12); }
+.dependency-label:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
+.gantt-dependency-label, .network-dependency-label { transform: translate(-50%, -50%); }
 .task-bar { position: absolute; top: 50%; height: 11px; transform: translateY(-50%); border-radius: 2px; background: #a9cfdf; overflow: hidden; }
 .task-bar em { display: block; height: 100%; background: #17618a; opacity: .88; }
 .summary-bar { top: 50%; height: 7px; transform: translateY(-50%); background: #437d9c; border-radius: 1px; }
@@ -686,6 +689,7 @@ tbody tr:hover { background: #f7fafc; }
 .network-stage { position: relative; margin: 12px; }
 .network-group-frame { position: absolute; z-index: 0; border: 1px solid #c9dce6; border-radius: 6px; background: rgba(242, 248, 251, .62); pointer-events: none; }
 .network-edges { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.network-dependency-label { z-index: 2; }
 .network-node-container { position: absolute; z-index: 2; width: 196px; min-height: 58px; }
 .network-leaf-export-checkbox { position: absolute; z-index: 4; left: 0; top: 22px; }
 .network-node { position: absolute; z-index: 2; width: 176px; min-height: 58px; border: 1px solid #cddfe8; background: #fff; text-align: left; padding: 7px 9px 8px; border-radius: 4px; cursor: pointer; box-shadow: 0 2px 5px rgba(20,66,91,.04); }

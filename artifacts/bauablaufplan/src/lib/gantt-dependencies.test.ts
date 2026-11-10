@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ScheduleTask } from "@workspace/api-client-react";
-import { getGanttDependencyEdges, getVisibleGanttTasks } from "./gantt-dependencies.ts";
+import {
+  formatDependencyLag,
+  getDependencyPresentation,
+  getGanttDependencyEdges,
+  getVisibleGanttTasks,
+} from "./gantt-dependencies.ts";
 
 const makeTask = (
   uid: string,
@@ -50,10 +55,14 @@ test("Abhängigkeitspfeil läuft vom Vorgängerende zum Nachfolgerbeginn", () =>
   const [edge] = getGanttDependencyEdges(tasks, visible, positions, 800, 37);
   assert.deepEqual(edge, {
     key: "a-b",
+    predecessorUid: "a",
+    successorUid: "b",
     x1: 320,
     y1: 55.5,
     x2: 480,
     y2: 92.5,
+    label: "Typ offen",
+    description: "Abhängigkeit von a a zu b b: Beziehungstyp nicht festgelegt.",
   });
 });
 
@@ -95,4 +104,23 @@ test("Abhängigkeitspfeile skalieren mit der sichtbaren Zeitachsenbreite", () =>
   assert.equal(narrow.x2, 240);
   assert.equal(narrow.y1, wide.y1);
   assert.equal(narrow.y2, wide.y2);
+});
+
+test("Beziehungsdetails zeigen Typ und lesbaren Zeitabstand", () => {
+  const predecessor = makeTask("a", 1, { name: "Rohbau" });
+  const successor = makeTask("b", 1, {
+    name: "Dach",
+    predecessorUids: ["a"],
+    predecessorRelationships: [{
+      predecessorUid: "a",
+      relationshipType: "FinishToStart",
+      lag: "P2D",
+    }],
+  });
+  assert.deepEqual(getDependencyPresentation(successor, "a", predecessor), {
+    label: "EA · +2 Tage",
+    description: "Abhängigkeit von a Rohbau zu b Dach: Ende-Anfang (EA), Zeitabstand +2 Tage.",
+  });
+  assert.equal(formatDependencyLag("-PT8H"), "−8 Std.");
+  assert.equal(formatDependencyLag(null), null);
 });

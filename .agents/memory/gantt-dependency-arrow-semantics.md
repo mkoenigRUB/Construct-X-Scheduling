@@ -1,10 +1,10 @@
 ---
 name: Gantt dependency arrow semantics
-description: Current interpretation and data-model limitation for schedule dependency arrows.
+description: Arrow geometry and accessible labels for schedule dependency types and lag.
 ---
 
-For now, Gantt arrows use a generic Finish-to-Start visual convention: draw a directed arrow from the predecessor's finish boundary to the successor's start boundary. This represents dependency direction, not the exact MS Project constraint.
+Gantt and network-plan arrows show dependency direction. Their geometry remains a generic Finish-to-Start route (predecessor finish to successor start), so it does not encode the selected relationship type. Visible, keyboard-accessible labels and tooltips show the saved relationship type and any ISO-8601 lag.
 
-**Why:** The current import and persisted task model preserve predecessor UIDs only; relationship types and lag are not represented. Rendering other relation types as if they were exact would misstate schedule logic.
+**Why:** Relationship types can be Start-to-Start, Finish-to-Finish, and Start-to-Finish, but the current arrows still use one shared geometry. Treating that path as an exact constraint would misstate schedule logic.
 
-**How to apply:** If dependency types, lags, or non-Finish-to-Start relations are added, extend the XML import, API, and stored task model before changing arrow endpoints or labels. Keep the existing interpretation generic until then.
+**How to apply:** Keep the visible type/lag labels in sync with stored predecessor relationships. If arrow endpoints are changed to match each relationship type, update both Gantt and network views and add tests for all four types; do not imply that current arrow geometry already does so.

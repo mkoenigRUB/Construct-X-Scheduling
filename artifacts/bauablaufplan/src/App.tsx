@@ -20,7 +20,7 @@ import { ConstructXExportDialog } from '@/components/construct-x-export-dialog';
 import { GaebImportPanel } from '@/components/gaeb-import-panel';
 import { GaebStructureCard } from '@/components/gaeb-structure-card';
 import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
-import { getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
+import { getDependencyPresentation, getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
 import { createGaebTaskFilter, createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
 import { getTaskSelectionCheckboxStates, normalizeTaskSelection, toggleTaskSelection, type TaskSelectionCheckboxState } from '@/lib/task-selection';
@@ -384,6 +384,18 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
            return <path key={edge.key} d={`M ${edge.x1} ${edge.y1} H ${elbowX} V ${edge.y2} H ${edge.x2}`} markerEnd="url(#gantt-dependency-arrow)" data-dependency={edge.key}/>;
          })}
        </svg>}
+        {showDependencies && dependencyEdges.map(edge => <button
+          key={`gantt-label-${edge.key}`}
+          type="button"
+          className="dependency-label gantt-dependency-label"
+          style={{
+            left: `${ganttAxisGeometry.left + (edge.x1 + edge.x2) / 2}px`,
+            top: `${GANTT_HEADER_HEIGHT + (edge.y1 + edge.y2) / 2}px`,
+          }}
+          title={edge.description}
+          aria-label={edge.description}
+          data-testid={`gantt-dependency-${edge.key}`}
+        >{edge.label}</button>)}
         {!sorted.length ? <div className="plan-empty" role={structureFilter ? 'status' : undefined}>{structureFilter ? `Für „${structureFilter.label}“ sind keine Vorgänge zugeordnet.` : 'Noch keine Vorgänge vorhanden.'}</div> : visibleTasks.map((task, index) => {
          const position = taskPositions.get(task.uid) || { left: 0, right: task.isMilestone ? 0 : 1.3 };
          const { left } = position;
@@ -511,6 +523,24 @@ function NetworkView({
   const width = Math.max(520, (maxRank + 1) * rankGap);
   const height = Math.max(190, rows.length * rowGap + 16);
   const pos = (uid: string) => positions.get(uid) ?? null;
+  const dependencyEdges = rows.flatMap(({ node }) => node.task.predecessorUids.flatMap(pred => {
+    const a = pos(pred);
+    const b = pos(node.task.uid);
+    const predecessor = taskByUid.get(pred);
+    if (!a || !b || !predecessor) return [];
+    const startX = a.x + (groupRanges.has(pred) ? groupHalfWidth : taskHalfWidth);
+    const endX = b.x - (groupRanges.has(node.task.uid) ? groupHalfWidth : taskHalfWidth);
+    return [{
+      key: `${pred}-${node.task.uid}`,
+      predecessorUid: pred,
+      successorUid: node.task.uid,
+      startX,
+      endX,
+      startY: a.y,
+      endY: b.y,
+      ...getDependencyPresentation(node.task, pred, predecessor),
+    }];
+  }));
   const groupUids = [...groupRanges.keys()];
   const collapsedCount = groupUids.filter((uid) => collapsedSummaryUids.has(uid)).length;
 
@@ -532,7 +562,16 @@ function NetworkView({
         const bottom = members[members.length - 1].y + 34;
         return <div key={node.task.uid} className="network-group-frame" aria-hidden="true" data-testid={`network-group-frame-${node.task.uid}`} style={{ left, top, width: right - left, height: bottom - top }} title={`${node.task.name}: ${descendantCount} Untervorgänge`}/>;
       })}
-      <svg className="network-edges" width={width} height={height} aria-hidden="true">{rows.flatMap(({ node }) => node.task.predecessorUids.map(pred => { const a = pos(pred); const b = pos(node.task.uid); if (!a || !b) return null; const startX = a.x + (groupRanges.has(pred) ? groupHalfWidth : taskHalfWidth); const endX = b.x - (groupRanges.has(node.task.uid) ? groupHalfWidth : taskHalfWidth); const mid = (startX + endX) / 2; return <path key={`${pred}-${node.task.uid}`} d={`M ${startX} ${a.y} C ${mid} ${a.y}, ${mid} ${b.y}, ${endX} ${b.y}`} fill="none" stroke="#8eb6d0" strokeWidth="1.5" markerEnd="url(#arrow)"/>; }))}<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#8eb6d0"/></marker></defs></svg>
+      <svg className="network-edges" width={width} height={height} aria-hidden="true">{dependencyEdges.map(edge => { const mid = (edge.startX + edge.endX) / 2; return <path key={edge.key} d={`M ${edge.startX} ${edge.startY} C ${mid} ${edge.startY}, ${mid} ${edge.endY}, ${edge.endX} ${edge.endY}`} fill="none" stroke="#8eb6d0" strokeWidth="1.5" markerEnd="url(#arrow)"/>; })}<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#8eb6d0"/></marker></defs></svg>
+      {dependencyEdges.map(edge => <button
+        key={`network-label-${edge.key}`}
+        type="button"
+        className="dependency-label network-dependency-label"
+        style={{ left: `${(edge.startX + edge.endX) / 2}px`, top: `${(edge.startY + edge.endY) / 2}px` }}
+        title={edge.description}
+        aria-label={edge.description}
+        data-testid={`network-dependency-${edge.key}`}
+      >{edge.label}</button>)}
       {rows.map(({ node }) => {
         const task = node.task;
         const point = pos(task.uid)!;

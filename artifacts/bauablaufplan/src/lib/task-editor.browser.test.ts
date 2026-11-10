@@ -85,7 +85,15 @@ test("Task editor saves changes and shows them again after a full page reload", 
     },
     tasks: [
       task("a", "Montage", 1),
-      { ...task("b", "Abnahme", 1), predecessorUids: ["a"] },
+      {
+        ...task("b", "Abnahme", 1),
+        predecessorUids: ["a"],
+        predecessorRelationships: [{
+          predecessorUid: "a",
+          relationshipType: "FinishToStart",
+          lag: "P2D",
+        }],
+      },
       task("group", "Gebäudeausbau", 1, true),
       task("c", "Boden vorbereiten", 2),
       task("d", "Boden einbauen", 2),
@@ -357,6 +365,40 @@ test("Task editor saves changes and shows them again after a full page reload", 
       true,
       "the project schedule should offer the Construct-X JSON exporter",
     );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="gantt-dependency-a-b"]') === null`),
+      true,
+      "Gantt dependency labels should stay hidden while the existing toggle is off",
+    );
+    await evaluate(`document.querySelector('[data-testid="toggle-gantt-dependencies"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-dependency-a-b"]') !== null`,
+      "the Gantt dependency details",
+    );
+    assert.deepEqual(
+      await evaluate<{ label: string; description: string }>(`(() => {
+        const dependency = document.querySelector('[data-testid="gantt-dependency-a-b"]');
+        return { label: dependency.textContent, description: dependency.getAttribute("aria-label") };
+      })()`),
+      {
+        label: "EA · +2 Tage",
+        description: "Abhängigkeit von a Montage zu b Abnahme: Ende-Anfang (EA), Zeitabstand +2 Tage.",
+      },
+      "Gantt should show the relationship type and lag accessibly",
+    );
+    await evaluate(`document.querySelector('[data-testid="toggle-gantt-dependencies"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="gantt-dependency-a-b"]') === null`),
+      true,
+      "the Gantt toggle should hide dependency details again",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-view-network"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="network-dependency-a-b"]')?.textContent === "EA · +2 Tage"`),
+      true,
+      "the network plan should show the relationship type and lag",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-view-gantt"]').click()`);
     await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-a"]').click()`);
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="dialog-task-editor"]') === null`),
