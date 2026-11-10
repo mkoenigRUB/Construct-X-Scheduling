@@ -101,8 +101,8 @@ function Shell({ children }: { children: ReactNode }) {
   </div>;
 }
 
-function PageHeading({ eyebrow, title, description, action, className }: { eyebrow?: string; title: string; description?: string; action?: ReactNode; className?: string }) {
-  return <div className={cls('page-heading', className)}><div><div className="eyebrow">{eyebrow || 'CONSTRUCT-X'}</div><h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
+function PageHeading({ eyebrow, title, description, action, className, hideEyebrow }: { eyebrow?: string; title: string; description?: string; action?: ReactNode; className?: string; hideEyebrow?: boolean }) {
+  return <div className={cls('page-heading', className)}><div>{!hideEyebrow && <div className="eyebrow">{eyebrow || 'CONSTRUCT-X'}</div>}<h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>;
 }
 
 function Skeleton({ rows = 3 }: { rows?: number }) {
@@ -206,7 +206,7 @@ function Dashboard() {
   const summary = useGetDashboardSummary();
   const refresh = () => summary.refetch();
   const d = summary.data;
-  return <><PageHeading eyebrow="ARBEITSPLATZ · RUB" title="Guten Tag." description="Ihre Bauabläufe, Abhängigkeiten und nächsten Meilensteine im Überblick." action={<CreateProjectDialog/>}/>
+  return <><PageHeading hideEyebrow title="Übersicht" action={<CreateProjectDialog/>}/>
     {summary.isLoading ? <Skeleton rows={4}/> : summary.isError ? <ErrorPanel onRetry={refresh}/> : d ? <>
       <div className="dashboard-grid"><section className="content-panel projects-panel"><div className="panel-heading"><div><div className="eyebrow">ZULETZT BEARBEITET</div><h2>Projekte</h2></div><Link href="/projects" className="text-link" data-testid="link-all-projects">Alle Projekte <ArrowRight size={14}/></Link></div><ProjectTable projects={d.recentProjects} compact/></section>
         <section className="content-panel milestone-panel"><div className="panel-heading"><div><div className="eyebrow">ALS NÄCHSTES</div><h2>Meilensteine</h2></div><CalendarDays size={19}/></div>{d.upcomingMilestones.length ? <div className="milestone-list">{d.upcomingMilestones.slice(0, 6).map((m, index) => <Link href={`/projects/${m.projectId}`} className="milestone-item" key={`${m.projectId}-${m.taskUid}`} data-testid={`milestone-${m.taskUid}`}><div className="milestone-date"><b>{fmtShort(m.date).split(' ')[0]}</b><small>{fmtShort(m.date).split(' ')[1]}</small></div><span className="milestone-line"><i/></span><span className="milestone-copy"><b>{m.taskName}</b><small>{m.projectName}</small></span><ChevronRight size={15}/></Link>)}</div> : <div className="milestone-empty"><CalendarDays size={20}/><span>Keine anstehenden Meilensteine.</span></div>}</section></div>
