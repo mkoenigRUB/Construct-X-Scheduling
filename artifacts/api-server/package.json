@@ -9,7 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm run test:unit && pnpm run test:project-api",
-    "test:unit": "node --experimental-strip-types --test src/lib/project-task-update.test.ts src/lib/project-task-edit.test.ts src/lib/ms-project-xml.test.ts src/lib/gaeb-x83-xml.test.ts src/lib/gaeb-quantity-links.test.ts src/lib/schedule-revision.test.ts src/lib/construct-x-task-refinement.test.ts",
+    "test:unit": "node --experimental-strip-types --test src/lib/project-task-update.test.ts src/lib/project-task-edit.test.ts src/lib/ms-project-xml.test.ts src/lib/gaeb-x83-xml.test.ts src/lib/gaeb-quantity-links.test.ts src/lib/schedule-revision.test.ts src/lib/construct-x-task-refinement.test.ts src/routes/construct-x-identifiers.test.ts",
     "test:project-api": "node scripts/run-project-api-integration-test.mjs"
   },
   "dependencies": {
