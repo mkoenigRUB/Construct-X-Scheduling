@@ -93,7 +93,7 @@ export function normalizeConstructXBaseUri(value: string): string {
 }
 
 export function defaultConstructXBaseUri(projectId: string): string {
-  return `https://data.construct-x.example/project/${safeSegment(projectId)}`;
+  return `https://www.construct-x.org/id/project/${safeSegment(projectId)}`;
 }
 
 function getTaskParents(tasks: ScheduleTask[]): Map<string, string> {

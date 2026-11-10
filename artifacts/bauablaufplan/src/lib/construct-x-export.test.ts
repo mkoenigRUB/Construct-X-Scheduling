@@ -10,6 +10,7 @@ import type {
 import {
   buildConstructXPlanningContext,
   constructXRefinementRequestFileName,
+  defaultConstructXBaseUri,
   type ConstructXEntity,
   getConstructXTaskSelection,
   normalizeConstructXBaseUri,
@@ -203,6 +204,27 @@ test("an empty selection exports the complete schedule", () => {
     activities.map((activity) => activity["conx-cs:identifier"]),
     tasks.map((entry) => entry.id),
   );
+});
+
+test("default export identifiers use the official Construct-X domain", () => {
+  const baseUri = defaultConstructXBaseUri(project.id);
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks,
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    baseUri,
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const taskIris = context.content.entities
+    .filter((entity) => hasType(entity, "conx-cs:Activity"))
+    .map((entity) => entity.id);
+
+  assert.equal(baseUri, "https://www.construct-x.org/id/project/project-1");
+  assert.ok(taskIris.includes(`${baseUri}/activity/selected`));
+  assert.equal(JSON.stringify(context).includes("construct-x.example"), false);
 });
 
 test("Construct-X export preserves selected task data and explicitly requested dependency context", () => {

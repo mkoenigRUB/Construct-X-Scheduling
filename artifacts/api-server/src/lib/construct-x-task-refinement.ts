@@ -6,7 +6,7 @@ import type {
   StoredScheduleTask,
   StoredTaskRefinement,
 } from "@workspace/db";
-import { constructXTaskIri } from "./construct-x-task-iri.ts";
+import { constructXTaskIri, legacyConstructXTaskIri } from "./construct-x-task-iri.ts";
 
 export type TaskRefinementSourceKind = "file" | "doppelboden-example";
 export type RefinementIssue = { severity: "warning" | "error"; code: string; message: string };
@@ -138,9 +138,11 @@ function matchingTasks(
   tasks: StoredScheduleTask[],
 ): StoredScheduleTask[] {
   const assignableTasks = tasks.filter((task) => !task.refinement && !task.isMilestone);
-  return assignableTasks.filter((task) =>
-    (task.iri ?? constructXTaskIri(projectId, task.uid)) === sourceIri,
-  );
+  return assignableTasks.filter((task) => [
+    task.iri,
+    constructXTaskIri(projectId, task.uid),
+    legacyConstructXTaskIri(projectId, task.uid),
+  ].includes(sourceIri));
 }
 
 export function parseTaskRefinement(

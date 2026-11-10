@@ -28,6 +28,10 @@ test("MS-Project-Vorgängerbeziehungen übernehmen alle vier Beziehungstypen", (
   `), "test-project");
 
   assert.equal(parsed.tasks[0].iri, constructXTaskIri("test-project", "1"));
+  assert.equal(
+    parsed.tasks[0].iri,
+    "https://www.construct-x.org/id/project/test-project/activity/1",
+  );
   assert.deepEqual(parsed.tasks[4].predecessorRelationships, [
     { predecessorUid: "1", relationshipType: "FinishToFinish", lag: null },
     { predecessorUid: "2", relationshipType: "FinishToStart", lag: null },
@@ -37,7 +41,7 @@ test("MS-Project-Vorgängerbeziehungen übernehmen alle vier Beziehungstypen", (
 });
 
 test("bestehende Vorgänge erhalten stabile IRIs; gespeicherte IRIs bleiben unverändert", () => {
-  const iri = "https://ids.example.org/activity/already-saved";
+  const iri = "https://data.construct-x.example/project/project-1/activity/saved";
   const result = withConstructXTaskIris("project-1", [
     { uid: "legacy-1", id: "1" },
     { uid: "legacy-2", id: "2", iri: null },

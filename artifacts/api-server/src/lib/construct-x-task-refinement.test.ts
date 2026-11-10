@@ -18,7 +18,7 @@ const projectId = "a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa";
 const parentUid = "7";
 const parentTask = (): StoredScheduleTask => ({
   uid: parentUid,
-  iri: `https://data.construct-x.example/project/${projectId}/activity/7`,
+  iri: `https://www.construct-x.org/id/project/${projectId}/activity/7`,
   id: "7",
   outlineNumber: "2.5",
   outlineLevel: 2,
@@ -49,6 +49,25 @@ test("Construct-X preview imports only child activities and maps their parent", 
   assert.equal(response.parentMappings[0].targetTask?.uid, parentUid);
   assert.equal(parsed.relationships.length, 2);
   assert.equal(parsed.issues.some((issue) => issue.severity === "error"), false);
+});
+
+test("refinement matching accepts legacy .example task IRIs without stored IRIs", () => {
+  const legacyJson = jsonContent.replaceAll(
+    "https://www.construct-x.org/id",
+    "https://data.construct-x.example",
+  );
+  const parentWithoutStoredIri = parentTask();
+  delete parentWithoutStoredIri.iri;
+  const { response } = parseTaskRefinement(
+    legacyJson,
+    sourceFileName,
+    "doppelboden-example",
+    [parentWithoutStoredIri],
+    projectId,
+  );
+
+  assert.equal(response.parentMappings[0].targetTask?.uid, parentUid);
+  assert.equal(response.issues.some((issue) => issue.code === "unmatched_parent"), false);
 });
 
 test("preview rejects missing or ambiguous parent references instead of asking for a selection", () => {

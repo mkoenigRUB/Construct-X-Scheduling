@@ -16,14 +16,14 @@
         "conx-cs:identifier": "SCH-01",
         "conx-cs:name": "Rahmenterminplan Project-X",
         "conx-cs:hasActivity": [
-          "https://data.construct-x.example/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
+          "https://www.construct-x.org/id/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
           "https://data.general-contractor.example/project/PROJECT-X/activity/A110",
           "https://data.general-contractor.example/project/PROJECT-X/activity/A120",
           "https://data.general-contractor.example/project/PROJECT-X/activity/A130"
         ]
       },
       {
-        "id": "https://data.construct-x.example/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
+        "id": "https://www.construct-x.org/id/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
         "type": "conx-cs:Activity",
         "conx-cs:identifier": "7",
         "conx-cs:name": "Lieferung und Einbau Doppelboden – EG (Räume E01–E04, ca. 140 m²)",
@@ -41,7 +41,7 @@
         "conx-cs:hasStatus": "conx-status:Planned",
         "conx-cs:plannedStart": { "value": "2027-03-26T07:00:00+01:00", "datatype": "xsd:dateTime" },
         "conx-cs:plannedFinish": { "value": "2027-03-26T16:00:00+01:00", "datatype": "xsd:dateTime" },
-        "conx-cs:isSubActivityOf": "https://data.construct-x.example/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
+        "conx-cs:isSubActivityOf": "https://www.construct-x.org/id/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
         "conx-sbl:isClassifiedByWBSNode": "https://data.general-contractor.example/project/PROJECT-X/breakdown/wbs/node/WBS-DOPPELBODEN",
         "conx-sbl:isPerformedIn": "https://data.general-contractor.example/project/PROJECT-X/breakdown/lbs/node/LBS-05OG"
       },
@@ -55,7 +55,7 @@
         "conx-cs:hasStatus": "conx-status:Planned",
         "conx-cs:plannedStart": { "value": "2027-03-27T07:00:00+01:00", "datatype": "xsd:dateTime" },
         "conx-cs:plannedFinish": { "value": "2027-03-29T16:00:00+02:00", "datatype": "xsd:dateTime" },
-        "conx-cs:isSubActivityOf": "https://data.construct-x.example/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
+        "conx-cs:isSubActivityOf": "https://www.construct-x.org/id/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
         "conx-sbl:isClassifiedByWBSNode": "https://data.general-contractor.example/project/PROJECT-X/breakdown/wbs/node/WBS-DOPPELBODEN",
         "conx-sbl:isPerformedIn": "https://data.general-contractor.example/project/PROJECT-X/breakdown/lbs/node/LBS-05OG"
       },
@@ -69,7 +69,7 @@
         "conx-cs:hasStatus": "conx-status:Planned",
         "conx-cs:plannedStart": { "value": "2027-03-30T07:00:00+02:00", "datatype": "xsd:dateTime" },
         "conx-cs:plannedFinish": { "value": "2027-04-01T16:00:00+02:00", "datatype": "xsd:dateTime" },
-        "conx-cs:isSubActivityOf": "https://data.construct-x.example/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
+        "conx-cs:isSubActivityOf": "https://www.construct-x.org/id/project/a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa/activity/7",
         "conx-sbl:isClassifiedByWBSNode": "https://data.general-contractor.example/project/PROJECT-X/breakdown/wbs/node/WBS-DOPPELBODEN",
         "conx-sbl:isPerformedIn": "https://data.general-contractor.example/project/PROJECT-X/breakdown/lbs/node/LBS-05OG"
       },

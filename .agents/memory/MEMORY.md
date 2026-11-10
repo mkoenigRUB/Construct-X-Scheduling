@@ -4,3 +4,4 @@
 - [Mengensplit-Zuordnung](task-editor-gaeb-quantity.md) — Im Vorgangseditor sind zugeordnete Mengen nicht manuell änderbar; LV-Splitzuordnung bleibt erhalten.
 - [Construct-X-Exportmodell](construct-x-export-model.md) — LV-Mengensplits werden im Export je Vorgang als eigene, mengengetreue Zuordnung modelliert.
 - [Construct-X-SHACL-Prüfung](construct-x-shacl-validation.md) — Offizielle Profile mit mehreren SPARQL-Regeln brauchen eine semantikerhaltende Normalisierung für shacl-engine/Comunica.
+- [Construct-X-Identifier-Namespace](construct-x-identifier-namespace.md) — Neue Construct-X-IRIs verwenden den offiziellen Host unter `/id`; frühere `.example`-Task-IRIs bleiben als Kompatibilitätsalias erhalten.
