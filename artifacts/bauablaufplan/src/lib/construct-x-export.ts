@@ -46,8 +46,6 @@ export type ConstructXExportInput = {
   baseUri: string;
   dependencyOptions?: ConstructXDependencyOptions;
   generatedAt?: string;
-  purpose?: "schedule" | "refinement-request";
-  refinementRequestMessage?: string;
 };
 
 const CONFORMS_TO = [
@@ -74,6 +72,10 @@ function safeSegment(value: string): string {
   return encodeURIComponent(value).replace(/[!'()*]/g, (character) =>
     `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
+}
+
+export function constructXActivityIri(task: ScheduleTask, baseUri: string): string {
+  return task.iri || `${baseUri}/activity/${safeSegment(task.uid)}`;
 }
 
 export function normalizeConstructXBaseUri(value: string): string {
@@ -475,10 +477,6 @@ export function buildConstructXPlanningContext(
   }
   const generatedAtIso = new Date(generatedAt).toISOString();
   const requestedTaskUids = [...input.selectedTaskUids];
-  const isRefinementRequest = input.purpose === "refinement-request";
-  if (isRefinementRequest && requestedTaskUids.length === 0) {
-    throw new Error("Wählen Sie mindestens einen Vorgang für die Verfeinerungsanfrage aus.");
-  }
   const selection = getConstructXTaskSelection(
     input.tasks,
     requestedTaskUids.length > 0 ? requestedTaskUids : input.tasks.map((task) => task.uid),
@@ -491,10 +489,12 @@ export function buildConstructXPlanningContext(
   const includedTasks = input.tasks.filter((task) => selection.includedTaskUids.has(task.uid));
   const taskByUid = new Map(input.tasks.map((task) => [task.uid, task]));
   const parentByUid = getTaskParents(input.tasks);
-  const activityUri = (uid: string) =>
-    taskByUid.get(uid)?.iri || `${baseUri}/activity/${safeSegment(uid)}`;
+  const activityUri = (uid: string) => {
+    const task = taskByUid.get(uid);
+    return task ? constructXActivityIri(task, baseUri) : `${baseUri}/activity/${safeSegment(uid)}`;
+  };
   const scheduleUri = `${baseUri}/schedule/${safeSegment(input.project.id)}`;
-  const datasetIdentifier = `${isRefinementRequest ? "PFR" : "PCS"}-${safeSegment(input.project.id)}-${generatedAtIso.replace(/[-:.TZ]/g, "")}`;
+  const datasetIdentifier = `PCS-${safeSegment(input.project.id)}-${generatedAtIso.replace(/[-:.TZ]/g, "")}`;
   const datasetUri = `${baseUri}/exchange/package/${datasetIdentifier}`;
   const entities: ConstructXEntity[] = [];
   const activities = includedTasks.map((task) => activityUri(task.uid));
@@ -515,15 +515,11 @@ export function buildConstructXPlanningContext(
     type: "dcat:Dataset",
     "dcterms:identifier": datasetIdentifier,
     "dcterms:title": {
-      value: isRefinementRequest
-        ? `Anfrage zur Feinterminierung – ${input.project.name}`
-        : `Planning Context – ${input.project.name}`,
+      value: `Planning Context – ${input.project.name}`,
       language: "de",
     },
     "dcterms:description": {
-      value: isRefinementRequest
-        ? input.refinementRequestMessage?.trim() || "Bitte erstellen Sie eine Feinterminierung der ausgewählten Vorgänge als ausführbare Untervorgänge. Verweisen Sie jeden neuen Vorgang mit conx-cs:isSubActivityOf auf die IRI des jeweiligen Ausgangsvorgangs."
-        : "Construct-X-Planungskontext mit ausgewählten Vorgängen und den zugehörigen Termin-, Fortschritts-, Struktur- und LV-Verknüpfungen. Termine sind im Quellsystem taggenau gespeichert; fehlende Uhrzeiten werden nicht ergänzt.",
+      value: "Construct-X-Planungskontext mit ausgewählten Vorgängen und den zugehörigen Termin-, Fortschritts-, Struktur- und LV-Verknüpfungen. Termine sind im Quellsystem taggenau gespeichert; fehlende Uhrzeiten werden nicht ergänzt.",
       language: "de",
     },
     "dcterms:conformsTo": CONFORMS_TO,

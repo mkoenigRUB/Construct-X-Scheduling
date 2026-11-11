@@ -15,6 +15,10 @@ import {
   getConstructXTaskSelection,
   normalizeConstructXBaseUri,
 } from "./construct-x-export.ts";
+import {
+  buildConstructXTaskRequestNotification,
+  validateConstructXTaskRequestNotification,
+} from "./construct-x-task-request-notification.ts";
 import { validateConstructXPlanningContext } from "./construct-x-validation.ts";
 
 const project: Project = {
@@ -269,7 +273,7 @@ test("Construct-X export preserves selected task data and explicitly requested d
   assert.equal(activities.some((entity) => entity["conx-cs:identifier"] === "2.3"), false);
 });
 
-test("refinement requests include only selected activities and a clear request message", () => {
+test("task request notifications follow the repository envelope and reference their PlanningContext", async () => {
   const context = buildConstructXPlanningContext({
     project,
     tasks,
@@ -278,42 +282,67 @@ test("refinement requests include only selected activities and a clear request m
     gaebDocument,
     selectedTaskUids: ["selected"],
     baseUri: "https://data.example.org/project/campuslabor",
-    purpose: "refinement-request",
-    refinementRequestMessage: "Bitte den ausgewählten Vorgang in ausführbare Schritte gliedern.",
     generatedAt: "2027-03-01T09:00:00.000Z",
   });
-  const dataset = context.content.entities.find((entity) => hasType(entity, "dcat:Dataset"));
-  const activities = context.content.entities.filter((entity) => hasType(entity, "conx-cs:Activity"));
-  const schedule = context.content.entities.find((entity) => hasType(entity, "conx-cs:ConstructionSchedule"));
+  const notification = buildConstructXTaskRequestNotification({
+    project,
+    tasks,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    contextResource: context.id,
+    senderBpn: "BPNL000000000AAA",
+    receiverBpn: "BPNL000000000ZZZ",
+    expectedResponseBy: "2027-03-03T16:00:00.000Z",
+    sentDateTime: "2027-03-01T09:00:00.000Z",
+    messageId: "urn:uuid:11111111-1111-4111-8111-111111111111",
+  });
 
-  assert.equal(context.semanticModel.type, "PlanningContext");
-  assert.ok(context.identifier.startsWith("PFR-"));
-  assert.equal(
-    dataset?.["dcterms:title"] && (dataset["dcterms:title"] as { value: string }).value,
-    `Anfrage zur Feinterminierung – ${project.name}`,
-  );
-  assert.equal(
-    dataset?.["dcterms:description"] && (dataset["dcterms:description"] as { value: string }).value,
-    "Bitte den ausgewählten Vorgang in ausführbare Schritte gliedern.",
-  );
-  assert.deepEqual(activities.map((activity) => activity["conx-cs:identifier"]), ["2.2"]);
+  assert.deepEqual(Object.keys(notification), ["header", "content"]);
+  assert.deepEqual(notification.header, {
+    messageId: "urn:uuid:11111111-1111-4111-8111-111111111111",
+    context: "ConstructX-NotificationAPI-TaskRequest:1.0.0",
+    sentDateTime: "2027-03-01T09:00:00.000Z",
+    senderBpn: "BPNL000000000AAA",
+    receiverBpn: "BPNL000000000ZZZ",
+    expectedResponseBy: "2027-03-03T16:00:00.000Z",
+    version: "3.0.0",
+  });
+  assert.equal(notification.content.notificationType, "TaskRequested");
+  assert.equal(notification.content.taskType, "DetailedScheduling");
+  assert.equal(notification.content.contextResource, context.id);
+  assert.equal(notification.content.title, "Anforderung Feinterminplanung Doppelboden einbauen");
+  assert.deepEqual(notification.content.subjectAssignments, [{
+    id: "https://data.example.org/project/campuslabor/notification-content/subject/SA-2.2-1",
+    identifier: "SA-2.2-1",
+    assignedResource: "https://data.example.org/project/campuslabor/activity/selected",
+    subjectRole: "Target",
+  }]);
+  assert.deepEqual(validateConstructXTaskRequestNotification(notification), []);
+
+  const multipleTargets = buildConstructXTaskRequestNotification({
+    project,
+    tasks,
+    selectedTaskUids: ["selected", "sibling"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    contextResource: context.id,
+    senderBpn: "BPNL000000000AAA",
+    receiverBpn: "BPNL000000000ZZZ",
+    expectedResponseBy: "2027-03-03T16:00:00.000Z",
+    sentDateTime: "2027-03-01T09:00:00.000Z",
+    messageId: "urn:uuid:22222222-2222-4222-8222-222222222222",
+  });
   assert.deepEqual(
-    schedule?.["conx-cs:hasActivity"],
-    ["https://data.example.org/project/campuslabor/activity/selected"],
+    multipleTargets.content.subjectAssignments.map((assignment) => assignment.assignedResource),
+    [
+      "https://data.example.org/project/campuslabor/activity/selected",
+      "https://data.example.org/project/campuslabor/activity/sibling",
+    ],
   );
-  assert.throws(
-    () => buildConstructXPlanningContext({
-      project,
-      tasks,
-      wbsNodes,
-      lbsNodes,
-      gaebDocument,
-      selectedTaskUids: [],
-      baseUri: "https://data.example.org/project/campuslabor",
-      purpose: "refinement-request",
-    }),
-    /Wählen Sie mindestens einen Vorgang/,
-  );
+  assert.equal(multipleTargets.content.subjectAssignments.every((assignment) => assignment.subjectRole === "Target"), true);
+  assert.ok(validateConstructXTaskRequestNotification({
+    ...notification,
+    header: { ...notification.header, senderBpn: "", expectedResponseBy: "" },
+  }).length >= 2);
   assert.equal(
     constructXRefinementRequestFileName("Musterprojekt – Campuslabor"),
     "construct-x-musterprojekt-campuslabor-feinterminierungsanfrage.json",

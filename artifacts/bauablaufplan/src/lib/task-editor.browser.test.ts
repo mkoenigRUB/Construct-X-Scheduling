@@ -267,9 +267,14 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.__failNextTaskSave = true;
       window.__lastExportBlob = null;
       window.__lastExportName = null;
-      URL.createObjectURL = blob => { window.__lastExportBlob = blob; return "blob:construct-x-test"; };
+      window.__pendingExportBlob = null;
+      window.__exportDownloads = [];
+      URL.createObjectURL = blob => { window.__lastExportBlob = blob; window.__pendingExportBlob = blob; return "blob:construct-x-test"; };
       URL.revokeObjectURL = () => {};
-      HTMLAnchorElement.prototype.click = function() { window.__lastExportName = this.download; };
+      HTMLAnchorElement.prototype.click = function() {
+        window.__lastExportName = this.download;
+        window.__exportDownloads.push({ name: this.download, blob: window.__pendingExportBlob });
+      };
       window.confirm = () => true;
       const originalFetch = window.fetch.bind(window);
       window.fetch = async (input, init = {}) => {
@@ -524,40 +529,75 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview"]') !== null`),
       true,
-      "the request dialog should show the highlighted structural preview before download",
+      "the request dialog should show the notification preview before download",
     );
     await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
     assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview-code"]').textContent.includes('Bitte erstellen Sie eine Feinterminierung')`),
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview-code"]').textContent.includes('ConstructX-NotificationAPI-TaskRequest:1.0.0')`),
       true,
-      "the request message should be included in the JSON preview",
+      "the preview should use the repository's TaskRequest notification envelope",
     );
-    await evaluate(`window.__lastExportBlob = null; document.querySelector('[data-testid="button-download-refinement-request-json"]').click()`);
-    await waitForBrowser(`window.__lastExportBlob !== null`, "the Construct-X refinement request JSON");
+    await evaluate(`(() => {
+      const setValue = (selector, value) => {
+        const input = document.querySelector(selector);
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      setValue('[data-testid="input-refinement-request-sender-bpn"]', "BPNL000000000AAA");
+      setValue('[data-testid="input-refinement-request-receiver-bpn"]', "BPNL000000000ZZZ");
+      setValue('[data-testid="input-refinement-request-response-by"]', "2099-01-01T12:00");
+    })()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="button-download-refinement-request-json"]')?.disabled === false`,
+      "the valid notification envelope fields",
+    );
+    await evaluate(`window.__lastExportBlob = null; window.__exportDownloads = []; document.querySelector('[data-testid="button-download-refinement-request-json"]').click()`);
+    await waitForBrowser(`window.__exportDownloads.length === 2`, "the notification and its linked PlanningContext downloads");
     const refinementRequest = await evaluate<{
-      fileName: string;
-      identifier: string;
-      title: string;
-      message: string;
-      taskIdentifiers: string[];
+      files: string[];
+      contextResource: string;
+      planningContextId: string;
+      notificationType: string;
+      taskType: string;
+      senderBpn: string;
+      receiverBpn: string;
+      taskTargets: string[];
+      planningTaskIris: string[];
     }>(
-      `window.__lastExportBlob.text().then(text => {
-        const json = JSON.parse(text);
-        const dataset = json.content.entities.find(entity => entity.type === "dcat:Dataset");
+      `(async () => {
+        const files = await Promise.all(window.__exportDownloads.map(async file => ({
+          fileName: file.name,
+          json: JSON.parse(await file.blob.text()),
+        })));
+        const notificationFile = files.find(file => file.json.header?.context === "ConstructX-NotificationAPI-TaskRequest:1.0.0");
+        const contextFile = files.find(file => file.json.semanticModel?.type === "PlanningContext");
+        const notification = notificationFile.json;
+        const context = contextFile.json;
         return {
-          fileName: window.__lastExportName,
-          identifier: json.identifier,
-          title: dataset["dcterms:title"].value,
-          message: dataset["dcterms:description"].value,
-          taskIdentifiers: json.content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+          files: files.map(file => file.fileName).sort(),
+          contextResource: notification.content.contextResource,
+          planningContextId: context.id,
+          notificationType: notification.content.notificationType,
+          taskType: notification.content.taskType,
+          senderBpn: notification.header.senderBpn,
+          receiverBpn: notification.header.receiverBpn,
+          taskTargets: notification.content.subjectAssignments.map(subject => subject.assignedResource),
+          planningTaskIris: context.content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity.id),
         };
-      })`,
+      })()`,
     );
-    assert.equal(refinementRequest.fileName, "construct-x-ui-testprojekt-feinterminierungsanfrage.json");
-    assert.ok(refinementRequest.identifier.startsWith("PFR-"));
-    assert.equal(refinementRequest.title, "Anfrage zur Feinterminierung – UI-Testprojekt");
-    assert.match(refinementRequest.message, /isSubActivityOf/);
-    assert.deepEqual(refinementRequest.taskIdentifiers, ["a"], "the request should contain only the selected task");
+    assert.deepEqual(refinementRequest.files, [
+      "construct-x-ui-testprojekt-feinterminierungsanfrage.json",
+      "construct-x-ui-testprojekt.json",
+    ]);
+    assert.equal(refinementRequest.contextResource, refinementRequest.planningContextId);
+    assert.equal(refinementRequest.notificationType, "TaskRequested");
+    assert.equal(refinementRequest.taskType, "DetailedScheduling");
+    assert.equal(refinementRequest.senderBpn, "BPNL000000000AAA");
+    assert.equal(refinementRequest.receiverBpn, "BPNL000000000ZZZ");
+    assert.deepEqual(refinementRequest.taskTargets, refinementRequest.planningTaskIris);
     await waitForBrowser(
       `document.querySelector('[data-testid="dialog-refinement-request-export"]') === null`,
       "the closed refinement request dialog",

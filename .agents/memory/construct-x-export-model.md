@@ -14,3 +14,9 @@ For selected-task exports, include only the marked activities by default. Option
 **Why:** The reference Planning Context is centered on a requested activity and includes explicitly relevant context (such as one predecessor), so consumers can request a focused, refined extract.
 
 **How to apply:** Keep dependency context opt-in and one hop when extending selection, preview, or download behavior; preserve hierarchy only where the selected activities themselves contain it.
+
+A `TaskRequested` notification is a separate transport envelope, not a `PlanningContext` with a prose description. Export the notification and its referenced PlanningContext as separate JSON resources; set `content.contextResource` to the exact PlanningContext `id`, and create one `Target` subject assignment per requested activity.
+
+**Why:** The official doppelboden notification example separates routing metadata and task request semantics from the plan data resource.
+
+**How to apply:** Keep the pair linked by the PlanningContext IRI. Do not substitute a free-text message for `notificationType`, `taskType`, or `subjectAssignments`.
