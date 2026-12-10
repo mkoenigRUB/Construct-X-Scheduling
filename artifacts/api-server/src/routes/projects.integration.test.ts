@@ -278,7 +278,8 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   assert.equal(new Set(options.map((option) => option.id)).size, 3);
   assert.equal(new Set(options.map((option) => option.projectCode)).size, 3);
   assert.ok(options.every((option) => option.taskCount === template.tasks.length));
-  assert.ok(options.every((option) => option.gaebSourceFileName === template.gaebSourceFileName));
+  assert.equal(new Set(options.map((option) => option.gaebSourceFileName)).size, 3);
+  assert.ok(options.every((option) => option.gaebSourceFileName !== template.gaebSourceFileName));
   assert.equal(insertedValues, undefined, "showing options must not save projects");
 
   const selectedOption = options[1]!;
@@ -297,7 +298,7 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   };
   assert.notEqual(project.id, template.id);
   assert.equal(project.name, selectedOption.name);
-  assert.match(project.projectCode, /^ITWO-[A-F0-9]{8}$/);
+  assert.equal(project.projectCode, selectedOption.projectCode);
   assert.equal(project.sourceSystem, "rib-itwo-4.0");
   assert.equal(project.taskCount, template.tasks.length);
   const insertedProject = insertedValues as Record<string, unknown> | undefined;
@@ -309,7 +310,13 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   assert.notEqual(clonedTasks[0]?.iri, template.tasks[0]?.iri);
   assert.deepEqual(insertedProject.wbsNodes, template.wbsNodes);
   assert.deepEqual(insertedProject.lbsNodes, template.lbsNodes);
-  assert.equal(insertedProject.gaebSourceFileName, template.gaebSourceFileName);
-  assert.equal((insertedProject.gaebDocument as { projectNumber: string }).projectNumber, project.projectCode);
+  assert.equal(insertedProject.gaebSourceFileName, selectedOption.gaebSourceFileName);
+  assert.deepEqual(
+    insertedProject.gaebDocument && {
+      projectName: (insertedProject.gaebDocument as { projectName: string }).projectName,
+      projectNumber: (insertedProject.gaebDocument as { projectNumber: string }).projectNumber,
+    },
+    { projectName: project.name, projectNumber: project.projectCode },
+  );
   assert.equal(insertedProject.sourceFileName, null);
 });

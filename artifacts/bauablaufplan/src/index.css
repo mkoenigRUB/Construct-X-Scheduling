@@ -774,6 +774,7 @@ tbody tr:hover { background: #f7fafc; }
 .itwo-option-details > span, .itwo-option-lv { display: flex; align-items: center; gap: 6px; min-width: 0; color: #577182; font-size: 9px; }
 .itwo-option-details svg, .itwo-option-lv svg { flex: 0 0 auto; color: #67869a; }
 .itwo-option-lv { margin-top: 10px; color: #526f80; }
+.itwo-option-lv b { flex: 0 0 auto; color: #385d72; }
 .itwo-option-lv > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .itwo-options-status { min-height: 150px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #527084; font-size: 11px; }
 .itwo-options-status .spin { animation: spin 1s linear infinite; }

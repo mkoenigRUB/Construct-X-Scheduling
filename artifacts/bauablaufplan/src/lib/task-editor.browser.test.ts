@@ -265,9 +265,9 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
       window.__requestLog = [];
       window.__itwoOptions = [
-        { id: "10000000-0000-4000-8000-000000000001", name: "Neubau Forschungszentrum – 10000000", projectCode: "ITWO-10000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "Campuslabor-Test.x83" },
-        { id: "20000000-0000-4000-8000-000000000002", name: "Erweiterung Labortrakt – 20000000", projectCode: "ITWO-20000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "Campuslabor-Test.x83" },
-        { id: "30000000-0000-4000-8000-000000000003", name: "Campusgebäude Nord – 30000000", projectCode: "ITWO-30000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "Campuslabor-Test.x83" },
+        { id: "10000000-0000-4000-8000-000000000001", name: "Campuslabor – Innenausbau Bochum", projectCode: "ITWO-10000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "campuslabor-innenausbau-bochum-10000000-lv.x83" },
+        { id: "20000000-0000-4000-8000-000000000002", name: "Campuslabor – Labor- und Forschungsflächen", projectCode: "ITWO-20000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "campuslabor-labor-und-forschungsflachen-20000000-lv.x83" },
+        { id: "30000000-0000-4000-8000-000000000003", name: "Campuslabor – Ausbau der drei Geschosse", projectCode: "ITWO-30000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "campuslabor-ausbau-der-drei-geschosse-30000000-lv.x83" },
       ];
       window.__createdItwoProject = null;
       window.__failNextTaskSave = true;
@@ -1379,6 +1379,16 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the three generated iTWO project options",
     );
     assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="dialog-itwo-project-options"] [data-slot="dialog-title"]').textContent.trim() === "Projekt auswählen"`),
+      true,
+      "the selection dialog should have a clear project title",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="dialog-itwo-project-options"]').textContent.includes("Dummy") === false`),
+      true,
+      "the project chooser should use production-style wording",
+    );
+    assert.equal(
       await evaluate<boolean>(`!window.__requestLog.some(request => request.path === "/api/projects/itwo-connection" && request.method === "POST")`),
       true,
       "opening the chooser must not create a project",
@@ -1403,7 +1413,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     );
     assert.deepEqual(
       await evaluate<{ optionId: string; name: string }>(`window.__itwoCreateBody`),
-      { optionId: "10000000-0000-4000-8000-000000000001", name: "Neubau Forschungszentrum – 10000000" },
+      { optionId: "10000000-0000-4000-8000-000000000001", name: "Campuslabor – Innenausbau Bochum" },
       "only the selected project option should be submitted",
     );
     await waitForBrowser(`document.querySelector('[data-testid="gantt-task-a"]') !== null`, "the selected project schedule");

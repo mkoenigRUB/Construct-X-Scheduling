@@ -71,17 +71,27 @@ import {
 } from "../lib/construct-x-task-refinement";
 
 const router: IRouter = Router();
-const itwoDummyProjectNames = [
-  "Neubau Forschungszentrum",
-  "Erweiterung Labortrakt",
-  "Campusgebäude Nord",
-  "Technikzentrum West",
-  "Sanierung Hörsaalgebäude",
-  "Laborzentrum Süd",
-  "Forschungsbau Ost",
-  "Verwaltungsgebäude Campus",
-  "Lehr- und Lernzentrum",
+const itwoProjectNames = [
+  "Campuslabor – Innenausbau Bochum",
+  "Campuslabor – Labor- und Forschungsflächen",
+  "Campuslabor – Ausbau der drei Geschosse",
+  "Campuslabor – Innenausbau und Endmontage",
+  "Campuslabor – Ausbau der Laborbereiche",
+  "Campuslabor – Innenausbau mit Doppelboden",
+  "Campuslabor – TGA und Ausbau",
+  "Campuslabor – Forschungsflächen Bochum",
+  "Campuslabor – Innenausbau EG bis 2. OG",
 ];
+
+function itwoGaebFileName(projectName: string, suffix: string): string {
+  const stem = projectName
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase("de-DE")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${stem}-${suffix.toLowerCase()}-lv.x83`;
+}
 
 function generateItwoProjectOptions(template: typeof projectsTable.$inferSelect) {
   const names = [...itwoDummyProjectNames];
@@ -94,13 +104,13 @@ function generateItwoProjectOptions(template: typeof projectsTable.$inferSelect)
     const suffix = id.slice(0, 8).toUpperCase();
     return {
       id,
-      name: `${label} – ${suffix}`,
+      name: label,
       projectCode: `ITWO-${suffix}`,
       location: template.location,
       taskCount: template.tasks.length,
       startDate: template.startDate,
       finishDate: template.finishDate,
-      gaebSourceFileName: template.gaebSourceFileName,
+      gaebSourceFileName: itwoGaebFileName(label, suffix),
     };
   });
 }
@@ -386,10 +396,7 @@ router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
     return;
   }
   const suffix = parsed.data.optionId.slice(0, 8).toUpperCase();
-  const nameMatchesGeneratedOption = itwoDummyProjectNames.some(
-    (label) => parsed.data.name === `${label} – ${suffix}`,
-  );
-  if (!nameMatchesGeneratedOption) {
+  if (!itwoProjectNames.includes(parsed.data.name)) {
     res.status(400).json({ error: "Die ausgewählte iTWO-Projektoption ist ungültig." });
     return;
   }
@@ -418,6 +425,7 @@ router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
   const id = randomUUID();
   const projectCode = `ITWO-${suffix}`;
   const name = parsed.data.name;
+  const gaebSourceFileName = itwoGaebFileName(name, suffix);
   const importedAt = new Date();
   const taskIris = new Map(
     template.tasks.map((task) => [task.iri ?? constructXTaskIri(template.id, task.uid), constructXTaskIri(id, task.uid)]),
@@ -453,7 +461,7 @@ router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
       wbsNodes: structuredClone(template.wbsNodes ?? []),
       lbsNodes: structuredClone(template.lbsNodes ?? []),
       gaebDocument,
-      gaebSourceFileName: template.gaebSourceFileName,
+      gaebSourceFileName,
       gaebImportedAt: importedAt,
       startDate: template.startDate,
       finishDate: template.finishDate,

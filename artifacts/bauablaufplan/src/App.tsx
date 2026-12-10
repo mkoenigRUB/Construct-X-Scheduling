@@ -239,12 +239,12 @@ function CreateItwoProjectButton() {
       <DialogContent className="dialog-card itwo-choice-dialog" data-testid="dialog-itwo-project-options">
         <DialogHeader>
           <div className="dialog-kicker">RIB 4.0</div>
-          <DialogTitle>Dummy-Projekt auswählen</DialogTitle>
-          <DialogDescription>Wählen Sie eines der drei zufällig zusammengestellten Projekte. Erst nach Ihrer Auswahl wird eine neue Projektkopie mit dem Campuslabor-Terminplan und GAEB-Leistungsverzeichnis gespeichert.</DialogDescription>
+          <DialogTitle>Projekt auswählen</DialogTitle>
+          <DialogDescription>Wählen Sie eines der angezeigten Vorhaben. Projektname, Terminplan und das dazugehörige Leistungsverzeichnis werden gemeinsam übernommen.</DialogDescription>
         </DialogHeader>
         {options.isFetching ? <div className="itwo-options-status" role="status"><RefreshCw size={16} className="spin"/> Drei Projektoptionen werden erstellt …</div>
-          : options.isError ? <div className="itwo-options-error" role="alert"><CircleAlert size={18}/><span>Die Projektoptionen konnten nicht geladen werden. Prüfen Sie, ob das Campuslabor-Musterprojekt mit Terminplan und GAEB-LV vorhanden ist.</span><Button type="button" variant="outline" size="sm" onClick={() => void options.refetch()}>Erneut versuchen</Button></div>
-            : <div className="itwo-options-list" role="radiogroup" aria-label="iTWO-Dummy-Projekt auswählen">
+          : options.isError ? <div className="itwo-options-error" role="alert"><CircleAlert size={18}/><span>Die Projektliste ist momentan nicht verfügbar. Bitte versuchen Sie es erneut.</span><Button type="button" variant="outline" size="sm" onClick={() => void options.refetch()}>Erneut versuchen</Button></div>
+            : <div className="itwo-options-list" role="radiogroup" aria-label="RIB-4.0-Projekt auswählen">
               {(options.data ?? []).map((option: ItwoProjectOption) => <label
                 className={`itwo-option-card${option.id === selectedOptionId ? ' selected' : ''}`}
                 key={option.id}
@@ -259,10 +259,10 @@ function CreateItwoProjectButton() {
                 />
                 <span className="itwo-option-title"><span className="itwo-option-icon"><FolderKanban size={17}/></span><span className="itwo-option-name"><b>{option.name}</b><small>{option.projectCode}</small></span><span className="itwo-option-check">{option.id === selectedOptionId && <Check size={16}/>}</span></span>
                 <span className="itwo-option-details"><span><MapPin size={13}/>{option.location || 'Standort nicht angegeben'}</span><span><Activity size={13}/>{option.taskCount} Vorgänge</span><span><CalendarDays size={13}/>{fmtShort(option.startDate)} – {fmtShort(option.finishDate)}</span></span>
-                {option.gaebSourceFileName && <span className="itwo-option-lv"><Layers3 size={13}/><span>{option.gaebSourceFileName}</span></span>}
+                {option.gaebSourceFileName && <span className="itwo-option-lv"><Layers3 size={13}/><b>GAEB-LV</b><span>{option.gaebSourceFileName}</span></span>}
               </label>)}
             </div>}
-        {create.isError && <p className="form-error" role="alert">Das ausgewählte Dummy-Projekt konnte nicht angelegt werden. Bitte versuchen Sie es erneut.</p>}
+        {create.isError && <p className="form-error" role="alert">Das ausgewählte Projekt konnte nicht angelegt werden. Bitte versuchen Sie es erneut.</p>}
         <DialogFooter className="dialog-actions">
           <Button type="button" variant="outline" onClick={() => closeDialog(false)} disabled={create.isPending}>Abbrechen</Button>
           <Button type="button" onClick={createSelectedProject} disabled={!selectedOption || create.isPending || options.isFetching} data-testid="button-create-selected-itwo">
