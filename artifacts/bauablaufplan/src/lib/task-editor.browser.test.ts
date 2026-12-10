@@ -1379,7 +1379,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the three generated iTWO project options",
     );
     assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="dialog-itwo-project-options"] [data-slot="dialog-title"]').textContent.trim() === "Projekt auswählen"`),
+      await evaluate<boolean>(`document.querySelector('[data-testid="title-itwo-project-options"]').textContent.trim() === "Projekt auswählen"`),
       true,
       "the selection dialog should have a clear project title",
     );

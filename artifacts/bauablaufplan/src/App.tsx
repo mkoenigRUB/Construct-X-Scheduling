@@ -239,7 +239,7 @@ function CreateItwoProjectButton() {
       <DialogContent className="dialog-card itwo-choice-dialog" data-testid="dialog-itwo-project-options">
         <DialogHeader>
           <div className="dialog-kicker">RIB 4.0</div>
-          <DialogTitle>Projekt auswählen</DialogTitle>
+          <DialogTitle data-testid="title-itwo-project-options">Projekt auswählen</DialogTitle>
           <DialogDescription>Wählen Sie eines der angezeigten Vorhaben. Projektname, Terminplan und das dazugehörige Leistungsverzeichnis werden gemeinsam übernommen.</DialogDescription>
         </DialogHeader>
         {options.isFetching ? <div className="itwo-options-status" role="status"><RefreshCw size={16} className="spin"/> Drei Projektoptionen werden erstellt …</div>

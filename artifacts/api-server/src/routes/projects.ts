@@ -94,7 +94,7 @@ function itwoGaebFileName(projectName: string, suffix: string): string {
 }
 
 function generateItwoProjectOptions(template: typeof projectsTable.$inferSelect) {
-  const names = [...itwoDummyProjectNames];
+  const names = [...itwoProjectNames];
   for (let index = names.length - 1; index > 0; index -= 1) {
     const swapIndex = randomInt(index + 1);
     [names[index], names[swapIndex]] = [names[swapIndex]!, names[index]!];

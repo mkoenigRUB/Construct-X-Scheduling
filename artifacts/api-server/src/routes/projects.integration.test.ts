@@ -283,6 +283,16 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   assert.equal(insertedValues, undefined, "showing options must not save projects");
 
   const selectedOption = options[1]!;
+  const selectedNameStem = selectedOption.name
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase("de-DE")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  assert.equal(
+    selectedOption.gaebSourceFileName,
+    `${selectedNameStem}-${selectedOption.projectCode.slice("ITWO-".length).toLowerCase()}-lv.x83`,
+  );
   const createResponse = await fetch(`${baseUrl}/projects/itwo-connection`, {
     method: "POST",
     headers: { "content-type": "application/json" },
