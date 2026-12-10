@@ -31,6 +31,8 @@ export * from './healthStatus';
 export * from './importIssue';
 export * from './importIssueSeverity';
 export * from './importPreview';
+export * from './itwoProjectOption';
+export * from './itwoProjectSelection';
 export * from './project';
 export * from './projectInput';
 export * from './projectPlan';

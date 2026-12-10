@@ -1,9 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
 import {
   CreateProjectBody,
   CreateProjectResponse,
+  CreateItwoProjectBody,
+  ListItwoProjectOptionsResponse,
   GetDashboardSummaryResponse,
   GetProjectPlanParams,
   GetProjectPlanResponse,
@@ -69,6 +71,39 @@ import {
 } from "../lib/construct-x-task-refinement";
 
 const router: IRouter = Router();
+const itwoDummyProjectNames = [
+  "Neubau Forschungszentrum",
+  "Erweiterung Labortrakt",
+  "Campusgebäude Nord",
+  "Technikzentrum West",
+  "Sanierung Hörsaalgebäude",
+  "Laborzentrum Süd",
+  "Forschungsbau Ost",
+  "Verwaltungsgebäude Campus",
+  "Lehr- und Lernzentrum",
+];
+
+function generateItwoProjectOptions(template: typeof projectsTable.$inferSelect) {
+  const names = [...itwoDummyProjectNames];
+  for (let index = names.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInt(index + 1);
+    [names[index], names[swapIndex]] = [names[swapIndex]!, names[index]!];
+  }
+  return names.slice(0, 3).map((label) => {
+    const id = randomUUID();
+    const suffix = id.slice(0, 8).toUpperCase();
+    return {
+      id,
+      name: `${label} – ${suffix}`,
+      projectCode: `ITWO-${suffix}`,
+      location: template.location,
+      taskCount: template.tasks.length,
+      startDate: template.startDate,
+      finishDate: template.finishDate,
+      gaebSourceFileName: template.gaebSourceFileName,
+    };
+  });
+}
 
 function projectResponse(project: typeof projectsTable.$inferSelect) {
   return {
@@ -319,7 +354,46 @@ router.post("/projects", async (req, res): Promise<void> => {
   res.status(201).json(CreateProjectResponse.parse(projectResponse(project)));
 });
 
-router.post("/projects/itwo-connection", async (_req, res): Promise<void> => {
+router.get("/projects/itwo-connection/options", async (_req, res): Promise<void> => {
+  const [templateRow] = await db
+    .select()
+    .from(projectsTable)
+    .where(
+      and(
+        eq(projectsTable.name, "Musterprojekt – Campuslabor"),
+        eq(projectsTable.projectCode, "DEMO-01"),
+      ),
+    );
+  const template = templateRow ? await persistMissingTaskIris(templateRow) : undefined;
+  if (!template) {
+    res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
+    return;
+  }
+  if (!template.tasks.length || !template.gaebDocument) {
+    res.status(409).json({
+      error: "Das Musterprojekt benötigt einen gespeicherten Terminplan und ein GAEB-Leistungsverzeichnis.",
+    });
+    return;
+  }
+
+  res.json(ListItwoProjectOptionsResponse.parse(generateItwoProjectOptions(template)));
+});
+
+router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
+  const parsed = CreateItwoProjectBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const suffix = parsed.data.optionId.slice(0, 8).toUpperCase();
+  const nameMatchesGeneratedOption = itwoDummyProjectNames.some(
+    (label) => parsed.data.name === `${label} – ${suffix}`,
+  );
+  if (!nameMatchesGeneratedOption) {
+    res.status(400).json({ error: "Die ausgewählte iTWO-Projektoption ist ungültig." });
+    return;
+  }
+
   const [templateRow] = await db
     .select()
     .from(projectsTable)
@@ -342,9 +416,8 @@ router.post("/projects/itwo-connection", async (_req, res): Promise<void> => {
   }
 
   const id = randomUUID();
-  const suffix = id.slice(0, 8).toUpperCase();
   const projectCode = `ITWO-${suffix}`;
-  const name = `RIB iTWO 4.0 – Campuslabor – ${suffix}`;
+  const name = parsed.data.name;
   const importedAt = new Date();
   const taskIris = new Map(
     template.tasks.map((task) => [task.iri ?? constructXTaskIri(template.id, task.uid), constructXTaskIri(id, task.uid)]),

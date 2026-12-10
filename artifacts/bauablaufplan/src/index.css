@@ -756,6 +756,29 @@ tbody tr:hover { background: #f7fafc; }
 .dialog-card [data-slot="dialog-description"] { color: #5c7483; font-size: 11px; }
 .dialog-kicker { color: #547184; font-size: 9px; letter-spacing: .12em; font-weight: 700; margin-bottom: 8px; }
 .dialog-actions { padding-top: 4px; gap: 8px; }
+.itwo-choice-dialog { width: min(790px,calc(100vw - 32px)); max-width: 790px; }
+.itwo-options-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 18px 0 12px; }
+.itwo-option-card { display: block; min-width: 0; padding: 13px; color: #29485b; text-align: left; background: #fff; border: 1px solid #dce6ed; border-radius: 5px; cursor: pointer; transition: border-color .15s,background .15s,box-shadow .15s; }
+.itwo-option-card:hover { border-color: #8caec1; background: #fbfdfe; }
+.itwo-option-card.selected { border-color: #07517c; background: #f1f8fb; box-shadow: 0 0 0 1px #07517c; }
+.itwo-option-card:focus-within { outline: 2px solid #17618a; outline-offset: 2px; }
+.itwo-option-card > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.itwo-option-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.itwo-option-icon { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; color: #07517c; background: #eaf4f8; border: 1px solid #dcebf1; border-radius: 4px; }
+.itwo-option-name { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.itwo-option-name b { color: #183f59; font-size: 11px; line-height: 1.35; }
+.itwo-option-name small { color: #668091; font-size: 9px; }
+.itwo-option-check { width: 20px; height: 20px; flex: 0 0 auto; display: grid; place-items: center; color: #fff; background: #07517c; border-radius: 50%; }
+.itwo-option-check:empty { border: 1px solid #cedce4; background: #fff; }
+.itwo-option-details { display: grid; gap: 7px; margin-top: 13px; padding-top: 11px; border-top: 1px solid #e8eef2; }
+.itwo-option-details > span, .itwo-option-lv { display: flex; align-items: center; gap: 6px; min-width: 0; color: #577182; font-size: 9px; }
+.itwo-option-details svg, .itwo-option-lv svg { flex: 0 0 auto; color: #67869a; }
+.itwo-option-lv { margin-top: 10px; color: #526f80; }
+.itwo-option-lv > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itwo-options-status { min-height: 150px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #527084; font-size: 11px; }
+.itwo-options-status .spin { animation: spin 1s linear infinite; }
+.itwo-options-error { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; color: #915139; text-align: center; font-size: 11px; line-height: 1.55; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .breakdown-section { margin-top: 34px; }
 .breakdown-title { margin-bottom: 15px; }
@@ -909,6 +932,9 @@ tbody tr:hover { background: #f7fafc; }
   .project-list-actions { width: 100%; flex-direction: column; align-items: stretch; }
   .itwo-create-action { align-items: stretch; }
   .itwo-create-error { max-width: none; }
+  .itwo-choice-dialog { width: calc(100vw - 20px); max-width: calc(100vw - 20px); max-height: 92dvh; overflow-y: auto; padding: 18px 14px; }
+  .itwo-options-list { grid-template-columns: 1fr; gap: 8px; margin-top: 13px; }
+  .itwo-option-card { padding: 11px; }
   .project-heading-actions { align-items: stretch; }
   .project-page-heading > div:first-child { flex: 0 1 auto; }
   .project-page-heading > .heading-action { flex-basis: 100%; }

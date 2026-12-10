@@ -264,6 +264,12 @@ test("Task editor saves changes and shows them again after a full page reload", 
       const storageKey = "bauablaufplan-ui-test-plan";
       window.__testPlan = JSON.parse(localStorage.getItem(storageKey) || "null") || initialPlan;
       window.__requestLog = [];
+      window.__itwoOptions = [
+        { id: "10000000-0000-4000-8000-000000000001", name: "Neubau Forschungszentrum – 10000000", projectCode: "ITWO-10000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "Campuslabor-Test.x83" },
+        { id: "20000000-0000-4000-8000-000000000002", name: "Erweiterung Labortrakt – 20000000", projectCode: "ITWO-20000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "Campuslabor-Test.x83" },
+        { id: "30000000-0000-4000-8000-000000000003", name: "Campusgebäude Nord – 30000000", projectCode: "ITWO-30000000", location: "Bochum", taskCount: 5, startDate: "2026-01-01", finishDate: "2026-01-02", gaebSourceFileName: "Campuslabor-Test.x83" },
+      ];
+      window.__createdItwoProject = null;
       window.__failNextTaskSave = true;
       window.__lastExportBlob = null;
       window.__lastExportName = null;
@@ -280,6 +286,27 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === "string" ? input : input.url, location.origin);
         const planPath = "/api/projects/${projectId}";
+        if (url.pathname === "/api/projects" && (!init.method || init.method === "GET")) {
+          return Response.json([{ ...initialPlan.project, sourceSystem: null, taskCount: initialPlan.tasks.length }]);
+        }
+        if (url.pathname === "/api/projects/itwo-connection/options" && (!init.method || init.method === "GET")) {
+          return Response.json(window.__itwoOptions);
+        }
+        if (url.pathname === "/api/projects/itwo-connection" && init.method === "POST") {
+          const body = JSON.parse(String(init.body || "{}"));
+          window.__itwoCreateBody = body;
+          window.__createdItwoProject = {
+            ...initialPlan.project,
+            id: "40000000-0000-4000-8000-000000000004",
+            name: body.name,
+            projectCode: "ITWO-40000000",
+            sourceSystem: "rib-itwo-4.0",
+            sourceFileName: null,
+            importedAt: "2026-01-02T00:00:00.000Z",
+            taskCount: initialPlan.tasks.length,
+          };
+          return Response.json(window.__createdItwoProject);
+        }
         if (url.pathname === "/api/dashboard/summary" && (!init.method || init.method === "GET")) {
           return Response.json({
             projectCount: 1,
@@ -301,6 +328,12 @@ test("Task editor saves changes and shows them again after a full page reload", 
         }
         if (url.pathname === planPath && (!init.method || init.method === "GET")) {
           return Response.json(window.__testPlan);
+        }
+        if (url.pathname === "/api/projects/40000000-0000-4000-8000-000000000004" && (!init.method || init.method === "GET")) {
+          return Response.json({
+            ...window.__testPlan,
+            project: { ...window.__createdItwoProject, scheduleRevision: window.__testPlan.project.scheduleRevision },
+          });
         }
         if (url.pathname === planPath + "/gaeb-entries" && init.method === "PUT") {
           const body = JSON.parse(String(init.body || "{}"));
@@ -1336,6 +1369,49 @@ test("Task editor saves changes and shows them again after a full page reload", 
       };
     })()`);
     assert.deepEqual(mobileLayout, { noPageOverflow: true, noTableOverflow: true, milestonesBelowProjects: true });
+
+    await send("Emulation.setDeviceMetricsOverride", { width: 1365, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: `http://127.0.0.1:${webPort}/projects` });
+    await waitForBrowser(`document.querySelector('[data-testid="button-connect-itwo"]') !== null`, "the iTWO connection button");
+    await evaluate(`document.querySelector('[data-testid="button-connect-itwo"]').click()`);
+    await waitForBrowser(
+      `document.querySelectorAll('.itwo-option-card').length === 3`,
+      "the three generated iTWO project options",
+    );
+    assert.equal(
+      await evaluate<boolean>(`!window.__requestLog.some(request => request.path === "/api/projects/itwo-connection" && request.method === "POST")`),
+      true,
+      "opening the chooser must not create a project",
+    );
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const mobileOptionsLayout = await evaluate<{ noPageOverflow: boolean; optionCount: number; stacked: boolean }>(`(() => {
+      const list = document.querySelector('.itwo-options-list');
+      const cards = [...document.querySelectorAll('.itwo-option-card')];
+      return {
+        noPageOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        optionCount: cards.length,
+        stacked: cards.length === 3 && cards[1].getBoundingClientRect().top > cards[0].getBoundingClientRect().top,
+      };
+    })()`);
+    assert.deepEqual(mobileOptionsLayout, { noPageOverflow: true, optionCount: 3, stacked: true });
+    await evaluate(`document.querySelector('.itwo-option-card input').click()`);
+    await waitForBrowser(`document.querySelector('[data-testid="button-create-selected-itwo"]')?.disabled === false`, "a selected iTWO option");
+    await evaluate(`document.querySelector('[data-testid="button-create-selected-itwo"]').click()`);
+    await waitForBrowser(
+      `window.__itwoCreateBody !== undefined && location.pathname === "/projects/40000000-0000-4000-8000-000000000004"`,
+      "the created iTWO project detail",
+    );
+    assert.deepEqual(
+      await evaluate<{ optionId: string; name: string }>(`window.__itwoCreateBody`),
+      { optionId: "10000000-0000-4000-8000-000000000001", name: "Neubau Forschungszentrum – 10000000" },
+      "only the selected project option should be submitted",
+    );
+    await waitForBrowser(`document.querySelector('[data-testid="gantt-task-a"]') !== null`, "the selected project schedule");
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-open-msproject-import"]') === null && document.querySelector('[data-testid="button-open-gaeb-import"]') === null && document.querySelector('[data-testid="button-open-refinement-import"]') === null`),
+      true,
+      "the created iTWO project should not offer file import buttons",
+    );
   } finally {
     socket?.close();
     for (const child of children.reverse()) {

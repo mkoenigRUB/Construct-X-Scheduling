@@ -47,6 +47,30 @@ export interface Project {
   scheduleRevision: string;
 }
 
+export interface ItwoProjectOption {
+  id: string;
+  name: string;
+  projectCode: string;
+  /** @nullable */
+  location: string | null;
+  taskCount: number;
+  /** @nullable */
+  startDate: string | null;
+  /** @nullable */
+  finishDate: string | null;
+  /** @nullable */
+  gaebSourceFileName: string | null;
+}
+
+export interface ItwoProjectSelection {
+  optionId: string;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+}
+
 export interface ProjectInput {
   /**
      * @minLength 2

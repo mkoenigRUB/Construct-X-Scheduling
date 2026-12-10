@@ -125,8 +125,34 @@ export const CreateProjectResponse = zod.object({
 
 
 /**
- * @summary Create a local project instance from the iTWO sample
+ * @summary Generate three temporary iTWO sample project options
  */
+export const ListItwoProjectOptionsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "projectCode": zod.string(),
+  "location": zod.string().nullable(),
+  "taskCount": zod.number().int(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "gaebSourceFileName": zod.string().nullable()
+})
+export const ListItwoProjectOptionsResponse = zod.array(ListItwoProjectOptionsResponseItem)
+
+
+/**
+ * @summary Create a local project instance from a selected iTWO sample option
+ */
+export const createItwoProjectBodyNameMin = 2;
+export const createItwoProjectBodyNameMax = 160;
+
+
+
+export const CreateItwoProjectBody = zod.object({
+  "optionId": zod.string().uuid(),
+  "name": zod.string().min(createItwoProjectBodyNameMin).max(createItwoProjectBodyNameMax)
+})
+
 export const createItwoProjectResponseScheduleRevisionMin = 64;
 export const createItwoProjectResponseScheduleRevisionMax = 64;
 

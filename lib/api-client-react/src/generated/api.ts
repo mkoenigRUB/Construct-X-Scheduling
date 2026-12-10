@@ -35,6 +35,8 @@ import type {
   GaebQuantitySplitsUpdate,
   HealthStatus,
   ImportPreview,
+  ItwoProjectOption,
+  ItwoProjectSelection,
   Project,
   ProjectInput,
   ProjectPlan,
@@ -465,6 +467,107 @@ export const useCreateProject = <TError = ErrorType<unknown>,
       return useMutation(getCreateProjectMutationOptions(options), queryClient);
     }
 
+export const getListItwoProjectOptionsUrl = () => {
+
+
+
+
+  return `/api/projects/itwo-connection/options`
+}
+
+/**
+ * @summary Generate three temporary iTWO sample project options
+ */
+export const listItwoProjectOptions = async ( options?: Parameters<typeof customFetch>[1]): Promise<ItwoProjectOption[]> => {
+
+  return customFetch<ItwoProjectOption[]>(getListItwoProjectOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListItwoProjectOptionsQueryKey = () => {
+    return [
+    `/api/projects/itwo-connection/options`
+    ] as const;
+    }
+
+
+export const getListItwoProjectOptionsQueryOptions = <TData = Awaited<ReturnType<typeof listItwoProjectOptions>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listItwoProjectOptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListItwoProjectOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listItwoProjectOptions>>> = ({ signal }) => listItwoProjectOptions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listItwoProjectOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListItwoProjectOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof listItwoProjectOptions>>>
+export type ListItwoProjectOptionsQueryError = ErrorType<void>
+
+
+export function useListItwoProjectOptions<TData = Awaited<ReturnType<typeof listItwoProjectOptions>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listItwoProjectOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listItwoProjectOptions>>,
+          TError,
+          Awaited<ReturnType<typeof listItwoProjectOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListItwoProjectOptions<TData = Awaited<ReturnType<typeof listItwoProjectOptions>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listItwoProjectOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listItwoProjectOptions>>,
+          TError,
+          Awaited<ReturnType<typeof listItwoProjectOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListItwoProjectOptions<TData = Awaited<ReturnType<typeof listItwoProjectOptions>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listItwoProjectOptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Generate three temporary iTWO sample project options
+ */
+
+export function useListItwoProjectOptions<TData = Awaited<ReturnType<typeof listItwoProjectOptions>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listItwoProjectOptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListItwoProjectOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getCreateItwoProjectUrl = () => {
 
 
@@ -474,16 +577,30 @@ export const getCreateItwoProjectUrl = () => {
 }
 
 /**
- * @summary Create a local project instance from the iTWO sample
+ * @summary Create a local project instance from a selected iTWO sample option
  */
-export const createItwoProject = async ( options?: Parameters<typeof customFetch>[1]): Promise<Project> => {
+export const createItwoProject = async (itwoProjectSelection: ItwoProjectSelection, options?: Parameters<typeof customFetch>[1]): Promise<Project> => {
 
-  return customFetch<Project>(getCreateItwoProjectUrl(),
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Project>(getCreateItwoProjectUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(itwoProjectSelection)
   }
 );}
 
@@ -494,8 +611,8 @@ export const createItwoProject = async ( options?: Parameters<typeof customFetch
 export const getCreateItwoProjectMutationKey = () => ['createItwoProject'] as const;
 
 export const getCreateItwoProjectMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,CreateItwoProjectMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,CreateItwoProjectMutationVariables, TContext> => {
 
 const mutationKey = getCreateItwoProjectMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -507,10 +624,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createItwoProject>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createItwoProject>>, CreateItwoProjectMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  createItwoProject(requestOptions)
+          return  createItwoProject(data,requestOptions)
         }
 
 
@@ -521,19 +638,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateItwoProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createItwoProject>>>
-
+    export type CreateItwoProjectMutationBody = BodyType<ItwoProjectSelection>
     export type CreateItwoProjectMutationError = ErrorType<void>
-
+    export type CreateItwoProjectMutationVariables = {data: BodyType<ItwoProjectSelection>}
 
     /**
- * @summary Create a local project instance from the iTWO sample
+ * @summary Create a local project instance from a selected iTWO sample option
  */
 export const useCreateItwoProject = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,CreateItwoProjectMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createItwoProject>>,
         TError,
-        void,
+        CreateItwoProjectMutationVariables,
         TContext
       > => {
       return useMutation(getCreateItwoProjectMutationOptions(options), queryClient);

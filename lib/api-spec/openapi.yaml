@@ -71,11 +71,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Project"
+  /projects/itwo-connection/options:
+    get:
+      operationId: listItwoProjectOptions
+      tags: [projects]
+      summary: Generate three temporary iTWO sample project options
+      responses:
+        "200":
+          description: Three unsaved dummy projects based on the Campuslabor sample
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItwoProjectOption"
+        "404":
+          description: Campuslabor sample project not found
+        "409":
+          description: Campuslabor sample project has no schedule or GAEB document
   /projects/itwo-connection:
     post:
       operationId: createItwoProject
       tags: [projects]
-      summary: Create a local project instance from the iTWO sample
+      summary: Create a local project instance from a selected iTWO sample option
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItwoProjectSelection"
       responses:
         "201":
           description: iTWO project instance created
@@ -499,6 +523,40 @@ components:
           maxLength: 64
           pattern: "^[a-f0-9]{64}$"
       required: [id, name, projectCode, location, sourceSystem, taskCount, startDate, finishDate, sourceFileName, importedAt, updatedAt, scheduleRevision]
+    ItwoProjectOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        projectCode:
+          type: string
+        location:
+          type: ["string", "null"]
+        taskCount:
+          type: integer
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+        gaebSourceFileName:
+          type: ["string", "null"]
+      required: [id, name, projectCode, location, taskCount, startDate, finishDate, gaebSourceFileName]
+    ItwoProjectSelection:
+      type: object
+      properties:
+        optionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 160
+      required: [optionId, name]
     ProjectInput:
       type: object
       properties:

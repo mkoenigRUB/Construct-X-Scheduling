@@ -264,8 +264,31 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   });
 
   const response = await fetch(`${baseUrl}/projects/itwo-connection`, { method: "POST" });
-  assert.equal(response.status, 201);
-  const project = await response.json() as {
+  assert.equal(response.status, 400, "creating without a selected option must be rejected");
+  const optionsResponse = await fetch(`${baseUrl}/projects/itwo-connection/options`);
+  assert.equal(optionsResponse.status, 200);
+  const options = await optionsResponse.json() as Array<{
+    id: string;
+    name: string;
+    projectCode: string;
+    taskCount: number;
+    gaebSourceFileName: string | null;
+  }>;
+  assert.equal(options.length, 3);
+  assert.equal(new Set(options.map((option) => option.id)).size, 3);
+  assert.equal(new Set(options.map((option) => option.projectCode)).size, 3);
+  assert.ok(options.every((option) => option.taskCount === template.tasks.length));
+  assert.ok(options.every((option) => option.gaebSourceFileName === template.gaebSourceFileName));
+  assert.equal(insertedValues, undefined, "showing options must not save projects");
+
+  const selectedOption = options[1]!;
+  const createResponse = await fetch(`${baseUrl}/projects/itwo-connection`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ optionId: selectedOption.id, name: selectedOption.name }),
+  });
+  assert.equal(createResponse.status, 201);
+  const project = await createResponse.json() as {
     id: string;
     name: string;
     projectCode: string;
@@ -273,19 +296,20 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
     taskCount: number;
   };
   assert.notEqual(project.id, template.id);
-  assert.match(project.name, /^RIB iTWO 4\.0 – Campuslabor – [A-F0-9]{8}$/);
+  assert.equal(project.name, selectedOption.name);
   assert.match(project.projectCode, /^ITWO-[A-F0-9]{8}$/);
   assert.equal(project.sourceSystem, "rib-itwo-4.0");
   assert.equal(project.taskCount, template.tasks.length);
-  assert.ok(insertedValues);
-  const clonedTasks = insertedValues.tasks as StoredScheduleTask[];
+  const insertedProject = insertedValues as Record<string, unknown> | undefined;
+  assert.ok(insertedProject);
+  const clonedTasks = insertedProject.tasks as StoredScheduleTask[];
   assert.equal(clonedTasks[1]?.predecessorUids[0], "1");
   assert.deepEqual(clonedTasks[1]?.gaebAllocations, [{ splitId: "split-eg", quantity: 14 }]);
   assert.equal(clonedTasks[0]?.iri, constructXTaskIri(project.id, "1"));
   assert.notEqual(clonedTasks[0]?.iri, template.tasks[0]?.iri);
-  assert.deepEqual(insertedValues.wbsNodes, template.wbsNodes);
-  assert.deepEqual(insertedValues.lbsNodes, template.lbsNodes);
-  assert.equal(insertedValues.gaebSourceFileName, template.gaebSourceFileName);
-  assert.equal((insertedValues.gaebDocument as { projectNumber: string }).projectNumber, project.projectCode);
-  assert.equal(insertedValues.sourceFileName, null);
+  assert.deepEqual(insertedProject.wbsNodes, template.wbsNodes);
+  assert.deepEqual(insertedProject.lbsNodes, template.lbsNodes);
+  assert.equal(insertedProject.gaebSourceFileName, template.gaebSourceFileName);
+  assert.equal((insertedProject.gaebDocument as { projectNumber: string }).projectNumber, project.projectCode);
+  assert.equal(insertedProject.sourceFileName, null);
 });

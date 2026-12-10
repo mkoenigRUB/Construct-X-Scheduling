@@ -4,10 +4,10 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
-  useCreateItwoProject, useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
+  useCreateItwoProject, useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useListItwoProjectOptions, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
   useListProjects, usePreviewProjectImport, getGetDashboardSummaryQueryKey,
   getGetProjectPlanQueryKey, getListProjectsQueryKey,
-   type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode, type GaebDocument,
+   type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode, type GaebDocument, type ItwoProjectOption,
 } from '@workspace/api-client-react';
 import {
   Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
@@ -203,24 +203,74 @@ function CreateProjectDialog({ onCreated }: { onCreated?: (project: Project) => 
 }
 
 function CreateItwoProjectButton() {
+  const [open, setOpen] = useState(false);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+  const options = useListItwoProjectOptions({ query: { enabled: open, staleTime: 0 } });
   const create = useCreateItwoProject();
   const qc = useQueryClient();
   const [, setLocation] = useLocation();
+  const selectedOption = options.data?.find((option) => option.id === selectedOptionId);
+  const closeDialog = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setSelectedOptionId(null);
+      create.reset();
+    } else {
+      setSelectedOptionId(null);
+      create.reset();
+    }
+  };
+  const createSelectedProject = () => {
+    if (!selectedOption) return;
+    create.mutate({ data: { optionId: selectedOption.id, name: selectedOption.name } }, {
+      onSuccess: (project) => {
+        void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        void qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+        setOpen(false);
+        setLocation(`/projects/${project.id}`);
+      },
+    });
+  };
   return <div className="itwo-create-action">
-    <Button
-      onClick={() => create.mutate(undefined, {
-        onSuccess: (project) => {
-          void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
-          void qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
-          setLocation(`/projects/${project.id}`);
-        },
-      })}
-      disabled={create.isPending}
-      data-testid="button-connect-itwo"
-    >
-      <Link2 size={16}/>{create.isPending ? 'Projekt wird verbunden …' : 'RIB iTWO 4.0 verbinden'}
-    </Button>
-    {create.isError && <span className="itwo-create-error" role="alert">Das iTWO-Musterprojekt konnte nicht angelegt werden. Bitte prüfen Sie, ob das Campuslabor-Musterprojekt mit Terminplan und GAEB-LV vorhanden ist.</span>}
+    <Dialog open={open} onOpenChange={closeDialog}>
+      <DialogTrigger asChild>
+        <Button data-testid="button-connect-itwo"><Link2 size={16}/>RIB 4.0 verbinden</Button>
+      </DialogTrigger>
+      <DialogContent className="dialog-card itwo-choice-dialog" data-testid="dialog-itwo-project-options">
+        <DialogHeader>
+          <div className="dialog-kicker">RIB 4.0</div>
+          <DialogTitle>Dummy-Projekt auswählen</DialogTitle>
+          <DialogDescription>Wählen Sie eines der drei zufällig zusammengestellten Projekte. Erst nach Ihrer Auswahl wird eine neue Projektkopie mit dem Campuslabor-Terminplan und GAEB-Leistungsverzeichnis gespeichert.</DialogDescription>
+        </DialogHeader>
+        {options.isFetching ? <div className="itwo-options-status" role="status"><RefreshCw size={16} className="spin"/> Drei Projektoptionen werden erstellt …</div>
+          : options.isError ? <div className="itwo-options-error" role="alert"><CircleAlert size={18}/><span>Die Projektoptionen konnten nicht geladen werden. Prüfen Sie, ob das Campuslabor-Musterprojekt mit Terminplan und GAEB-LV vorhanden ist.</span><Button type="button" variant="outline" size="sm" onClick={() => void options.refetch()}>Erneut versuchen</Button></div>
+            : <div className="itwo-options-list" role="radiogroup" aria-label="iTWO-Dummy-Projekt auswählen">
+              {(options.data ?? []).map((option: ItwoProjectOption) => <label
+                className={`itwo-option-card${option.id === selectedOptionId ? ' selected' : ''}`}
+                key={option.id}
+                data-testid={`option-itwo-${option.id}`}
+              >
+                <input
+                  type="radio"
+                  name="itwo-project-option"
+                  value={option.id}
+                  checked={option.id === selectedOptionId}
+                  onChange={() => setSelectedOptionId(option.id)}
+                />
+                <span className="itwo-option-title"><span className="itwo-option-icon"><FolderKanban size={17}/></span><span className="itwo-option-name"><b>{option.name}</b><small>{option.projectCode}</small></span><span className="itwo-option-check">{option.id === selectedOptionId && <Check size={16}/>}</span></span>
+                <span className="itwo-option-details"><span><MapPin size={13}/>{option.location || 'Standort nicht angegeben'}</span><span><Activity size={13}/>{option.taskCount} Vorgänge</span><span><CalendarDays size={13}/>{fmtShort(option.startDate)} – {fmtShort(option.finishDate)}</span></span>
+                {option.gaebSourceFileName && <span className="itwo-option-lv"><Layers3 size={13}/><span>{option.gaebSourceFileName}</span></span>}
+              </label>)}
+            </div>}
+        {create.isError && <p className="form-error" role="alert">Das ausgewählte Dummy-Projekt konnte nicht angelegt werden. Bitte versuchen Sie es erneut.</p>}
+        <DialogFooter className="dialog-actions">
+          <Button type="button" variant="outline" onClick={() => closeDialog(false)} disabled={create.isPending}>Abbrechen</Button>
+          <Button type="button" onClick={createSelectedProject} disabled={!selectedOption || create.isPending || options.isFetching} data-testid="button-create-selected-itwo">
+            {create.isPending ? 'Projekt wird angelegt …' : 'Auswahl übernehmen'} <ArrowRight size={15}/>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 
@@ -1361,7 +1411,7 @@ function ProjectDetail() {
   };
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
     <PageHeading className="project-page-heading" eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={project.sourceSystem === 'rib-itwo-4.0' ? undefined : <div className="project-heading-actions"><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button><Button variant="outline" onClick={() => setRefinementImportOpen(true)} data-testid="button-open-refinement-import"><FileCode2 size={15}/> Feinterminierung JSON importieren</Button></div></div>}/>
-    <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceSystem === 'rib-itwo-4.0' && <span><Link2 size={15}/>RIB iTWO 4.0</span>}{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
+    <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceSystem === 'rib-itwo-4.0' && <span><Link2 size={15}/>RIB 4.0</span>}{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
     {project.sourceSystem !== 'rib-itwo-4.0' && <>
       <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
