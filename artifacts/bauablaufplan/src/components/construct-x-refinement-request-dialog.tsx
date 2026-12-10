@@ -21,6 +21,7 @@ import {
   constructXRefinementRequestFileName,
   defaultConstructXBaseUri,
 } from "@/lib/construct-x-export";
+import { getGetUserProfileQueryKey, useGetUserProfile } from "@workspace/api-client-react";
 import {
   buildConstructXTaskRequestNotification,
   validateConstructXTaskRequestNotification,
@@ -45,7 +46,6 @@ export function ConstructXRefinementRequestDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [baseUri, setBaseUri] = useState(() => defaultConstructXBaseUri(project.id));
-  const [senderBpn, setSenderBpn] = useState("");
   const [receiverBpn, setReceiverBpn] = useState("");
   const [expectedResponseBy, setExpectedResponseBy] = useState("");
   const [sentDateTime, setSentDateTime] = useState(() => new Date().toISOString());
@@ -53,6 +53,10 @@ export function ConstructXRefinementRequestDialog({
   const [previewDocument, setPreviewDocument] = useState<PreviewDocument>("notification");
   const [error, setError] = useState("");
   const [isValidating, setIsValidating] = useState(false);
+  const userProfile = useGetUserProfile({
+    query: { queryKey: getGetUserProfileQueryKey(), staleTime: Infinity, enabled: open },
+  });
+  const senderBpn = userProfile.data?.senderBpn ?? "";
 
   const preview = useMemo(() => {
     try {
@@ -83,6 +87,10 @@ export function ConstructXRefinementRequestDialog({
         notification,
         planningContextSource: `${JSON.stringify(planningContext, null, 2)}\n`,
         notificationSource: `${JSON.stringify(notification, null, 2)}\n`,
+        notificationPreviewSource: `${JSON.stringify({
+          ...notification,
+          header: { ...notification.header, senderBpn: "[intern gespeichert]" },
+        }, null, 2)}\n`,
         validationIssues: validateConstructXTaskRequestNotification(notification),
         error: "",
       };
@@ -92,6 +100,7 @@ export function ConstructXRefinementRequestDialog({
         notification: null,
         planningContextSource: "",
         notificationSource: "",
+        notificationPreviewSource: "",
         validationIssues: [],
         error: cause instanceof Error
           ? cause.message
@@ -190,20 +199,6 @@ export function ConstructXRefinementRequestDialog({
 
           <div className="refinement-notification-fields">
             <div className="construct-x-uri-field">
-              <label htmlFor="refinement-request-sender-bpn">Absender-BPN</label>
-              <input
-                id="refinement-request-sender-bpn"
-                value={senderBpn}
-                onChange={(event) => {
-                  setSenderBpn(event.target.value.toUpperCase());
-                  setError("");
-                }}
-                placeholder="BPNL… oder BPNS…"
-                autoComplete="off"
-                data-testid="input-refinement-request-sender-bpn"
-              />
-            </div>
-            <div className="construct-x-uri-field">
               <label htmlFor="refinement-request-receiver-bpn">Empfänger-BPN</label>
               <input
                 id="refinement-request-receiver-bpn"
@@ -257,11 +252,12 @@ export function ConstructXRefinementRequestDialog({
                 </button>
               </div>
               {previewDocument === "notification"
-                ? <ConstructXJsonPreview source={preview.notificationSource}/>
+                ? <ConstructXJsonPreview source={preview.notificationPreviewSource} redactedInternalValues/>
                 : <ConstructXJsonPreview source={preview.planningContextSource}/>}
             </>
             : <div className="construct-x-export-error" role="alert" data-testid="refinement-request-preview-error">{preview.error}</div>}
-          {preview.validationIssues.length > 0 && <div className="construct-x-export-error" role="alert" data-testid="refinement-request-required-fields">{preview.validationIssues.join(" ")}</div>}
+          {userProfile.isError && <div className="construct-x-export-error" role="alert" data-testid="refinement-request-profile-error">Das gespeicherte Benutzerprofil konnte nicht geladen werden. Bitte versuchen Sie es erneut.</div>}
+          {!userProfile.isLoading && preview.validationIssues.length > 0 && <div className="construct-x-export-error" role="alert" data-testid="refinement-request-required-fields">{preview.validationIssues.join(" ")}</div>}
           {error && <div className="construct-x-export-error" role="alert" data-testid="refinement-request-export-error" style={{ whiteSpace: "pre-line" }}>{error}</div>}
 
           <DialogFooter>
@@ -276,7 +272,7 @@ export function ConstructXRefinementRequestDialog({
             <Button
               type="button"
               onClick={download}
-              disabled={selectedTaskUids.size === 0 || isValidating || !preview.notification || !preview.planningContext || preview.validationIssues.length > 0}
+              disabled={selectedTaskUids.size === 0 || isValidating || userProfile.isLoading || !senderBpn || !preview.notification || !preview.planningContext || preview.validationIssues.length > 0}
               data-testid="button-download-refinement-request-json"
             >
               {isValidating ? <Loader2 size={15} className="animate-spin"/> : <Download size={15}/>}

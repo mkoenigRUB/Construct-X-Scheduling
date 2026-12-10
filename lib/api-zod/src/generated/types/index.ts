@@ -57,5 +57,6 @@ export * from './taskRefinementParentTarget';
 export * from './taskRefinementPreview';
 export * from './taskRefinementPreviewSourceKind';
 export * from './upcomingMilestone';
+export * from './userProfile';
 export * from './xmlImportInput';
 export * from './xmlImportSaveInput';

@@ -9,6 +9,11 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface UserProfile {
+  /** @pattern ^BPN[LS][A-Z0-9]{12}$ */
+  senderBpn: string;
+}
+
 /**
  * @nullable
  */

@@ -57,6 +57,18 @@ export const GetDashboardSummaryResponse = zod.object({
 
 
 /**
+ * Returns the internally stored sender BPN, creating one on first access if necessary.
+ * @summary Get the stored single-user profile
+ */
+export const getUserProfileResponseSenderBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const GetUserProfileResponse = zod.object({
+  "senderBpn": zod.string().regex(getUserProfileResponseSenderBpnRegExp)
+})
+
+
+/**
  * @summary List construction projects
  */
 export const listProjectsResponseScheduleRevisionMin = 64;

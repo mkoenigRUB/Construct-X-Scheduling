@@ -106,6 +106,24 @@ export type StoredGaebDocument = {
   entries: StoredGaebEntry[];
 };
 
+export const applicationUserProfileTable = pgTable("application_user_profile", {
+  id: text("id").primaryKey().default("default"),
+  senderBpn: text("sender_bpn").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const insertApplicationUserProfileSchema = createInsertSchema(
+  applicationUserProfileTable,
+).omit({ createdAt: true, updatedAt: true });
+
+export type ApplicationUserProfile = typeof applicationUserProfileTable.$inferSelect;
+
 export const projectsTable = pgTable("construction_projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),

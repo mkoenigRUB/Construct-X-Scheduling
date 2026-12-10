@@ -14,6 +14,8 @@ tags:
     description: Construction projects and schedules
   - name: dashboard
     description: Dashboard summaries
+  - name: user-profile
+    description: Stored profile data used for Construct-X requests
 paths:
   /healthz:
     get:
@@ -40,6 +42,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardSummary"
+  /user-profile:
+    get:
+      operationId: getUserProfile
+      tags: [user-profile]
+      summary: Get the stored single-user profile
+      description: Returns the internally stored sender BPN, creating one on first access if necessary.
+      responses:
+        "200":
+          description: Stored user profile data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
   /projects:
     get:
       operationId: listProjects
@@ -486,6 +501,13 @@ components:
           type: string
       required:
         - status
+    UserProfile:
+      type: object
+      properties:
+        senderBpn:
+          type: string
+          pattern: "^BPN[LS][A-Z0-9]{12}$"
+      required: [senderBpn]
     Project:
       type: object
       properties:

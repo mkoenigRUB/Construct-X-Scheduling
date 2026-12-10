@@ -105,7 +105,13 @@ function JsonTreeNode({ label, value, depth = 0 }: {
   );
 }
 
-export function ConstructXJsonPreview({ source }: { source: string }) {
+export function ConstructXJsonPreview({
+  source,
+  redactedInternalValues = false,
+}: {
+  source: string;
+  redactedInternalValues?: boolean;
+}) {
   const [mode, setMode] = useState<JsonPreviewMode>("structure");
   const parsedValue = JSON.parse(source) as unknown;
 
@@ -114,7 +120,7 @@ export function ConstructXJsonPreview({ source }: { source: string }) {
       <div className="construct-x-json-preview-heading">
         <div>
           <b>Datenvorschau</b>
-          <span>Vorschau des exakten Inhalts, der heruntergeladen wird</span>
+          <span>{redactedInternalValues ? "Interne Absenderdaten sind ausgeblendet." : "Vorschau des exakten Inhalts, der heruntergeladen wird"}</span>
         </div>
         <div className="construct-x-json-preview-modes" role="tablist" aria-label="Vorschauformat">
           <button

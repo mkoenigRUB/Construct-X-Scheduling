@@ -286,6 +286,9 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === "string" ? input : input.url, location.origin);
         const planPath = "/api/projects/${projectId}";
+        if (url.pathname === "/api/user-profile" && (!init.method || init.method === "GET")) {
+          return Response.json({ senderBpn: "BPNL000000000AAA" });
+        }
         if (url.pathname === "/api/projects" && (!init.method || init.method === "GET")) {
           return Response.json([{ ...initialPlan.project, sourceSystem: null, taskCount: initialPlan.tasks.length }]);
         }
@@ -570,6 +573,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
       true,
       "the preview should use the repository's TaskRequest notification envelope",
     );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview-code"]').textContent.includes('BPNL000000000AAA')`),
+      false,
+      "the internally stored sender BPN must not be shown in the dialog preview",
+    );
     await evaluate(`(() => {
       const setValue = (selector, value) => {
         const input = document.querySelector(selector);
@@ -578,10 +586,14 @@ test("Task editor saves changes and shows them again after a full page reload", 
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
       };
-      setValue('[data-testid="input-refinement-request-sender-bpn"]', "BPNL000000000AAA");
       setValue('[data-testid="input-refinement-request-receiver-bpn"]', "BPNL000000000ZZZ");
       setValue('[data-testid="input-refinement-request-response-by"]', "2099-01-01T12:00");
     })()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="input-refinement-request-sender-bpn"]') === null`),
+      true,
+      "the dialog must not ask for or display a sender BPN input",
+    );
     await waitForBrowser(
       `document.querySelector('[data-testid="button-download-refinement-request-json"]')?.disabled === false`,
       "the valid notification envelope fields",

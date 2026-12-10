@@ -330,3 +330,56 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   );
   assert.equal(insertedProject.sourceFileName, null);
 });
+
+test("user profile creates and reuses an internally stored sender BPN", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { db } = await import("@workspace/db");
+  const { default: userProfileRouter } = await import("./user-profile.ts");
+  let storedProfile: { id: string; senderBpn: string; createdAt: Date; updatedAt: Date } | undefined;
+  let insertCount = 0;
+  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
+  const previousSelect = mutableDb.select;
+  const previousInsert = mutableDb.insert;
+  mutableDb.select = () => ({
+    from: () => ({
+      where: async () => storedProfile ? [structuredClone(storedProfile)] : [],
+    }),
+  }) as never;
+  mutableDb.insert = () => ({
+    values: (values: { id: string; senderBpn: string }) => ({
+      onConflictDoNothing: () => ({
+        returning: async () => {
+          insertCount += 1;
+          const now = new Date();
+          storedProfile = { ...values, createdAt: now, updatedAt: now };
+          return [structuredClone(storedProfile)];
+        },
+      }),
+    }),
+  }) as never;
+  t.after(() => {
+    mutableDb.select = previousSelect;
+    mutableDb.insert = previousInsert;
+  });
+
+  const app = express();
+  app.use("/api", userProfileRouter);
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const firstResponse = await fetch(`${baseUrl}/user-profile`);
+  assert.equal(firstResponse.status, 200);
+  const firstProfile = await firstResponse.json() as { senderBpn: string };
+  assert.match(firstProfile.senderBpn, /^BPNL[A-Z0-9]{12}$/);
+  assert.equal(insertCount, 1);
+  assert.equal(storedProfile?.id, "default");
+
+  const secondResponse = await fetch(`${baseUrl}/user-profile`);
+  assert.equal(secondResponse.status, 200);
+  assert.deepEqual(await secondResponse.json(), firstProfile);
+  assert.equal(insertCount, 1, "a reload must reuse the persisted BPN");
+});
