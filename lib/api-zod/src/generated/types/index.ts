@@ -34,6 +34,7 @@ export * from './importPreview';
 export * from './project';
 export * from './projectInput';
 export * from './projectPlan';
+export * from './projectSourceSystem';
 export * from './schedulePrecedenceRelationship';
 export * from './schedulePrecedenceRelationshipRelationshipType';
 export * from './scheduleTask';

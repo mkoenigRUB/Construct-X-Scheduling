@@ -9,6 +9,17 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * @nullable
+ */
+export type ProjectSourceSystem = typeof ProjectSourceSystem[keyof typeof ProjectSourceSystem] | null;
+
+
+export const ProjectSourceSystem = {
+  'ms-project': 'ms-project',
+  'rib-itwo-40': 'rib-itwo-4.0',
+} as const;
+
 export interface Project {
   id: string;
   name: string;
@@ -16,6 +27,8 @@ export interface Project {
   projectCode: string | null;
   /** @nullable */
   location: string | null;
+  /** @nullable */
+  sourceSystem: ProjectSourceSystem;
   taskCount: number;
   /** @nullable */
   startDate: string | null;

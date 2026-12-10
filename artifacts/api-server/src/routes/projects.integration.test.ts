@@ -201,3 +201,91 @@ test("project API reload and MS Project reimport preserve task IRIs used by refi
   assert.ok(exportedTaskIris.includes(legacyIri), "Construct-X export must use the saved legacy IRI");
   assert.ok(exportedTaskIris.includes(officialIri), "Construct-X export must use the official task IRI");
 });
+
+test("iTWO connection creates an independent Campuslabor project with its schedule and GAEB data", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { db } = await import("@workspace/db");
+  const { default: projectsRouter } = await import("./projects.ts");
+  const now = new Date("2026-11-10T12:00:00.000Z");
+  const firstTask = {
+    ...task("2.1", constructXTaskIri(projectId, "2.1"), "2.1", "Rohinstallation"),
+    predecessorUids: ["1"],
+    gaebAllocations: [{ splitId: "split-eg", quantity: 14 }],
+  };
+  const template = {
+    ...projectRow([task("1", constructXTaskIri(projectId, "1"), "1", "Freigabe"), firstTask]),
+    name: "Musterprojekt – Campuslabor",
+    projectCode: "DEMO-01",
+    wbsNodes: [{ id: "wbs-1", name: "Innenausbau", parentId: null }],
+    lbsNodes: [{ id: "lbs-eg", name: "Erdgeschoss", parentId: null }],
+    gaebDocument: {
+      version: "3.3" as const,
+      schemaDate: null,
+      phase: "83" as const,
+      projectName: "Musterprojekt – Campuslabor",
+      projectNumber: "DEMO-01",
+      currency: "EUR",
+      openingDate: null,
+      constructionStartDate: null,
+      constructionFinishDate: null,
+      entries: [],
+    },
+    gaebSourceFileName: "Campuslabor-Innenausbau-Test-LV.x83",
+    gaebImportedAt: now,
+  };
+  let insertedValues: Record<string, unknown> | undefined;
+  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
+  const previousSelect = mutableDb.select;
+  const previousInsert = mutableDb.insert;
+  mutableDb.select = () => ({
+    from: () => ({
+      where: async () => [structuredClone(template)],
+    }),
+  }) as never;
+  mutableDb.insert = () => ({
+    values: (values: Record<string, unknown>) => {
+      insertedValues = structuredClone(values);
+      return { returning: async () => [{ ...values, createdAt: now, updatedAt: now }] };
+    },
+  }) as never;
+  t.after(() => {
+    mutableDb.select = previousSelect;
+    mutableDb.insert = previousInsert;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use("/api", projectsRouter);
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const response = await fetch(`${baseUrl}/projects/itwo-connection`, { method: "POST" });
+  assert.equal(response.status, 201);
+  const project = await response.json() as {
+    id: string;
+    name: string;
+    projectCode: string;
+    sourceSystem: string;
+    taskCount: number;
+  };
+  assert.notEqual(project.id, template.id);
+  assert.match(project.name, /^RIB iTWO 4\.0 – Campuslabor – [A-F0-9]{8}$/);
+  assert.match(project.projectCode, /^ITWO-[A-F0-9]{8}$/);
+  assert.equal(project.sourceSystem, "rib-itwo-4.0");
+  assert.equal(project.taskCount, template.tasks.length);
+  assert.ok(insertedValues);
+  const clonedTasks = insertedValues.tasks as StoredScheduleTask[];
+  assert.equal(clonedTasks[1]?.predecessorUids[0], "1");
+  assert.deepEqual(clonedTasks[1]?.gaebAllocations, [{ splitId: "split-eg", quantity: 14 }]);
+  assert.equal(clonedTasks[0]?.iri, constructXTaskIri(project.id, "1"));
+  assert.notEqual(clonedTasks[0]?.iri, template.tasks[0]?.iri);
+  assert.deepEqual(insertedValues.wbsNodes, template.wbsNodes);
+  assert.deepEqual(insertedValues.lbsNodes, template.lbsNodes);
+  assert.equal(insertedValues.gaebSourceFileName, template.gaebSourceFileName);
+  assert.equal((insertedValues.gaebDocument as { projectNumber: string }).projectNumber, project.projectCode);
+  assert.equal(insertedValues.sourceFileName, null);
+});

@@ -5,6 +5,7 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
+import type { ProjectSourceSystem } from './projectSourceSystem';
 
 export interface Project {
   id: string;
@@ -13,6 +14,8 @@ export interface Project {
   projectCode: string | null;
   /** @nullable */
   location: string | null;
+  /** @nullable */
+  sourceSystem: ProjectSourceSystem;
   taskCount: number;
   /** @nullable */
   startDate: string | null;

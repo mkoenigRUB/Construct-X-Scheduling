@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
-  useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
+  useCreateItwoProject, useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
   useListProjects, usePreviewProjectImport, getGetDashboardSummaryQueryKey,
   getGetProjectPlanQueryKey, getListProjectsQueryKey,
    type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode, type GaebDocument,
@@ -12,7 +12,7 @@ import {
 import {
   Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
   CloudUpload, FileCode2, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
-  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole,
+  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole, Link2,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -202,6 +202,29 @@ function CreateProjectDialog({ onCreated }: { onCreated?: (project: Project) => 
     </form></Form></DialogContent></Dialog>;
 }
 
+function CreateItwoProjectButton() {
+  const create = useCreateItwoProject();
+  const qc = useQueryClient();
+  const [, setLocation] = useLocation();
+  return <div className="itwo-create-action">
+    <Button
+      variant="outline"
+      onClick={() => create.mutate(undefined, {
+        onSuccess: (project) => {
+          void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+          void qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+          setLocation(`/projects/${project.id}`);
+        },
+      })}
+      disabled={create.isPending}
+      data-testid="button-connect-itwo"
+    >
+      <Link2 size={16}/>{create.isPending ? 'Projekt wird verbunden …' : 'RIB iTWO 4.0 verbinden'}
+    </Button>
+    {create.isError && <span className="itwo-create-error" role="alert">Das iTWO-Musterprojekt konnte nicht angelegt werden. Bitte prüfen Sie, ob das Campuslabor-Musterprojekt mit Terminplan und GAEB-LV vorhanden ist.</span>}
+  </div>;
+}
+
 function Dashboard() {
   const summary = useGetDashboardSummary();
   const refresh = () => summary.refetch();
@@ -220,7 +243,7 @@ function ProjectsPage() {
   const projects = useListProjects();
   const [search, setSearch] = useState('');
   const filtered = useMemo(() => (projects.data || []).filter(p => `${p.name} ${p.projectCode || ''} ${p.location || ''}`.toLowerCase().includes(search.toLowerCase())), [projects.data, search]);
-  return <><PageHeading eyebrow="PROJEKTÜBERSICHT" title="Projekte" description="Alle Bauvorhaben und ihre importierten Ablaufpläne." action={<CreateProjectDialog/>}/>
+  return <><PageHeading eyebrow="PROJEKTÜBERSICHT" title="Projekte" description="Alle Bauvorhaben und ihre importierten Ablaufpläne." action={<div className="project-list-actions"><CreateItwoProjectButton/><CreateProjectDialog/></div>}/>
     <section className="content-panel project-list-panel"><div className="list-toolbar"><div className="list-count"><span>{projects.data?.length ?? 0}</span> Projekte</div><div className="search-box"><SlidersHorizontal size={16}/><Input aria-label="Projekte filtern" placeholder="Projekte durchsuchen" value={search} onChange={e => setSearch(e.target.value)} data-testid="input-search-projects"/><span className="shortcut">⌘ K</span></div></div>
       {projects.isLoading ? <Skeleton rows={5}/> : projects.isError ? <ErrorPanel onRetry={() => projects.refetch()}/> : filtered.length === 0 ? <EmptyPanel title={search ? 'Keine Treffer' : 'Hier beginnt Ihr nächster Bauablauf'} copy={search ? 'Ändern Sie den Suchbegriff und versuchen Sie es erneut.' : 'Legen Sie ein Projekt an und importieren Sie Ihren MS-Project-Plan.'} action={!search && <CreateProjectDialog/>}/> : <ProjectTable projects={filtered}/>}
     </section>
@@ -1338,11 +1361,13 @@ function ProjectDetail() {
     document.querySelector('.schedule-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Alle Projekte</Link><span>/</span><b>{project.projectCode || project.name}</b></div>
-    <PageHeading className="project-page-heading" eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={<div className="project-heading-actions"><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button><Button variant="outline" onClick={() => setRefinementImportOpen(true)} data-testid="button-open-refinement-import"><FileCode2 size={15}/> Feinterminierung JSON importieren</Button></div></div>}/>
-    <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
-    <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
-    <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
-    <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
+    <PageHeading className="project-page-heading" eyebrow={`PROJEKT ${project.projectCode ? `· ${project.projectCode}` : ''}`} title={project.name} description="Bauablauf und Vorgangsabhängigkeiten." action={project.sourceSystem === 'rib-itwo-4.0' ? undefined : <div className="project-heading-actions"><div className="project-import-actions"><Button variant="outline" onClick={() => setMsProjectImportOpen(true)} data-testid="button-open-msproject-import"><FileCode2 size={15}/> MS Project XML importieren</Button><Button variant="outline" onClick={() => setGaebImportOpen(true)} data-testid="button-open-gaeb-import"><Layers3 size={15}/> GAEB XML importieren</Button><Button variant="outline" onClick={() => setRefinementImportOpen(true)} data-testid="button-open-refinement-import"><FileCode2 size={15}/> Feinterminierung JSON importieren</Button></div></div>}/>
+    <div className="detail-meta"><span><MapPin size={15}/>{project.location || 'Standort nicht angegeben'}</span><span><CalendarDays size={15}/>{project.startDate ? `${fmtDate(project.startDate)} – ${fmtDate(project.finishDate)}` : 'Noch kein Zeitraum'}</span><span><Activity size={15}/>{tasks.length} Vorgänge</span>{project.sourceSystem === 'rib-itwo-4.0' && <span><Link2 size={15}/>RIB iTWO 4.0</span>}{project.sourceFileName && <span><FileCode2 size={15}/>{project.sourceFileName}</span>}</div>
+    {project.sourceSystem !== 'rib-itwo-4.0' && <>
+      <ImportPanel projectId={projectId} scheduleRevision={project.scheduleRevision} open={msProjectImportOpen} onOpenChange={setMsProjectImportOpen}/>
+      <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
+      <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
+    </>}
     <section className="schedule-section"><div className="schedule-title"><div><div className="eyebrow">GESPEICHERTER ABLAUF</div><h2>Zeitplan & Abhängigkeiten</h2><p>{structureFilter ? `Gefiltert nach ${structureFilterSourceName(structureFilter.kind)}: ${structureFilter.label}` : 'Beide Ansichten zeigen dieselben gespeicherten Vorgänge und Verknüpfungen.'}</p></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;

@@ -110,6 +110,7 @@ export const projectsTable = pgTable("construction_projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   projectCode: text("project_code"),
+  sourceSystem: text("source_system", { enum: ["ms-project", "rib-itwo-4.0"] }),
   location: text("location"),
   tasks: jsonb("tasks").$type<StoredScheduleTask[]>().notNull().default([]),
   wbsNodes: jsonb("wbs_nodes").$type<BreakdownNode[]>().notNull().default([]),

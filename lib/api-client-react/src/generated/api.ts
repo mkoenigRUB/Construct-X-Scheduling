@@ -465,6 +465,80 @@ export const useCreateProject = <TError = ErrorType<unknown>,
       return useMutation(getCreateProjectMutationOptions(options), queryClient);
     }
 
+export const getCreateItwoProjectUrl = () => {
+
+
+
+
+  return `/api/projects/itwo-connection`
+}
+
+/**
+ * @summary Create a local project instance from the iTWO sample
+ */
+export const createItwoProject = async ( options?: Parameters<typeof customFetch>[1]): Promise<Project> => {
+
+  return customFetch<Project>(getCreateItwoProjectUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateItwoProjectMutationKey = () => ['createItwoProject'] as const;
+
+export const getCreateItwoProjectMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,void, TContext> => {
+
+const mutationKey = getCreateItwoProjectMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createItwoProject>>, void> = () => {
+
+
+          return  createItwoProject(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateItwoProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createItwoProject>>>
+
+    export type CreateItwoProjectMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Create a local project instance from the iTWO sample
+ */
+export const useCreateItwoProject = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItwoProject>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createItwoProject>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateItwoProjectMutationOptions(options), queryClient);
+    }
+
 export const getGetProjectPlanUrl = (projectId: string,) => {
 
 

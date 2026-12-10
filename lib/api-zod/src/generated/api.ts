@@ -44,6 +44,7 @@ export const GetDashboardSummaryResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -70,6 +71,7 @@ export const ListProjectsResponseItem = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -111,6 +113,7 @@ export const CreateProjectResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -118,6 +121,32 @@ export const CreateProjectResponse = zod.object({
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
   "scheduleRevision": zod.string().min(createProjectResponseScheduleRevisionMin).max(createProjectResponseScheduleRevisionMax).regex(createProjectResponseScheduleRevisionRegExp)
+})
+
+
+/**
+ * @summary Create a local project instance from the iTWO sample
+ */
+export const createItwoProjectResponseScheduleRevisionMin = 64;
+export const createItwoProjectResponseScheduleRevisionMax = 64;
+
+
+export const createItwoProjectResponseScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const CreateItwoProjectResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "projectCode": zod.string().nullable(),
+  "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
+  "taskCount": zod.number().int(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "sourceFileName": zod.string().nullable(),
+  "importedAt": zod.string().datetime({"offset":true}).nullable(),
+  "updatedAt": zod.string().datetime({"offset":true}),
+  "scheduleRevision": zod.string().min(createItwoProjectResponseScheduleRevisionMin).max(createItwoProjectResponseScheduleRevisionMax).regex(createItwoProjectResponseScheduleRevisionRegExp)
 })
 
 
@@ -171,6 +200,7 @@ export const GetProjectPlanResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -416,6 +446,7 @@ export const ImportProjectXmlResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -641,6 +672,7 @@ export const ImportProjectGaebX83Response = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -856,6 +888,7 @@ export const ImportProjectTaskRefinementsResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -1010,6 +1043,7 @@ export const RemoveProjectTaskRefinementExampleResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -1310,6 +1344,7 @@ export const UpdateProjectTaskResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -1495,6 +1530,7 @@ export const UpdateGaebEntriesResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
@@ -1663,6 +1699,7 @@ export const UpdateGaebQuantitySplitsResponse = zod.object({
   "name": zod.string(),
   "projectCode": zod.string().nullable(),
   "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
   "taskCount": zod.number().int(),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),

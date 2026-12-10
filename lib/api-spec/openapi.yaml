@@ -71,6 +71,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Project"
+  /projects/itwo-connection:
+    post:
+      operationId: createItwoProject
+      tags: [projects]
+      summary: Create a local project instance from the iTWO sample
+      responses:
+        "201":
+          description: iTWO project instance created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Campuslabor sample project not found
+        "409":
+          description: Campuslabor sample project has no schedule or GAEB document
   /projects/{projectId}:
     get:
       operationId: getProjectPlan
@@ -458,6 +474,9 @@ components:
           type: ["string", "null"]
         location:
           type: ["string", "null"]
+        sourceSystem:
+          type: ["string", "null"]
+          enum: [ms-project, rib-itwo-4.0, null]
         taskCount:
           type: integer
         startDate:
@@ -479,7 +498,7 @@ components:
           minLength: 64
           maxLength: 64
           pattern: "^[a-f0-9]{64}$"
-      required: [id, name, projectCode, location, taskCount, startDate, finishDate, sourceFileName, importedAt, updatedAt, scheduleRevision]
+      required: [id, name, projectCode, location, sourceSystem, taskCount, startDate, finishDate, sourceFileName, importedAt, updatedAt, scheduleRevision]
     ProjectInput:
       type: object
       properties:

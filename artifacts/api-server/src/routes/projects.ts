@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
 import {
@@ -75,6 +76,7 @@ function projectResponse(project: typeof projectsTable.$inferSelect) {
     name: project.name,
     projectCode: project.projectCode,
     location: project.location,
+    sourceSystem: project.sourceSystem ?? null,
     taskCount: project.tasks.length,
     startDate: project.startDate,
     finishDate: project.finishDate,
@@ -317,6 +319,79 @@ router.post("/projects", async (req, res): Promise<void> => {
   res.status(201).json(CreateProjectResponse.parse(projectResponse(project)));
 });
 
+router.post("/projects/itwo-connection", async (_req, res): Promise<void> => {
+  const [templateRow] = await db
+    .select()
+    .from(projectsTable)
+    .where(
+      and(
+        eq(projectsTable.name, "Musterprojekt – Campuslabor"),
+        eq(projectsTable.projectCode, "DEMO-01"),
+      ),
+    );
+  const template = templateRow ? await persistMissingTaskIris(templateRow) : undefined;
+  if (!template) {
+    res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
+    return;
+  }
+  if (!template.tasks.length || !template.gaebDocument) {
+    res.status(409).json({
+      error: "Das Musterprojekt benötigt einen gespeicherten Terminplan und ein GAEB-Leistungsverzeichnis.",
+    });
+    return;
+  }
+
+  const id = randomUUID();
+  const suffix = id.slice(0, 8).toUpperCase();
+  const projectCode = `ITWO-${suffix}`;
+  const name = `RIB iTWO 4.0 – Campuslabor – ${suffix}`;
+  const importedAt = new Date();
+  const taskIris = new Map(
+    template.tasks.map((task) => [task.iri ?? constructXTaskIri(template.id, task.uid), constructXTaskIri(id, task.uid)]),
+  );
+  const tasks = template.tasks.map((task) => ({
+    ...structuredClone(task),
+    iri: constructXTaskIri(id, task.uid),
+    ...(task.refinement
+      ? {
+          refinement: {
+            ...task.refinement,
+            sourceActivityIri:
+              taskIris.get(task.refinement.sourceActivityIri) ??
+              task.refinement.sourceActivityIri,
+          },
+        }
+      : {}),
+  }));
+  const gaebDocument = {
+    ...structuredClone(template.gaebDocument),
+    projectName: name,
+    projectNumber: projectCode,
+  };
+  const [project] = await db
+    .insert(projectsTable)
+    .values({
+      id,
+      name,
+      projectCode,
+      sourceSystem: "rib-itwo-4.0",
+      location: template.location,
+      tasks,
+      wbsNodes: structuredClone(template.wbsNodes ?? []),
+      lbsNodes: structuredClone(template.lbsNodes ?? []),
+      gaebDocument,
+      gaebSourceFileName: template.gaebSourceFileName,
+      gaebImportedAt: importedAt,
+      startDate: template.startDate,
+      finishDate: template.finishDate,
+      sourceFileName: null,
+      importedAt,
+    })
+    .returning();
+
+  res.status(201).json(CreateProjectResponse.parse(projectResponse(project)));
+});
+
 router.get("/projects/:projectId", async (req, res): Promise<void> => {
   const params = GetProjectPlanParams.safeParse(req.params);
   if (!params.success) {
@@ -485,6 +560,7 @@ router.post(
         startDate: parsedXml.startDate,
         finishDate: parsedXml.finishDate,
         sourceFileName: body.data.sourceFileName,
+        sourceSystem: "ms-project",
         importedAt: new Date(),
       })
       .where(
