@@ -208,7 +208,6 @@ function CreateItwoProjectButton() {
   const [, setLocation] = useLocation();
   return <div className="itwo-create-action">
     <Button
-      variant="outline"
       onClick={() => create.mutate(undefined, {
         onSuccess: (project) => {
           void qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
