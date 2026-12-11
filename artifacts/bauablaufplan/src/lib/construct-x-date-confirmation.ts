@@ -5,8 +5,6 @@ export const projectScheduleConfirmationPolicy = {
   label: "Projektinterne Terminabstimmung",
   rightsStatement:
     "Die Informationen dürfen ausschließlich für die Bauablaufplanung und Terminabstimmung dieses Projekts genutzt werden. Eine Nutzung außerhalb des Projekts oder Weitergabe ist nicht gestattet. Die Informationen sind vertraulich zu behandeln.",
-  description:
-    "Nutzung nur für Bauablaufplanung und Terminabstimmung in diesem Projekt. Keine Weitergabe. Vertraulich zu behandeln.",
 } as const;
 
 export type ScheduleConfirmationFields = {

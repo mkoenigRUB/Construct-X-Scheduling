@@ -358,7 +358,6 @@ export function ContractorDateConfirmationDialog({
                     {projectScheduleConfirmationPolicy.label}
                   </option>
                 </select>
-                <small>{projectScheduleConfirmationPolicy.description}</small>
               </label>
               <label className="date-confirmation-field">
                 <span>Antwort erwartet bis</span>
@@ -426,10 +425,6 @@ export function ContractorDateConfirmationDialog({
                 data-testid="textarea-confirmation-comment"
               />
             </fieldset>
-
-            <p className="date-confirmation-policy-note">
-              Die Policy wird als Rechtehinweis im Planungskontext mitgeführt. Diese JSON-Dateien setzen keine technische Zugriffssperre; sie werden nur heruntergeladen.
-            </p>
 
             {preview.notificationSource && preview.planningContextSource
               ? <>

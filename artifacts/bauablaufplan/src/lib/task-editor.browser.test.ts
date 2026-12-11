@@ -587,6 +587,14 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the date-confirmation dialog for the selected company",
     );
     assert.equal(
+      await evaluate<boolean>(`(() => {
+        const dialog = document.querySelector('[data-testid="dialog-date-confirmation-ruhr-tga"]');
+        return !dialog.textContent.includes("Nutzung nur für Bauablaufplanung") && !dialog.textContent.includes("Diese JSON-Dateien setzen keine technische Zugriffssperre");
+      })()`),
+      true,
+      "the dialog should omit the two removed policy explanations",
+    );
+    assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="confirmation-task-b"]')?.textContent.includes("Abnahme") && document.querySelector('[data-testid="confirmation-task-a"]') === null`),
       true,
       "the dialog should show only selected activities assigned to this contractor",
