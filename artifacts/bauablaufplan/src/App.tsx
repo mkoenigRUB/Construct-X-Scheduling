@@ -61,7 +61,6 @@ type PredecessorRelationEdit = {
   relationshipType: ScheduleTask['predecessorRelationships'][number]['relationshipType'];
   lag: string;
 };
-const structureFilterSourceName = (kind: StructureSelectionKind) => kind === 'wbs' ? 'PSP' : kind === 'lbs' ? 'LBS' : 'LV';
 const isScheduleConflict = (error: unknown) => {
   if (!error || typeof error !== 'object') return false;
   const candidate = error as { status?: number; data?: { code?: string } };
@@ -445,7 +444,6 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
         </div>
         <div className="plan-toolbar-right">
           {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
-            <span><b>{structureFilterSourceName(structureFilter.kind)}:</b> {structureFilter.label || 'Strukturpunkt'} <i>·</i> {structureFilter.matchTaskUids.size} Treffer</span>
             <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
           </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
           {selectedExportTaskUids.size > 0 && <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
@@ -477,7 +475,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           aria-label={edge.description}
           data-testid={`gantt-dependency-${edge.key}`}
         >{edge.label}</button>)}
-        {!sorted.length ? <div className="plan-empty" role={structureFilter ? 'status' : undefined}>{structureFilter ? `Für „${structureFilter.label}“ sind keine Vorgänge zugeordnet.` : 'Noch keine Vorgänge vorhanden.'}</div> : visibleTasks.map((task, index) => {
+        {!sorted.length ? <div className="plan-empty" role={structureFilter ? 'status' : undefined}>{structureFilter ? 'Für diesen Filter sind keine Vorgänge zugeordnet.' : 'Noch keine Vorgänge vorhanden.'}</div> : visibleTasks.map((task, index) => {
          const position = taskPositions.get(task.uid) || { left: 0, right: task.isMilestone ? 0 : 1.3 };
          const { left } = position;
          const width = position.right - position.left;

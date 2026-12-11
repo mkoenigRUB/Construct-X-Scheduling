@@ -665,9 +665,6 @@ tbody tr:hover { background: #f7fafc; }
 .plan-total { color: #5d7482; font-size: 9px; }
 .plan-total i { color: #a0b3be; padding: 0 4px; font-style: normal; }
 .structure-filter-status { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; color: #31576e; font-size: 9px; }
-.structure-filter-status > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.structure-filter-status > span b { color: #003560; }
-.structure-filter-status > span i { padding: 0 3px; color: #90a8b5; font-style: normal; }
 .structure-filter-status button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border: 1px solid #d5e4eb; border-radius: 3px; color: #31576e; background: #fff; font: inherit; cursor: pointer; }
 .structure-filter-status button:hover { color: #003560; background: #f1f8fb; border-color: #9bb9c9; }
 .structure-filter-count { padding: 6px 13px; border-bottom: 1px solid #eaf0f3; color: #5c7686; background: #f8fbfc; font-size: 9px; }

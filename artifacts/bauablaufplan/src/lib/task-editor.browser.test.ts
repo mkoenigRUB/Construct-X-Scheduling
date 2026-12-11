@@ -1133,8 +1133,13 @@ test("Task editor saves changes and shows them again after a full page reload", 
     );
     await evaluate(`document.querySelector('[data-testid="button-select-gaeb-entry-bvbs-position"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("LV: Baustelleneinrichtung / Einrichten der Baustelle aktualisiert")`,
+      `document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 5")`,
       "the GAEB position filter",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("Baustelleneinrichtung") || false`),
+      false,
+      "the selected LV entry name should not be shown in the active filter status",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 5") || false`),
@@ -1148,7 +1153,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     );
     await evaluate(`document.querySelector('[data-testid="button-select-gaeb-entry-bvbs-heading"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("LV: Baustelleneinrichtung")`,
+      `document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von 5")`,
       "the GAEB title filter",
     );
     assert.equal(
@@ -1280,7 +1285,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await evaluate(`document.querySelectorAll('[data-testid="dialog-task-editor"] button') && [...document.querySelectorAll('[data-testid="dialog-task-editor"] button')].find(button => button.textContent.includes("Abbrechen")).click()`);
     await evaluate(`document.querySelector('[data-testid="button-select-structure-wbs-psp-1"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("1 Treffer")`,
+      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("Filter zurücksetzen")`,
       "the filtered PSP schedule",
     );
     assert.deepEqual(await evaluate<{ a: boolean; b: boolean; pressed: string | null }>(`(() => ({
@@ -1295,7 +1300,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     }))()`), { a: true, b: false });
     await evaluate(`document.querySelector('[data-testid="button-select-structure-lbs-lbs-1"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("LBS:")`,
+      `document.querySelector('[data-testid="structure-filter-status"]')?.textContent.includes("Filter zurücksetzen")`,
       "the filtered LBS schedule",
     );
     await evaluate(`document.querySelector('[data-testid="button-clear-structure-filter"]').click()`);
