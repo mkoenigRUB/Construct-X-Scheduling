@@ -108,7 +108,7 @@ export function ContractorDateConfirmationDialog({
   const userProfile = useGetUserProfile({
     query: {
       queryKey: getGetUserProfileQueryKey(),
-      staleTime: Infinity,
+      staleTime: 0,
       enabled: open,
     },
   });

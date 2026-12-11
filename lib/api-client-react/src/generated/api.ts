@@ -25,7 +25,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApplicationCompany,
+  ApplicationCompanyInput,
   ApplicationUser,
+  ApplicationUserCompanyInput,
   BreakdownStructure,
   BreakdownStructureInput,
   ContractorOption,
@@ -296,7 +299,7 @@ export const getGetUserProfileUrl = () => {
 }
 
 /**
- * Returns the internally stored sender BPN, creating one on first access if necessary.
+ * Returns the sender BPN of the signed-in user's assigned company.
  * @summary Get the stored single-user profile
  */
 export const getUserProfile = async ( options?: Parameters<typeof customFetch>[1]): Promise<UserProfile> => {
@@ -590,6 +593,373 @@ export function useListApplicationUsers<TData = Awaited<ReturnType<typeof listAp
 
 
 
+
+export const getListApplicationCompaniesUrl = () => {
+
+
+
+
+  return `/api/admin/companies`
+}
+
+/**
+ * @summary List application companies
+ */
+export const listApplicationCompanies = async ( options?: Parameters<typeof customFetch>[1]): Promise<ApplicationCompany[]> => {
+
+  return customFetch<ApplicationCompany[]>(getListApplicationCompaniesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListApplicationCompaniesQueryKey = () => {
+    return [
+    `/api/admin/companies`
+    ] as const;
+    }
+
+
+export const getListApplicationCompaniesQueryOptions = <TData = Awaited<ReturnType<typeof listApplicationCompanies>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationCompanies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListApplicationCompaniesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listApplicationCompanies>>> = ({ signal }) => listApplicationCompanies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApplicationCompanies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListApplicationCompaniesQueryResult = NonNullable<Awaited<ReturnType<typeof listApplicationCompanies>>>
+export type ListApplicationCompaniesQueryError = ErrorType<void>
+
+
+export function useListApplicationCompanies<TData = Awaited<ReturnType<typeof listApplicationCompanies>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationCompanies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplicationCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof listApplicationCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListApplicationCompanies<TData = Awaited<ReturnType<typeof listApplicationCompanies>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationCompanies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplicationCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof listApplicationCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListApplicationCompanies<TData = Awaited<ReturnType<typeof listApplicationCompanies>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationCompanies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List application companies
+ */
+
+export function useListApplicationCompanies<TData = Awaited<ReturnType<typeof listApplicationCompanies>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationCompanies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListApplicationCompaniesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateApplicationCompanyUrl = () => {
+
+
+
+
+  return `/api/admin/companies`
+}
+
+/**
+ * @summary Create an application company
+ */
+export const createApplicationCompany = async (applicationCompanyInput: ApplicationCompanyInput, options?: Parameters<typeof customFetch>[1]): Promise<ApplicationCompany> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ApplicationCompany>(getCreateApplicationCompanyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(applicationCompanyInput)
+  }
+);}
+
+
+
+
+
+export const getCreateApplicationCompanyMutationKey = () => ['createApplicationCompany'] as const;
+
+export const getCreateApplicationCompanyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createApplicationCompany>>, TError,CreateApplicationCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createApplicationCompany>>, TError,CreateApplicationCompanyMutationVariables, TContext> => {
+
+const mutationKey = getCreateApplicationCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createApplicationCompany>>, CreateApplicationCompanyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createApplicationCompany(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateApplicationCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof createApplicationCompany>>>
+    export type CreateApplicationCompanyMutationBody = BodyType<ApplicationCompanyInput>
+    export type CreateApplicationCompanyMutationError = ErrorType<void>
+    export type CreateApplicationCompanyMutationVariables = {data: BodyType<ApplicationCompanyInput>}
+
+    /**
+ * @summary Create an application company
+ */
+export const useCreateApplicationCompany = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createApplicationCompany>>, TError,CreateApplicationCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createApplicationCompany>>,
+        TError,
+        CreateApplicationCompanyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateApplicationCompanyMutationOptions(options), queryClient);
+    }
+
+export const getUpdateApplicationCompanyUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/admin/companies/${companyId}`
+}
+
+/**
+ * @summary Update an application company
+ */
+export const updateApplicationCompany = async (companyId: string,
+    applicationCompanyInput: ApplicationCompanyInput, options?: Parameters<typeof customFetch>[1]): Promise<ApplicationCompany> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ApplicationCompany>(getUpdateApplicationCompanyUrl(companyId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(applicationCompanyInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateApplicationCompanyMutationKey = () => ['updateApplicationCompany'] as const;
+
+export const getUpdateApplicationCompanyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationCompany>>, TError,UpdateApplicationCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateApplicationCompany>>, TError,UpdateApplicationCompanyMutationVariables, TContext> => {
+
+const mutationKey = getUpdateApplicationCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateApplicationCompany>>, UpdateApplicationCompanyMutationVariables> = (props) => {
+          const {companyId,data} = props ?? {};
+
+          return  updateApplicationCompany(companyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateApplicationCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof updateApplicationCompany>>>
+    export type UpdateApplicationCompanyMutationBody = BodyType<ApplicationCompanyInput>
+    export type UpdateApplicationCompanyMutationError = ErrorType<void>
+    export type UpdateApplicationCompanyMutationVariables = {companyId: string;data: BodyType<ApplicationCompanyInput>}
+
+    /**
+ * @summary Update an application company
+ */
+export const useUpdateApplicationCompany = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationCompany>>, TError,UpdateApplicationCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateApplicationCompany>>,
+        TError,
+        UpdateApplicationCompanyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateApplicationCompanyMutationOptions(options), queryClient);
+    }
+
+export const getSetApplicationUserCompanyUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/company`
+}
+
+/**
+ * @summary Assign a user to a company
+ */
+export const setApplicationUserCompany = async (userId: string,
+    applicationUserCompanyInput: ApplicationUserCompanyInput, options?: Parameters<typeof customFetch>[1]): Promise<ApplicationUser> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ApplicationUser>(getSetApplicationUserCompanyUrl(userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(applicationUserCompanyInput)
+  }
+);}
+
+
+
+
+
+export const getSetApplicationUserCompanyMutationKey = () => ['setApplicationUserCompany'] as const;
+
+export const getSetApplicationUserCompanyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicationUserCompany>>, TError,SetApplicationUserCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setApplicationUserCompany>>, TError,SetApplicationUserCompanyMutationVariables, TContext> => {
+
+const mutationKey = getSetApplicationUserCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setApplicationUserCompany>>, SetApplicationUserCompanyMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  setApplicationUserCompany(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetApplicationUserCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof setApplicationUserCompany>>>
+    export type SetApplicationUserCompanyMutationBody = BodyType<ApplicationUserCompanyInput>
+    export type SetApplicationUserCompanyMutationError = ErrorType<void>
+    export type SetApplicationUserCompanyMutationVariables = {userId: string;data: BodyType<ApplicationUserCompanyInput>}
+
+    /**
+ * @summary Assign a user to a company
+ */
+export const useSetApplicationUserCompany = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicationUserCompany>>, TError,SetApplicationUserCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setApplicationUserCompany>>,
+        TError,
+        SetApplicationUserCompanyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetApplicationUserCompanyMutationOptions(options), queryClient);
+    }
 
 export const getListProjectMembershipsUrl = () => {
 

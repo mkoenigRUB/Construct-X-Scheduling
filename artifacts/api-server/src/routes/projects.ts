@@ -83,9 +83,11 @@ import {
 } from "../lib/construct-x-task-refinement";
 import { contractorCatalog, resolveContractors } from "../lib/contractor-catalog";
 import { ensureUniqueContractorBpns } from "../lib/contractor-bpn";
-import { findProjectMembership } from "../middlewares/application-auth";
+import { findProjectMembership, requireAssignedCompany } from "../middlewares/application-auth";
 
 const router: IRouter = Router();
+
+router.use(["/dashboard", "/projects"], requireAssignedCompany);
 
 async function listAccessibleProjectIds(userId: string, isGlobalAdmin: boolean): Promise<Set<string> | null> {
   if (isGlobalAdmin) return null;

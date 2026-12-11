@@ -10,9 +10,9 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(requireApplicationUser);
+router.use(usersRouter);
 router.use(projectsRouter);
 router.use(constructXIdentifiersRouter);
 router.use(userProfileRouter);
-router.use(usersRouter);
 
 export default router;

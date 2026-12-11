@@ -54,7 +54,7 @@ export function ConstructXRefinementRequestDialog({
   const [error, setError] = useState("");
   const [isValidating, setIsValidating] = useState(false);
   const userProfile = useGetUserProfile({
-    query: { queryKey: getGetUserProfileQueryKey(), staleTime: Infinity, enabled: open },
+    query: { queryKey: getGetUserProfileQueryKey(), staleTime: 0, enabled: open },
   });
   const senderBpn = userProfile.data?.senderBpn ?? "";
 

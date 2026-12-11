@@ -1,23 +1,36 @@
 import { and, eq, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
+  CreateApplicationCompanyBody,
+  CreateApplicationCompanyResponse,
   GetSessionUserResponse,
+  ListApplicationCompaniesResponse,
   ListApplicationUsersResponse,
   ListProjectMembershipsResponse,
+  SetApplicationUserCompanyBody,
+  SetApplicationUserCompanyParams,
+  SetApplicationUserCompanyResponse,
   SetProjectMembershipBody,
   SetProjectMembershipParams,
   SetProjectMembershipResponse,
+  UpdateApplicationCompanyBody,
+  UpdateApplicationCompanyParams,
+  UpdateApplicationCompanyResponse,
 } from "@workspace/api-zod";
 import {
-  applicationUserBpnTable,
+  applicationCompaniesTable,
   applicationUsersTable,
   db,
   projectMembershipsTable,
   projectsTable,
 } from "@workspace/db";
 import {
-  requireGlobalAdministrator,
-} from "../middlewares/application-auth";
+  CompanyBpnConflictError,
+  createCompanyRecord,
+  isUniqueViolation,
+  normalizeCompanyBpn,
+} from "../lib/company-bpn";
+import { requireGlobalAdministrator } from "../middlewares/application-auth";
 
 const router: IRouter = Router();
 
@@ -31,16 +44,187 @@ router.get("/session", (req, res): void => {
 });
 
 router.get("/admin/users", requireGlobalAdministrator, async (_req, res): Promise<void> => {
-  const [users, bpns] = await Promise.all([
+  const [users, companies] = await Promise.all([
     db.select().from(applicationUsersTable).orderBy(applicationUsersTable.email),
-    db.select().from(applicationUserBpnTable),
+    db.select().from(applicationCompaniesTable),
   ]);
-  const bpnByUser = new Map(bpns.map(({ userId, senderBpn }) => [userId, senderBpn]));
-  res.json(ListApplicationUsersResponse.parse(users.map((user) => ({
-    ...user,
-    senderBpn: bpnByUser.get(user.id) ?? null,
+  const companyById = new Map(companies.map((company) => [company.id, company]));
+  res.json(ListApplicationUsersResponse.parse(users.map((user) => {
+    const company = user.companyId ? companyById.get(user.companyId) : undefined;
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      isGlobalAdmin: user.isGlobalAdmin,
+      companyId: company?.id ?? null,
+      companyName: company?.name ?? null,
+      companyBpn: company?.bpn ?? null,
+      senderBpn: company?.bpn ?? null,
+    };
+  })));
+});
+
+router.get("/admin/companies", requireGlobalAdministrator, async (_req, res): Promise<void> => {
+  const [companies, users] = await Promise.all([
+    db.select().from(applicationCompaniesTable).orderBy(applicationCompaniesTable.name),
+    db.select({ companyId: applicationUsersTable.companyId }).from(applicationUsersTable),
+  ]);
+  const countByCompany = new Map<string, number>();
+  for (const user of users) {
+    if (!user.companyId) continue;
+    countByCompany.set(user.companyId, (countByCompany.get(user.companyId) ?? 0) + 1);
+  }
+  res.json(ListApplicationCompaniesResponse.parse(companies.map((company) => ({
+    id: company.id,
+    name: company.name,
+    bpn: company.bpn,
+    memberCount: countByCompany.get(company.id) ?? 0,
   }))));
 });
+
+router.post("/admin/companies", requireGlobalAdministrator, async (req, res): Promise<void> => {
+  const parsed = CreateApplicationCompanyBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const name = parsed.data.name.trim();
+  if (!name) {
+    res.status(400).json({ error: "Bitte geben Sie einen Unternehmensnamen an." });
+    return;
+  }
+
+  try {
+    const created = await createCompanyRecord(db, {
+      name,
+      bpn: parsed.data.bpn,
+    });
+    res.status(201).json(CreateApplicationCompanyResponse.parse({
+      id: created.id,
+      name: created.name,
+      bpn: created.bpn,
+      memberCount: 0,
+    }));
+  } catch (error) {
+    if (error instanceof CompanyBpnConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.put(
+  "/admin/companies/:companyId",
+  requireGlobalAdministrator,
+  async (req, res): Promise<void> => {
+    const params = UpdateApplicationCompanyParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateApplicationCompanyBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const name = parsed.data.name.trim();
+    if (!name) {
+      res.status(400).json({ error: "Bitte geben Sie einen Unternehmensnamen an." });
+      return;
+    }
+
+    const [existing] = await db
+      .select()
+      .from(applicationCompaniesTable)
+      .where(eq(applicationCompaniesTable.id, params.data.companyId));
+    if (!existing) {
+      res.status(404).json({ error: "Unternehmen nicht gefunden." });
+      return;
+    }
+
+    const nextBpn = parsed.data.bpn !== undefined
+      ? normalizeCompanyBpn(parsed.data.bpn)
+      : existing.bpn;
+
+    try {
+      const [updated] = await db
+        .update(applicationCompaniesTable)
+        .set({ name, bpn: nextBpn })
+        .where(eq(applicationCompaniesTable.id, existing.id))
+        .returning();
+      if (!updated) {
+        res.status(404).json({ error: "Unternehmen nicht gefunden." });
+        return;
+      }
+
+      const [memberCountRow] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(applicationUsersTable)
+        .where(eq(applicationUsersTable.companyId, updated.id));
+
+      res.json(UpdateApplicationCompanyResponse.parse({
+        id: updated.id,
+        name: updated.name,
+        bpn: updated.bpn,
+        memberCount: memberCountRow?.count ?? 0,
+      }));
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        res.status(409).json({ error: "Diese BPN ist bereits einem anderen Unternehmen zugeordnet." });
+        return;
+      }
+      throw error;
+    }
+  },
+);
+
+router.put(
+  "/admin/users/:userId/company",
+  requireGlobalAdministrator,
+  async (req, res): Promise<void> => {
+    const params = SetApplicationUserCompanyParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = SetApplicationUserCompanyBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const [[user], [company]] = await Promise.all([
+      db.select().from(applicationUsersTable).where(eq(applicationUsersTable.id, params.data.userId)),
+      db.select().from(applicationCompaniesTable).where(eq(applicationCompaniesTable.id, parsed.data.companyId)),
+    ]);
+    if (!user || !company) {
+      res.status(404).json({ error: "Benutzerkonto oder Unternehmen nicht gefunden." });
+      return;
+    }
+
+    const [updated] = await db
+      .update(applicationUsersTable)
+      .set({ companyId: company.id })
+      .where(eq(applicationUsersTable.id, user.id))
+      .returning();
+    if (!updated) {
+      res.status(404).json({ error: "Benutzerkonto nicht gefunden." });
+      return;
+    }
+
+    res.json(SetApplicationUserCompanyResponse.parse({
+      id: updated.id,
+      email: updated.email,
+      fullName: updated.fullName,
+      isGlobalAdmin: updated.isGlobalAdmin,
+      companyId: company.id,
+      companyName: company.name,
+      companyBpn: company.bpn,
+      senderBpn: company.bpn,
+    }));
+  },
+);
 
 router.get("/admin/project-memberships", requireGlobalAdministrator, async (_req, res): Promise<void> => {
   const memberships = await db

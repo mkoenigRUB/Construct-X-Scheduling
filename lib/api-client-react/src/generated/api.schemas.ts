@@ -19,6 +19,15 @@ export interface SessionUser {
   email: string;
   fullName: string;
   isGlobalAdmin: boolean;
+  /** @nullable */
+  companyId: string | null;
+  /** @nullable */
+  companyName: string | null;
+  /**
+     * @nullable
+     * @pattern ^BPN[LS][A-Z0-9]{12}$
+     */
+  companyBpn: string | null;
 }
 
 export interface ApplicationUser {
@@ -26,11 +35,42 @@ export interface ApplicationUser {
   email: string;
   fullName: string;
   isGlobalAdmin: boolean;
+  /** @nullable */
+  companyId: string | null;
+  /** @nullable */
+  companyName: string | null;
+  /**
+     * @nullable
+     * @pattern ^BPN[LS][A-Z0-9]{12}$
+     */
+  companyBpn: string | null;
   /**
      * @nullable
      * @pattern ^BPN[LS][A-Z0-9]{12}$
      */
   senderBpn: string | null;
+}
+
+export interface ApplicationCompany {
+  id: string;
+  name: string;
+  /** @pattern ^BPN[LS][A-Z0-9]{12}$ */
+  bpn: string;
+  memberCount: number;
+}
+
+export interface ApplicationCompanyInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /** @pattern ^BPN[LS][A-Z0-9]{12}$ */
+  bpn?: string;
+}
+
+export interface ApplicationUserCompanyInput {
+  companyId: string;
 }
 
 export type ProjectMembershipRole = typeof ProjectMembershipRole[keyof typeof ProjectMembershipRole];

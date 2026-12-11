@@ -11,4 +11,13 @@ export interface SessionUser {
   email: string;
   fullName: string;
   isGlobalAdmin: boolean;
+  /** @nullable */
+  companyId: string | null;
+  /** @nullable */
+  companyName: string | null;
+  /**
+     * @nullable
+     * @pattern ^BPN[LS][A-Z0-9]{12}$
+     */
+  companyBpn: string | null;
 }

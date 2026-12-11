@@ -87,7 +87,7 @@ export const GetDashboardSummaryResponse = zod.object({
 
 
 /**
- * Returns the internally stored sender BPN, creating one on first access if necessary.
+ * Returns the sender BPN of the signed-in user's assigned company.
  * @summary Get the stored single-user profile
  */
 export const getUserProfileResponseSenderBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
@@ -101,17 +101,24 @@ export const GetUserProfileResponse = zod.object({
 /**
  * @summary Get the signed-in application user
  */
+export const getSessionUserResponseCompanyBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
 export const GetSessionUserResponse = zod.object({
   "id": zod.string(),
   "email": zod.string().email(),
   "fullName": zod.string(),
-  "isGlobalAdmin": zod.boolean()
+  "isGlobalAdmin": zod.boolean(),
+  "companyId": zod.string().uuid().nullable(),
+  "companyName": zod.string().nullable(),
+  "companyBpn": zod.string().regex(getSessionUserResponseCompanyBpnRegExp).nullable()
 })
 
 
 /**
  * @summary List registered application users
  */
+export const listApplicationUsersResponseCompanyBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
 export const listApplicationUsersResponseSenderBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
 
 
@@ -120,9 +127,110 @@ export const ListApplicationUsersResponseItem = zod.object({
   "email": zod.string().email(),
   "fullName": zod.string(),
   "isGlobalAdmin": zod.boolean(),
+  "companyId": zod.string().uuid().nullable(),
+  "companyName": zod.string().nullable(),
+  "companyBpn": zod.string().regex(listApplicationUsersResponseCompanyBpnRegExp).nullable(),
   "senderBpn": zod.string().regex(listApplicationUsersResponseSenderBpnRegExp).nullable()
 })
 export const ListApplicationUsersResponse = zod.array(ListApplicationUsersResponseItem)
+
+
+/**
+ * @summary List application companies
+ */
+export const listApplicationCompaniesResponseBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const ListApplicationCompaniesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "bpn": zod.string().regex(listApplicationCompaniesResponseBpnRegExp),
+  "memberCount": zod.number().int()
+})
+export const ListApplicationCompaniesResponse = zod.array(ListApplicationCompaniesResponseItem)
+
+
+/**
+ * @summary Create an application company
+ */
+export const createApplicationCompanyBodyNameMax = 200;
+
+export const createApplicationCompanyBodyBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const CreateApplicationCompanyBody = zod.object({
+  "name": zod.string().min(1).max(createApplicationCompanyBodyNameMax),
+  "bpn": zod.string().regex(createApplicationCompanyBodyBpnRegExp).optional()
+})
+
+export const createApplicationCompanyResponseBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const CreateApplicationCompanyResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "bpn": zod.string().regex(createApplicationCompanyResponseBpnRegExp),
+  "memberCount": zod.number().int()
+})
+
+
+/**
+ * @summary Update an application company
+ */
+export const UpdateApplicationCompanyParams = zod.object({
+  "companyId": zod.coerce.string().uuid()
+})
+
+export const updateApplicationCompanyBodyNameMax = 200;
+
+export const updateApplicationCompanyBodyBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const UpdateApplicationCompanyBody = zod.object({
+  "name": zod.string().min(1).max(updateApplicationCompanyBodyNameMax),
+  "bpn": zod.string().regex(updateApplicationCompanyBodyBpnRegExp).optional()
+})
+
+export const updateApplicationCompanyResponseBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const UpdateApplicationCompanyResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "bpn": zod.string().regex(updateApplicationCompanyResponseBpnRegExp),
+  "memberCount": zod.number().int()
+})
+
+
+/**
+ * @summary Assign a user to a company
+ */
+export const setApplicationUserCompanyPathUserIdMax = 255;
+
+
+
+export const SetApplicationUserCompanyParams = zod.object({
+  "userId": zod.coerce.string().min(1).max(setApplicationUserCompanyPathUserIdMax)
+})
+
+export const SetApplicationUserCompanyBody = zod.object({
+  "companyId": zod.string().uuid()
+})
+
+export const setApplicationUserCompanyResponseCompanyBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+export const setApplicationUserCompanyResponseSenderBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const SetApplicationUserCompanyResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string().email(),
+  "fullName": zod.string(),
+  "isGlobalAdmin": zod.boolean(),
+  "companyId": zod.string().uuid().nullable(),
+  "companyName": zod.string().nullable(),
+  "companyBpn": zod.string().regex(setApplicationUserCompanyResponseCompanyBpnRegExp).nullable(),
+  "senderBpn": zod.string().regex(setApplicationUserCompanyResponseSenderBpnRegExp).nullable()
+})
 
 
 /**

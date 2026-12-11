@@ -6,7 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './applicationCompany';
+export * from './applicationCompanyInput';
 export * from './applicationUser';
+export * from './applicationUserCompanyInput';
 export * from './breakdownAssignments';
 export * from './breakdownNode';
 export * from './breakdownStructure';

@@ -5,11 +5,13 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import express from "express";
 import test from "node:test";
-import type { ApplicationUserBpn, StoredScheduleTask } from "@workspace/db";
+import type { StoredScheduleTask } from "@workspace/db";
 import { constructXTaskIri } from "../lib/construct-x-task-iri.ts";
 import { parseTaskRefinement } from "../lib/construct-x-task-refinement.ts";
 
 const projectId = "a69d3b27-dbff-4f0a-8bc8-0bc5a81193aa";
+const defaultCompanyId = "11111111-1111-4111-8111-111111111111";
+const defaultCompanyBpn = "BPNLTESTCOMP0001";
 const legacyIri = `https://data.construct-x.example/project/${projectId}/activity/saved-legacy-ref`;
 const officialIri = constructXTaskIri(projectId, "8");
 const refinementJson = readFileSync(
@@ -21,6 +23,9 @@ const adminUser = {
   email: "admin@example.invalid",
   fullName: "Test Administrator",
   isGlobalAdmin: true,
+  companyId: defaultCompanyId,
+  companyName: "RUB Test GmbH",
+  companyBpn: defaultCompanyBpn,
 };
 
 function authenticateAsAdmin(app: express.Express): void {
@@ -665,39 +670,36 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   assert.equal(insertedProject.sourceFileName, null);
 });
 
-test("user profile creates and reuses an account-scoped sender BPN", async (t) => {
+test("user profile returns the shared company BPN and blocks unassigned accounts", async (t) => {
   process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
-  const { db } = await import("@workspace/db");
   const { default: userProfileRouter } = await import("./user-profile.ts");
-  let storedProfile: ApplicationUserBpn | undefined;
-  let insertCount = 0;
-  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
-  const previousSelect = mutableDb.select;
-  const previousInsert = mutableDb.insert;
-  mutableDb.select = () => ({
-    from: () => ({
-      where: async () => storedProfile ? [structuredClone(storedProfile)] : [],
-    }),
-  }) as never;
-  mutableDb.insert = () => ({
-    values: (values: { userId: string; senderBpn: string }) => ({
-      onConflictDoNothing: () => ({
-        returning: async () => {
-          insertCount += 1;
-          const now = new Date();
-          storedProfile = { ...values, createdAt: now, updatedAt: now };
-          return [structuredClone(storedProfile)];
-        },
-      }),
-    }),
-  }) as never;
-  t.after(() => {
-    mutableDb.select = previousSelect;
-    mutableDb.insert = previousInsert;
-  });
 
   const app = express();
-  authenticateAsAdmin(app);
+  app.use((req, _res, next) => {
+    const actor = req.get("x-test-user") ?? "alice";
+    if (actor === "unassigned") {
+      req.applicationUser = {
+        id: "user_unassigned",
+        email: "unassigned@example.invalid",
+        fullName: "Ohne Unternehmen",
+        isGlobalAdmin: false,
+        companyId: null,
+        companyName: null,
+        companyBpn: null,
+      };
+    } else {
+      req.applicationUser = {
+        id: `user_${actor}`,
+        email: `${actor}@example.invalid`,
+        fullName: actor,
+        isGlobalAdmin: false,
+        companyId: defaultCompanyId,
+        companyName: "RUB Test GmbH",
+        companyBpn: defaultCompanyBpn,
+      };
+    }
+    next();
+  });
   app.use("/api", userProfileRouter);
   const { server, baseUrl } = await startServer(app);
   t.after(async () => {
@@ -706,20 +708,33 @@ test("user profile creates and reuses an account-scoped sender BPN", async (t) =
     );
   });
 
-  const firstResponse = await fetch(`${baseUrl}/user-profile`);
-  assert.equal(firstResponse.status, 200);
-  const firstProfile = await firstResponse.json() as { senderBpn: string };
-  assert.match(firstProfile.senderBpn, /^BPNL[A-Z0-9]{12}$/);
-  assert.equal(insertCount, 1);
-  assert.equal(storedProfile?.userId, adminUser.id);
+  const aliceResponse = await fetch(`${baseUrl}/user-profile`, {
+    headers: { "x-test-user": "alice" },
+  });
+  assert.equal(aliceResponse.status, 200);
+  const aliceProfile = await aliceResponse.json() as { senderBpn: string };
+  assert.equal(aliceProfile.senderBpn, defaultCompanyBpn);
 
-  const secondResponse = await fetch(`${baseUrl}/user-profile`);
-  assert.equal(secondResponse.status, 200);
-  assert.deepEqual(await secondResponse.json(), firstProfile);
-  assert.equal(insertCount, 1, "a reload must reuse the persisted BPN");
+  const bobResponse = await fetch(`${baseUrl}/user-profile`, {
+    headers: { "x-test-user": "bob" },
+  });
+  assert.equal(bobResponse.status, 200);
+  const bobProfile = await bobResponse.json() as { senderBpn: string };
+  assert.equal(
+    bobProfile.senderBpn,
+    aliceProfile.senderBpn,
+    "users in the same company must share the company BPN",
+  );
+
+  const unassignedResponse = await fetch(`${baseUrl}/user-profile`, {
+    headers: { "x-test-user": "unassigned" },
+  });
+  assert.equal(unassignedResponse.status, 403);
+  const unassignedError = await unassignedResponse.json() as { code?: string };
+  assert.equal(unassignedError.code, "COMPANY_ASSIGNMENT_REQUIRED");
 });
 
-test("project routes reject anonymous and foreign users and block reader writes", async (t) => {
+test("project routes reject anonymous, unassigned, and foreign users and block reader writes", async (t) => {
   process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
   const { db, projectMembershipsTable, projectsTable } = await import("@workspace/db");
   const { default: projectsRouter } = await import("./projects.ts");
@@ -732,12 +747,13 @@ test("project routes reject anonymous and foreign users and block reader writes"
   mutableDb.select = () => ({
     from: (table: unknown) => ({
       where: async () => table === projectMembershipsTable
-        ? activeUserId === "reader"
+        ? activeUserId === "reader" || activeUserId === "unassigned"
           ? [{ projectId, userId: activeUserId, role: "reader" }]
           : []
         : table === projectsTable
           ? [structuredClone(savedProject)]
           : [],
+      orderBy: async () => table === projectsTable ? [structuredClone(savedProject)] : [],
     }),
   }) as never;
   t.after(() => {
@@ -749,11 +765,15 @@ test("project routes reject anonymous and foreign users and block reader writes"
   app.use((req, _res, next) => {
     activeUserId = req.get("x-test-user") ?? "reader";
     if (activeUserId !== "anonymous") {
+      const hasCompany = activeUserId !== "unassigned";
       req.applicationUser = {
         id: activeUserId,
         email: `${activeUserId}@example.invalid`,
         fullName: activeUserId,
         isGlobalAdmin: false,
+        companyId: hasCompany ? defaultCompanyId : null,
+        companyName: hasCompany ? "RUB Test GmbH" : null,
+        companyBpn: hasCompany ? defaultCompanyBpn : null,
       };
     }
     next();
@@ -771,10 +791,23 @@ test("project routes reject anonymous and foreign users and block reader writes"
   });
   assert.equal(anonymous.status, 401);
 
-  const foreign = await fetch(`${baseUrl}/projects/${projectId}`, {
+  const unassignedProjects = await fetch(`${baseUrl}/projects`, {
+    headers: { "x-test-user": "unassigned" },
+  });
+  assert.equal(unassignedProjects.status, 403);
+  const unassignedPlan = await fetch(`${baseUrl}/projects/${projectId}`, {
+    headers: { "x-test-user": "unassigned" },
+  });
+  assert.equal(unassignedPlan.status, 403);
+
+  const foreignSameCompany = await fetch(`${baseUrl}/projects/${projectId}`, {
     headers: { "x-test-user": "outsider" },
   });
-  assert.equal(foreign.status, 404);
+  assert.equal(
+    foreignSameCompany.status,
+    404,
+    "sharing a company must not automatically grant project access without membership",
+  );
 
   const readerPlan = await fetch(`${baseUrl}/projects/${projectId}`, {
     headers: { "x-test-user": "reader" },
@@ -790,4 +823,285 @@ test("project routes reject anonymous and foreign users and block reader writes"
     body: JSON.stringify({}),
   });
   assert.equal(readerWrite.status, 403);
+});
+
+test("admin company management enforces admin rights, unique BPNs, and user assignment", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const {
+    applicationCompaniesTable,
+    applicationUsersTable,
+    db,
+  } = await import("@workspace/db");
+  const { default: usersRouter } = await import("./users.ts");
+
+  type CompanyRow = {
+    id: string;
+    name: string;
+    bpn: string;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+  type UserRow = {
+    id: string;
+    email: string;
+    fullName: string;
+    isGlobalAdmin: boolean;
+    companyId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+
+  const now = new Date("2026-12-11T10:00:00.000Z");
+  const companyAId = "22222222-2222-4222-8222-222222222222";
+  const companies: CompanyRow[] = [];
+  const users: UserRow[] = [
+    {
+      id: "user_member",
+      email: "member@example.invalid",
+      fullName: "Max Mustermann",
+      isGlobalAdmin: false,
+      companyId: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+  let companySeq = 0;
+
+  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
+  const previousSelect = mutableDb.select;
+  const previousInsert = mutableDb.insert;
+  const previousUpdate = mutableDb.update;
+
+  mutableDb.select = (fields?: Record<string, unknown>) => ({
+    from: (table: unknown) => {
+      const list = () => {
+        if (table === applicationCompaniesTable) return companies.map((row) => structuredClone(row));
+        if (table === applicationUsersTable) {
+          if (fields && "count" in fields) {
+            return [{ count: users.filter((user) => user.companyId === companies[0]?.id).length }];
+          }
+          return users.map((row) => structuredClone(row));
+        }
+        return [];
+      };
+      return {
+        orderBy: async () => list(),
+        where: async () => list(),
+        then: (resolve: (value: unknown) => void) => resolve(list()),
+      };
+    },
+  }) as never;
+
+  mutableDb.insert = (table: unknown) => ({
+    values: (values: { name: string; bpn: string }) => {
+      const executeInsert = () => {
+        if (table !== applicationCompaniesTable) return [];
+        if (companies.some((company) => company.bpn === values.bpn)) {
+          const error = new Error("duplicate bpn") as Error & { code: string };
+          error.code = "23505";
+          throw error;
+        }
+        companySeq += 1;
+        const created: CompanyRow = {
+          id: companySeq === 1 ? companyAId : "33333333-3333-4333-8333-333333333333",
+          name: values.name,
+          bpn: values.bpn,
+          createdAt: now,
+          updatedAt: now,
+        };
+        companies.push(created);
+        return [structuredClone(created)];
+      };
+      return {
+        returning: async () => executeInsert(),
+        onConflictDoNothing: () => ({
+          returning: async () => {
+            try {
+              return executeInsert();
+            } catch {
+              return [];
+            }
+          },
+        }),
+      };
+    },
+  }) as never;
+
+  mutableDb.update = (table: unknown) => ({
+    set: (values: Record<string, unknown>) => ({
+      where: () => ({
+        returning: async () => {
+          if (table === applicationCompaniesTable && companies[0]) {
+            const nextBpn = typeof values.bpn === "string" ? values.bpn : companies[0].bpn;
+            if (companies.some((company, idx) => idx > 0 && company.bpn === nextBpn)) {
+              const error = new Error("duplicate bpn") as Error & { code: string };
+              error.code = "23505";
+              throw error;
+            }
+            companies[0] = { ...companies[0], ...values, updatedAt: new Date() };
+            return [structuredClone(companies[0])];
+          }
+          if (table === applicationUsersTable && users[0]) {
+            users[0] = { ...users[0], ...values, updatedAt: new Date() };
+            return [structuredClone(users[0])];
+          }
+          return [];
+        },
+      }),
+    }),
+  }) as never;
+
+  t.after(() => {
+    mutableDb.select = previousSelect;
+    mutableDb.insert = previousInsert;
+    mutableDb.update = previousUpdate;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const isAdmin = req.get("x-test-role") !== "member";
+    req.applicationUser = isAdmin
+      ? adminUser
+      : {
+          id: "user_member",
+          email: "member@example.invalid",
+          fullName: "Max Mustermann",
+          isGlobalAdmin: false,
+          companyId: null,
+          companyName: null,
+          companyBpn: null,
+        };
+    next();
+  });
+  app.use("/api", usersRouter);
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const forbiddenCreate = await fetch(`${baseUrl}/admin/companies`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-role": "member" },
+    body: JSON.stringify({ name: "Nicht erlaubt" }),
+  });
+  assert.equal(forbiddenCreate.status, 403);
+
+  const createResponse = await fetch(`${baseUrl}/admin/companies`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Ruhr Bau GmbH" }),
+  });
+  assert.equal(createResponse.status, 201);
+  const createdCompany = await createResponse.json() as {
+    id: string;
+    name: string;
+    bpn: string;
+    memberCount: number;
+  };
+  assert.equal(createdCompany.name, "Ruhr Bau GmbH");
+  assert.match(createdCompany.bpn, /^BPNL[A-Z0-9]{12}$/);
+
+  const duplicateResponse = await fetch(`${baseUrl}/admin/companies`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Doppelte Firma", bpn: createdCompany.bpn }),
+  });
+  assert.equal(duplicateResponse.status, 409);
+
+  const assignResponse = await fetch(`${baseUrl}/admin/users/user_member/company`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ companyId: createdCompany.id }),
+  });
+  assert.equal(assignResponse.status, 200);
+  const assignedUser = await assignResponse.json() as {
+    id: string;
+    companyId: string;
+    companyName: string;
+    companyBpn: string;
+    senderBpn: string;
+  };
+  assert.equal(assignedUser.companyId, createdCompany.id);
+  assert.equal(assignedUser.companyBpn, createdCompany.bpn);
+  assert.equal(assignedUser.senderBpn, createdCompany.bpn);
+
+  const updateResponse = await fetch(`${baseUrl}/admin/companies/${createdCompany.id}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Ruhr Bau AG", bpn: "BPNLUPDATED00001" }),
+  });
+  assert.equal(updateResponse.status, 200);
+  const updatedCompany = await updateResponse.json() as {
+    name: string;
+    bpn: string;
+    memberCount: number;
+  };
+  assert.equal(updatedCompany.name, "Ruhr Bau AG");
+  assert.equal(updatedCompany.bpn, "BPNLUPDATED00001");
+  assert.equal(updatedCompany.memberCount, 1);
+
+  const usersListResponse = await fetch(`${baseUrl}/admin/users`);
+  assert.equal(usersListResponse.status, 200);
+  const listedUsers = await usersListResponse.json() as Array<{
+    id: string;
+    companyName: string | null;
+    companyBpn: string | null;
+  }>;
+  assert.equal(listedUsers[0]?.companyName, "Ruhr Bau AG");
+  assert.equal(listedUsers[0]?.companyBpn, "BPNLUPDATED00001");
+});
+
+test("composed API routers allow /session for unassigned users while blocking projects, dashboard, and user-profile", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { default: usersRouter } = await import("./users.ts");
+  const { default: projectsRouter } = await import("./projects.ts");
+  const { default: userProfileRouter } = await import("./user-profile.ts");
+
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.applicationUser = {
+      id: "user_unassigned_composed",
+      email: "waiting@example.invalid",
+      fullName: "Wartendes Konto",
+      isGlobalAdmin: false,
+      companyId: null,
+      companyName: null,
+      companyBpn: null,
+    };
+    next();
+  });
+  app.use("/api", projectsRouter);
+  app.use("/api", usersRouter);
+  app.use("/api", userProfileRouter);
+
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const sessionResponse = await fetch(`${baseUrl}/session`);
+  assert.equal(sessionResponse.status, 200);
+  const sessionBody = await sessionResponse.json() as {
+    id: string;
+    companyId: string | null;
+    companyName: string | null;
+    companyBpn: string | null;
+  };
+  assert.equal(sessionBody.id, "user_unassigned_composed");
+  assert.equal(sessionBody.companyId, null);
+  assert.equal(sessionBody.companyName, null);
+  assert.equal(sessionBody.companyBpn, null);
+
+  for (const path of ["/projects", "/dashboard/summary", "/user-profile"]) {
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 403, `${path} must reject unassigned accounts`);
+    const body = await response.json() as { code?: string };
+    assert.equal(body.code, "COMPANY_ASSIGNMENT_REQUIRED");
+  }
 });

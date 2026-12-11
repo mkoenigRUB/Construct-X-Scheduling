@@ -73,7 +73,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/rub-logo.png`,
   },
   variables: {
     colorPrimary: '#07517c',
@@ -166,7 +166,7 @@ function Shell({ children, user }: { children: ReactNode; user: SessionUser }) {
     </aside>
     {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Navigation schließen"/>}
     <div className="main-column">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div><div className="topbar-account"><span className="account-avatar" aria-hidden="true">{user.fullName.trim().split(/\s+/).map(part => part[0]).slice(0,2).join('').toLocaleUpperCase('de-DE') || user.email.slice(0,2).toLocaleUpperCase('de-DE')}</span><span className="account-identity"><b>{user.fullName || user.email}</b><span>{user.isGlobalAdmin ? 'Globaler Administrator' : user.email}</span></span><button className="account-logout" onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Abmelden" title="Abmelden" data-testid="button-logout"><LockKeyhole size={14}/> Abmelden</button></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div><div className="topbar-account"><span className="account-avatar" aria-hidden="true">{user.fullName.trim().split(/\s+/).map(part => part[0]).slice(0,2).join('').toLocaleUpperCase('de-DE') || user.email.slice(0,2).toLocaleUpperCase('de-DE')}</span><span className="account-identity"><b>{user.fullName || user.email}</b><span>{user.companyName ? user.companyName : user.isGlobalAdmin ? 'Globaler Administrator' : 'Unternehmenszuordnung ausstehend'}</span></span><button className="account-logout" onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Abmelden" title="Abmelden" data-testid="button-logout"><LockKeyhole size={14}/> Abmelden</button></div></header>
       <main className="page-content">{children}</main>
       <footer className="page-footer">
         <span className="footer-brand">Construct-X</span>
@@ -1742,6 +1742,22 @@ function AuthSessionError({ retry }: { retry: () => void }) {
   return <main className="auth-loading"><div className="auth-error"><ErrorPanel onRetry={retry} text="Ihre Anwendungssitzung konnte nicht bestätigt werden. Prüfen Sie die Verbindung oder melden Sie sich erneut an."/><Button variant="outline" size="sm" onClick={() => void signOut({ redirectUrl: basePath || '/' })} data-testid="button-session-logout"><LockKeyhole size={14}/> Abmelden</Button></div></main>;
 }
 
+function CompanyAssignmentPending({ user, onRefresh }: { user: SessionUser; onRefresh: () => void }) {
+  return <>
+    <PageHeading eyebrow="KONTOSTATUS" title="Unternehmenszuordnung ausstehend"/>
+    <section className="content-panel company-pending-panel" role="status" data-testid="company-assignment-pending">
+      <div className="placeholder-icon"><ShieldCheck size={22}/></div>
+      <div>
+        <h2>Ihr Konto ist noch keinem Unternehmen zugeordnet</h2>
+        <p>Angemeldet als <strong>{user.fullName || user.email}</strong> ({user.email}). Ein Administrator muss Ihr Konto zuerst einem Unternehmen mit BPN zuweisen, bevor Sie auf Projekte und Bauablaufpläne zugreifen können.</p>
+        <div className="company-pending-actions">
+          <Button variant="outline" size="sm" onClick={onRefresh} data-testid="button-refresh-company-status"><RefreshCw size={14}/> Status prüfen</Button>
+        </div>
+      </div>
+    </section>
+  </>;
+}
+
 function ApplicationRouter() {
   const { isLoaded, isSignedIn } = useAuth();
   const [path] = useLocation();
@@ -1757,10 +1773,11 @@ function ApplicationRouter() {
   if (session.isLoading) return <AuthLoading/>;
   if (session.isError || !session.data) return <AuthSessionError retry={() => void session.refetch()}/>;
   const user = session.data;
+  const awaitingCompany = !user.companyId && !user.isGlobalAdmin;
   return <RoutedErrorBoundary key={user.id}><Shell user={user}><Switch>
-    <Route path="/" component={Dashboard}/>
-    <Route path="/projects" component={ProjectsPage}/>
-    <Route path="/projects/:projectId" component={ProjectDetail}/>
+    <Route path="/">{awaitingCompany ? <CompanyAssignmentPending user={user} onRefresh={() => void session.refetch()}/> : <Dashboard/>}</Route>
+    <Route path="/projects">{awaitingCompany ? <CompanyAssignmentPending user={user} onRefresh={() => void session.refetch()}/> : <ProjectsPage/>}</Route>
+    <Route path="/projects/:projectId">{awaitingCompany ? <CompanyAssignmentPending user={user} onRefresh={() => void session.refetch()}/> : <ProjectDetail/>}</Route>
     <Route path="/settings" component={SettingsPage}/>
     <Route path="/users"><AdminUsers isGlobalAdmin={user.isGlobalAdmin}/></Route>
     <Route component={NotFound}/>
