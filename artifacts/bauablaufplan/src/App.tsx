@@ -1086,7 +1086,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     }
   };
 
-  const structureColumn = (kind: StructureKind, title: string, subtitle: string, icon: ReactNode) => {
+  const structureColumn = (kind: StructureKind, title: string, icon: ReactNode) => {
     const nodes = nodesFor(kind);
     const assignments = assignmentMap(kind);
     const editingEnabled = structureEditMode[kind];
@@ -1099,7 +1099,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     return <section className={`structure-card structure-${kind}`} aria-label={title}>
       <div className="structure-card-head">
         <div className="structure-icon">{icon}</div>
-        <div className="structure-card-head-copy"><span className="eyebrow">{kind === 'wbs' ? 'PROJEKTSTRUKTURPLAN' : 'ORTSSTRUKTURPLAN'}</span><h3>{title}</h3><p>{subtitle}</p></div>
+        <div className="structure-card-head-copy"><h3>{title}</h3></div>
         <Button
           type="button"
           variant="outline"
@@ -1134,15 +1134,12 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   return <section className="breakdown-section">
     <div className="schedule-title breakdown-title"><div><h2>Projekt- und Leistungsstruktur</h2></div></div>
     <div className="structure-columns">
-      {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
-      {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
+      {structureColumn('wbs', 'Projektstrukturplan (PSP)', <Layers3 size={18}/>)}
+      {structureColumn('lbs', 'Ortsstrukturplan (LBS)', <MapPin size={18}/>)}
       <GaebStructureCard
         projectId={projectId}
         scheduleRevision={scheduleRevision}
-        projectName={projectName}
         document={gaebDocument}
-        sourceFileName={gaebSourceFileName}
-        importedAt={gaebImportedAt}
         tasks={tasks}
         selectedEntryId={structureSelection?.kind === 'gaeb' ? structureSelection.nodeId : null}
         onSelectEntry={onSelectGaebEntry}

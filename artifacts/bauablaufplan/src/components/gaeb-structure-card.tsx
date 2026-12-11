@@ -8,20 +8,14 @@ import { Button } from "@/components/ui/button";
 export function GaebStructureCard({
   projectId,
   scheduleRevision,
-  projectName,
   document,
-  sourceFileName,
-  importedAt,
   tasks,
   selectedEntryId,
   onSelectEntry,
 }: {
   projectId: string;
   scheduleRevision: string;
-  projectName: string;
   document: GaebDocument | null;
-  sourceFileName: string | null;
-  importedAt: string | null;
   tasks: ScheduleTask[];
   selectedEntryId: string | null;
   onSelectEntry: (entryId: string) => void;
@@ -38,9 +32,6 @@ export function GaebStructureCard({
   const [saving, setSaving] = useState(false);
   const titleCount = entries.filter((entry) => entry.kind === "heading").length;
   const positionCount = entries.filter((entry) => entry.kind === "position").length;
-  const importedDate = importedAt
-    ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(importedAt))
-    : null;
   useEffect(() => {
     if (!dirty) {
       setDraftEntries(entries);
@@ -86,17 +77,7 @@ export function GaebStructureCard({
       <div className="structure-card-head">
         <div className="structure-icon"><ClipboardList size={18} /></div>
         <div className="structure-card-head-copy">
-          <span className="eyebrow">GAEB-LEISTUNGSVERZEICHNIS</span>
-          <h3>{document?.projectName || projectName}</h3>
-          <p>
-            {document
-              ? [
-                  `GAEB DA XML ${document.version} · X${document.phase}`,
-                  sourceFileName,
-                  importedDate ? `Importiert ${importedDate}` : null,
-                ].filter(Boolean).join(" · ")
-              : "Importieren Sie oben eine GAEB-X83-Datei."}
-          </p>
+          <h3>Leistungsverzeichnis (LV)</h3>
         </div>
         <Button
           type="button"
