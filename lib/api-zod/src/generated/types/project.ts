@@ -5,6 +5,7 @@
  * API for the RUB construction schedule planner
  * OpenAPI spec version: 0.1.0
  */
+import type { ContractorOption } from './contractorOption';
 import type { ProjectSourceSystem } from './projectSourceSystem';
 
 export interface Project {
@@ -32,4 +33,5 @@ export interface Project {
      * @pattern ^[a-f0-9]{64}$
      */
   scheduleRevision: string;
+  contractors: ContractorOption[];
 }

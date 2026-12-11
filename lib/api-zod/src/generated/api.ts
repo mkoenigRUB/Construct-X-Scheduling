@@ -25,6 +25,12 @@ export const getDashboardSummaryResponseRecentProjectsItemScheduleRevisionMax = 
 
 
 export const getDashboardSummaryResponseRecentProjectsItemScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const getDashboardSummaryResponseRecentProjectsItemContractorsItemIdMax = 80;
+
+export const getDashboardSummaryResponseRecentProjectsItemContractorsItemNameMax = 160;
+
+export const getDashboardSummaryResponseRecentProjectsItemContractorsItemTradesItemMax = 120;
+
 
 
 export const GetDashboardSummaryResponse = zod.object({
@@ -51,7 +57,12 @@ export const GetDashboardSummaryResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(getDashboardSummaryResponseRecentProjectsItemScheduleRevisionMin).max(getDashboardSummaryResponseRecentProjectsItemScheduleRevisionMax).regex(getDashboardSummaryResponseRecentProjectsItemScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(getDashboardSummaryResponseRecentProjectsItemScheduleRevisionMin).max(getDashboardSummaryResponseRecentProjectsItemScheduleRevisionMax).regex(getDashboardSummaryResponseRecentProjectsItemScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemIdMax),
+  "name": zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemTradesItemMax))
+}))
 }))
 })
 
@@ -76,6 +87,12 @@ export const listProjectsResponseScheduleRevisionMax = 64;
 
 
 export const listProjectsResponseScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const listProjectsResponseContractorsItemIdMax = 80;
+
+export const listProjectsResponseContractorsItemNameMax = 160;
+
+export const listProjectsResponseContractorsItemTradesItemMax = 120;
+
 
 
 export const ListProjectsResponseItem = zod.object({
@@ -90,7 +107,12 @@ export const ListProjectsResponseItem = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(listProjectsResponseScheduleRevisionMin).max(listProjectsResponseScheduleRevisionMax).regex(listProjectsResponseScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(listProjectsResponseScheduleRevisionMin).max(listProjectsResponseScheduleRevisionMax).regex(listProjectsResponseScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(listProjectsResponseContractorsItemIdMax),
+  "name": zod.string().min(1).max(listProjectsResponseContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(listProjectsResponseContractorsItemTradesItemMax))
+}))
 })
 export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
 
@@ -118,6 +140,12 @@ export const createProjectResponseScheduleRevisionMax = 64;
 
 
 export const createProjectResponseScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const createProjectResponseContractorsItemIdMax = 80;
+
+export const createProjectResponseContractorsItemNameMax = 160;
+
+export const createProjectResponseContractorsItemTradesItemMax = 120;
+
 
 
 export const CreateProjectResponse = zod.object({
@@ -132,7 +160,87 @@ export const CreateProjectResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(createProjectResponseScheduleRevisionMin).max(createProjectResponseScheduleRevisionMax).regex(createProjectResponseScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(createProjectResponseScheduleRevisionMin).max(createProjectResponseScheduleRevisionMax).regex(createProjectResponseScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(createProjectResponseContractorsItemIdMax),
+  "name": zod.string().min(1).max(createProjectResponseContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(createProjectResponseContractorsItemTradesItemMax))
+}))
+})
+
+
+/**
+ * @summary List available example contractors
+ */
+export const listContractorOptionsResponseIdMax = 80;
+
+export const listContractorOptionsResponseNameMax = 160;
+
+export const listContractorOptionsResponseTradesItemMax = 120;
+
+
+
+export const ListContractorOptionsResponseItem = zod.object({
+  "id": zod.string().min(1).max(listContractorOptionsResponseIdMax),
+  "name": zod.string().min(1).max(listContractorOptionsResponseNameMax),
+  "trades": zod.array(zod.string().min(1).max(listContractorOptionsResponseTradesItemMax))
+})
+export const ListContractorOptionsResponse = zod.array(ListContractorOptionsResponseItem)
+
+
+/**
+ * @summary Update project contractor assignments
+ */
+export const UpdateProjectContractorsParams = zod.object({
+  "projectId": zod.coerce.string().uuid()
+})
+
+export const updateProjectContractorsBodyExpectedContractorIdsItemMax = 80;
+
+export const updateProjectContractorsBodyExpectedContractorIdsMax = 10;
+
+export const updateProjectContractorsBodyContractorIdsItemMax = 80;
+
+export const updateProjectContractorsBodyContractorIdsMax = 10;
+
+
+
+export const UpdateProjectContractorsBody = zod.object({
+  "expectedContractorIds": zod.array(zod.string().min(1).max(updateProjectContractorsBodyExpectedContractorIdsItemMax)).max(updateProjectContractorsBodyExpectedContractorIdsMax),
+  "contractorIds": zod.array(zod.string().min(1).max(updateProjectContractorsBodyContractorIdsItemMax)).max(updateProjectContractorsBodyContractorIdsMax)
+})
+
+export const updateProjectContractorsResponseScheduleRevisionMin = 64;
+export const updateProjectContractorsResponseScheduleRevisionMax = 64;
+
+
+export const updateProjectContractorsResponseScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateProjectContractorsResponseContractorsItemIdMax = 80;
+
+export const updateProjectContractorsResponseContractorsItemNameMax = 160;
+
+export const updateProjectContractorsResponseContractorsItemTradesItemMax = 120;
+
+
+
+export const UpdateProjectContractorsResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "projectCode": zod.string().nullable(),
+  "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
+  "taskCount": zod.number().int(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "sourceFileName": zod.string().nullable(),
+  "importedAt": zod.string().datetime({"offset":true}).nullable(),
+  "updatedAt": zod.string().datetime({"offset":true}),
+  "scheduleRevision": zod.string().min(updateProjectContractorsResponseScheduleRevisionMin).max(updateProjectContractorsResponseScheduleRevisionMax).regex(updateProjectContractorsResponseScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectContractorsResponseContractorsItemIdMax),
+  "name": zod.string().min(1).max(updateProjectContractorsResponseContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(updateProjectContractorsResponseContractorsItemTradesItemMax))
+}))
 })
 
 
@@ -170,6 +278,12 @@ export const createItwoProjectResponseScheduleRevisionMax = 64;
 
 
 export const createItwoProjectResponseScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const createItwoProjectResponseContractorsItemIdMax = 80;
+
+export const createItwoProjectResponseContractorsItemNameMax = 160;
+
+export const createItwoProjectResponseContractorsItemTradesItemMax = 120;
+
 
 
 export const CreateItwoProjectResponse = zod.object({
@@ -184,7 +298,12 @@ export const CreateItwoProjectResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(createItwoProjectResponseScheduleRevisionMin).max(createItwoProjectResponseScheduleRevisionMax).regex(createItwoProjectResponseScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(createItwoProjectResponseScheduleRevisionMin).max(createItwoProjectResponseScheduleRevisionMax).regex(createItwoProjectResponseScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(createItwoProjectResponseContractorsItemIdMax),
+  "name": zod.string().min(1).max(createItwoProjectResponseContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(createItwoProjectResponseContractorsItemTradesItemMax))
+}))
 })
 
 
@@ -200,6 +319,12 @@ export const getProjectPlanResponseProjectScheduleRevisionMax = 64;
 
 
 export const getProjectPlanResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const getProjectPlanResponseProjectContractorsItemIdMax = 80;
+
+export const getProjectPlanResponseProjectContractorsItemNameMax = 160;
+
+export const getProjectPlanResponseProjectContractorsItemTradesItemMax = 120;
+
 export const getProjectPlanResponseTasksItemDescriptionMax = 2000;
 
 export const getProjectPlanResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -245,7 +370,12 @@ export const GetProjectPlanResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(getProjectPlanResponseProjectScheduleRevisionMin).max(getProjectPlanResponseProjectScheduleRevisionMax).regex(getProjectPlanResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(getProjectPlanResponseProjectScheduleRevisionMin).max(getProjectPlanResponseProjectScheduleRevisionMax).regex(getProjectPlanResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -446,6 +576,12 @@ export const importProjectXmlResponseProjectScheduleRevisionMax = 64;
 
 
 export const importProjectXmlResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectXmlResponseProjectContractorsItemIdMax = 80;
+
+export const importProjectXmlResponseProjectContractorsItemNameMax = 160;
+
+export const importProjectXmlResponseProjectContractorsItemTradesItemMax = 120;
+
 export const importProjectXmlResponseTasksItemDescriptionMax = 2000;
 
 export const importProjectXmlResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -491,7 +627,12 @@ export const ImportProjectXmlResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(importProjectXmlResponseProjectScheduleRevisionMin).max(importProjectXmlResponseProjectScheduleRevisionMax).regex(importProjectXmlResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(importProjectXmlResponseProjectScheduleRevisionMin).max(importProjectXmlResponseProjectScheduleRevisionMax).regex(importProjectXmlResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -672,6 +813,12 @@ export const importProjectGaebX83ResponseProjectScheduleRevisionMax = 64;
 
 
 export const importProjectGaebX83ResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectGaebX83ResponseProjectContractorsItemIdMax = 80;
+
+export const importProjectGaebX83ResponseProjectContractorsItemNameMax = 160;
+
+export const importProjectGaebX83ResponseProjectContractorsItemTradesItemMax = 120;
+
 export const importProjectGaebX83ResponseTasksItemDescriptionMax = 2000;
 
 export const importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -717,7 +864,12 @@ export const ImportProjectGaebX83Response = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(importProjectGaebX83ResponseProjectScheduleRevisionMin).max(importProjectGaebX83ResponseProjectScheduleRevisionMax).regex(importProjectGaebX83ResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(importProjectGaebX83ResponseProjectScheduleRevisionMin).max(importProjectGaebX83ResponseProjectScheduleRevisionMax).regex(importProjectGaebX83ResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -888,6 +1040,12 @@ export const importProjectTaskRefinementsResponseProjectScheduleRevisionMax = 64
 
 
 export const importProjectTaskRefinementsResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const importProjectTaskRefinementsResponseProjectContractorsItemIdMax = 80;
+
+export const importProjectTaskRefinementsResponseProjectContractorsItemNameMax = 160;
+
+export const importProjectTaskRefinementsResponseProjectContractorsItemTradesItemMax = 120;
+
 export const importProjectTaskRefinementsResponseTasksItemDescriptionMax = 2000;
 
 export const importProjectTaskRefinementsResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -933,7 +1091,12 @@ export const ImportProjectTaskRefinementsResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(importProjectTaskRefinementsResponseProjectScheduleRevisionMin).max(importProjectTaskRefinementsResponseProjectScheduleRevisionMax).regex(importProjectTaskRefinementsResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(importProjectTaskRefinementsResponseProjectScheduleRevisionMin).max(importProjectTaskRefinementsResponseProjectScheduleRevisionMax).regex(importProjectTaskRefinementsResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -1043,6 +1206,12 @@ export const removeProjectTaskRefinementExampleResponseProjectScheduleRevisionMa
 
 
 export const removeProjectTaskRefinementExampleResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const removeProjectTaskRefinementExampleResponseProjectContractorsItemIdMax = 80;
+
+export const removeProjectTaskRefinementExampleResponseProjectContractorsItemNameMax = 160;
+
+export const removeProjectTaskRefinementExampleResponseProjectContractorsItemTradesItemMax = 120;
+
 export const removeProjectTaskRefinementExampleResponseTasksItemDescriptionMax = 2000;
 
 export const removeProjectTaskRefinementExampleResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1088,7 +1257,12 @@ export const RemoveProjectTaskRefinementExampleResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(removeProjectTaskRefinementExampleResponseProjectScheduleRevisionMin).max(removeProjectTaskRefinementExampleResponseProjectScheduleRevisionMax).regex(removeProjectTaskRefinementExampleResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(removeProjectTaskRefinementExampleResponseProjectScheduleRevisionMin).max(removeProjectTaskRefinementExampleResponseProjectScheduleRevisionMax).regex(removeProjectTaskRefinementExampleResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -1344,6 +1518,12 @@ export const updateProjectTaskResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateProjectTaskResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateProjectTaskResponseProjectContractorsItemIdMax = 80;
+
+export const updateProjectTaskResponseProjectContractorsItemNameMax = 160;
+
+export const updateProjectTaskResponseProjectContractorsItemTradesItemMax = 120;
+
 export const updateProjectTaskResponseTasksItemDescriptionMax = 2000;
 
 export const updateProjectTaskResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1389,7 +1569,12 @@ export const UpdateProjectTaskResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(updateProjectTaskResponseProjectScheduleRevisionMin).max(updateProjectTaskResponseProjectScheduleRevisionMax).regex(updateProjectTaskResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(updateProjectTaskResponseProjectScheduleRevisionMin).max(updateProjectTaskResponseProjectScheduleRevisionMax).regex(updateProjectTaskResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -1530,6 +1715,12 @@ export const updateGaebEntriesResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateGaebEntriesResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateGaebEntriesResponseProjectContractorsItemIdMax = 80;
+
+export const updateGaebEntriesResponseProjectContractorsItemNameMax = 160;
+
+export const updateGaebEntriesResponseProjectContractorsItemTradesItemMax = 120;
+
 export const updateGaebEntriesResponseTasksItemDescriptionMax = 2000;
 
 export const updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1575,7 +1766,12 @@ export const UpdateGaebEntriesResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(updateGaebEntriesResponseProjectScheduleRevisionMin).max(updateGaebEntriesResponseProjectScheduleRevisionMax).regex(updateGaebEntriesResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(updateGaebEntriesResponseProjectScheduleRevisionMin).max(updateGaebEntriesResponseProjectScheduleRevisionMax).regex(updateGaebEntriesResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),
@@ -1699,6 +1895,12 @@ export const updateGaebQuantitySplitsResponseProjectScheduleRevisionMax = 64;
 
 
 export const updateGaebQuantitySplitsResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const updateGaebQuantitySplitsResponseProjectContractorsItemIdMax = 80;
+
+export const updateGaebQuantitySplitsResponseProjectContractorsItemNameMax = 160;
+
+export const updateGaebQuantitySplitsResponseProjectContractorsItemTradesItemMax = 120;
+
 export const updateGaebQuantitySplitsResponseTasksItemDescriptionMax = 2000;
 
 export const updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1744,7 +1946,12 @@ export const UpdateGaebQuantitySplitsResponse = zod.object({
   "sourceFileName": zod.string().nullable(),
   "importedAt": zod.string().datetime({"offset":true}).nullable(),
   "updatedAt": zod.string().datetime({"offset":true}),
-  "scheduleRevision": zod.string().min(updateGaebQuantitySplitsResponseProjectScheduleRevisionMin).max(updateGaebQuantitySplitsResponseProjectScheduleRevisionMax).regex(updateGaebQuantitySplitsResponseProjectScheduleRevisionRegExp)
+  "scheduleRevision": zod.string().min(updateGaebQuantitySplitsResponseProjectScheduleRevisionMin).max(updateGaebQuantitySplitsResponseProjectScheduleRevisionMax).regex(updateGaebQuantitySplitsResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemTradesItemMax))
+}))
 }),
   "tasks": zod.array(zod.object({
   "uid": zod.string(),

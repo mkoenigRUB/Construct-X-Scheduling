@@ -1,0 +1,196 @@
+import { useState } from "react";
+import {
+  getGetProjectPlanQueryKey,
+  getListProjectsQueryKey,
+  type ContractorOption,
+  type Project,
+  type ProjectPlan,
+  useListContractorOptions,
+  useUpdateProjectContractors,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Building2, ChevronDown, Loader2, Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+export function ContractorSection({ project }: { project: Project }) {
+  const [expanded, setExpanded] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const options = useListContractorOptions({
+    query: { enabled: dialogOpen, staleTime: 5 * 60 * 1000 },
+  });
+  const update = useUpdateProjectContractors();
+  const assignedIds = project.contractors.map((contractor) => contractor.id);
+  const openDialog = () => {
+    setSelectedIds(new Set());
+    setError("");
+    setDialogOpen(true);
+  };
+
+  const saveContractors = async (contractorIds: string[]) => {
+    setError("");
+    try {
+      const updatedProject = await update.mutateAsync({
+        projectId: project.id,
+        data: {
+          expectedContractorIds: assignedIds,
+          contractorIds,
+        },
+      });
+      queryClient.setQueryData<ProjectPlan>(
+        getGetProjectPlanQueryKey(project.id),
+        (current) => current ? { ...current, project: updatedProject } : current,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(project.id) }),
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
+      ]);
+      return true;
+    } catch (cause) {
+      const message = typeof cause === "object" && cause !== null && "data" in cause
+        && typeof cause.data === "object" && cause.data !== null && "error" in cause.data
+        && typeof cause.data.error === "string"
+        ? cause.data.error
+        : "Die Auftragnehmer konnten nicht gespeichert werden.";
+      setError(message);
+      await queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(project.id) });
+      return false;
+    }
+  };
+
+  const addSelected = async () => {
+    const nextIds = [...assignedIds, ...selectedIds];
+    if (await saveContractors(nextIds)) {
+      setDialogOpen(false);
+      setSelectedIds(new Set());
+    }
+  };
+
+  const removeContractor = (contractor: ContractorOption) => {
+    void saveContractors(assignedIds.filter((id) => id !== contractor.id));
+  };
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  return (
+    <section className="contractor-section" aria-label="Auftragnehmer" data-testid="section-contractors">
+      <div className="contractor-section-header">
+        <button
+          type="button"
+          className="contractor-section-toggle"
+          aria-expanded={expanded}
+          aria-controls="contractor-section-content"
+          onClick={() => setExpanded((value) => !value)}
+          data-testid="button-toggle-contractors"
+        >
+          <ChevronDown size={17} className={expanded ? "" : "is-collapsed"} />
+          <Building2 size={18} />
+          <span>Auftragnehmer</span>
+        </button>
+        <Button type="button" onClick={openDialog} data-testid="button-add-contractor">
+          <Plus size={16} /> Unternehmen hinzufügen
+        </Button>
+      </div>
+
+      <div id="contractor-section-content" className="contractor-section-content" hidden={!expanded}>
+          {expanded && <>
+          {project.contractors.length ? (
+            <div className="contractor-card-grid">
+              {project.contractors.map((contractor) => (
+                <article className="contractor-card" key={contractor.id} data-testid={`contractor-card-${contractor.id}`}>
+                  <div className="contractor-card-icon"><Building2 size={17} /></div>
+                  <div className="contractor-card-copy">
+                    <h3>{contractor.name}</h3>
+                    <p>{contractor.trades.join(" · ")}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="contractor-remove"
+                    aria-label={`${contractor.name} aus dem Projekt entfernen`}
+                    title="Aus Projekt entfernen"
+                    disabled={update.isPending}
+                    onClick={() => removeContractor(contractor)}
+                    data-testid={`button-remove-contractor-${contractor.id}`}
+                  >
+                    <X size={15} />
+                  </button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="contractor-empty">Noch keine Auftragnehmer zugeordnet.</p>
+          )}
+          {error && <p className="contractor-error" role="alert">{error}</p>}
+          </>}
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="contractor-dialog" data-testid="dialog-add-contractors">
+          <DialogHeader>
+            <div className="dialog-kicker">PROJEKTTEAM</div>
+            <DialogTitle>Unternehmen hinzufügen</DialogTitle>
+            <DialogDescription>Wählen Sie passende Beispielunternehmen für die Leistungen dieses Projekts aus.</DialogDescription>
+          </DialogHeader>
+          <div className="contractor-option-list">
+            {options.isLoading ? (
+              <div className="contractor-options-status"><Loader2 size={17} className="spin" /> Unternehmen werden geladen …</div>
+            ) : options.isError ? (
+              <div className="contractor-options-status is-error">Die Unternehmen konnten nicht geladen werden.</div>
+            ) : options.data?.map((contractor) => {
+              const alreadyAssigned = assignedIds.includes(contractor.id);
+              const checked = alreadyAssigned || selectedIds.has(contractor.id);
+              return (
+                <label className={`contractor-option${alreadyAssigned ? " is-assigned" : ""}`} key={contractor.id}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={alreadyAssigned || update.isPending}
+                    onChange={() => toggleSelected(contractor.id)}
+                    data-testid={`checkbox-contractor-${contractor.id}`}
+                  />
+                  <span className="contractor-option-copy">
+                    <b>{contractor.name}</b>
+                    <small>{contractor.trades.join(" · ")}</small>
+                  </span>
+                  {alreadyAssigned && <small className="contractor-assigned-label">Bereits zugeordnet</small>}
+                </label>
+              );
+            })}
+          </div>
+          <p className="contractor-sample-note">Die angezeigten Unternehmen sind Beispieldaten.</p>
+          {error && <p className="contractor-error" role="alert">{error}</p>}
+          <DialogFooter className="dialog-actions">
+            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} data-testid="button-cancel-add-contractors">
+              Abbrechen
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void addSelected()}
+              disabled={selectedIds.size === 0 || update.isPending || options.isLoading || options.isError}
+              data-testid="button-confirm-add-contractors"
+            >
+              {update.isPending ? "Wird gespeichert …" : `Auswahl hinzufügen${selectedIds.size ? ` (${selectedIds.size})` : ""}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}

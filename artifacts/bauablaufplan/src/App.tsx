@@ -18,6 +18,7 @@ import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } fr
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ConstructXExportDialog } from '@/components/construct-x-export-dialog';
 import { ConstructXRefinementRequestDialog } from '@/components/construct-x-refinement-request-dialog';
+import { ContractorSection } from '@/components/contractor-section';
 import { GaebImportPanel } from '@/components/gaeb-import-panel';
 import { GaebStructureCard } from '@/components/gaeb-structure-card';
 import { TaskRefinementImportDialog } from '@/components/task-refinement-import-dialog';
@@ -418,16 +419,6 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
     ganttAxisGeometry.width,
     GANTT_ROW_HEIGHT,
   );
-  const sortedTaskByUid = new Map(sorted.map(task => [task.uid, task]));
-  const dependencyDetails = sorted.flatMap(successor => successor.predecessorUids.flatMap(predecessorUid => {
-    const predecessor = sortedTaskByUid.get(predecessorUid);
-    if (!predecessor) return [];
-    return [{
-      key: `${predecessorUid}-${successor.uid}`,
-      description: getDependencyPresentation(successor, predecessorUid, predecessor).description,
-      successor,
-    }];
-  }));
   const openTask = (task: ScheduleTask) => {
     setSelectedUid(task.uid);
     onEditTask(task);
@@ -466,7 +457,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
            return <path key={edge.key} d={`M ${edge.x1} ${edge.y1} H ${elbowX} V ${edge.y2} H ${edge.x2}`} markerEnd="url(#gantt-dependency-arrow)" data-dependency={edge.key}/>;
          })}
        </svg>}
-        {showDependencies && dependencyEdges.map(edge => <button
+         {showDependencies && dependencyEdges.filter(edge => edge.label).map(edge => <button
           key={`gantt-label-${edge.key}`}
           type="button"
           className="dependency-label gantt-dependency-label"
@@ -508,14 +499,6 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={onToggleExportTask}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
       <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
-      {dependencyDetails.length > 0 && <details className="dependency-details" data-testid="dependency-details">
-        <summary>Abhängigkeiten im Detail anzeigen ({dependencyDetails.length})</summary>
-        <ul>
-          {dependencyDetails.map(({ key, description, successor }) => <li key={key}>
-            <button type="button" onClick={() => openTask(successor)} title={description} aria-label={description} data-testid={`dependency-detail-${key}`}>{description}</button>
-          </li>)}
-        </ul>
-      </details>}
   </div>;
 }
 
@@ -1418,6 +1401,7 @@ function ProjectDetail() {
       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
       <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
     </>}
+    <ContractorSection project={project}/>
     <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;

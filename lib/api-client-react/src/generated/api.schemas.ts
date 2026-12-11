@@ -25,6 +25,24 @@ export const ProjectSourceSystem = {
   'rib-itwo-40': 'rib-itwo-4.0',
 } as const;
 
+export interface ContractorOption {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /**
+     * @items.minLength 1
+     * @items.maxLength 120
+     */
+  trades: string[];
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -50,6 +68,22 @@ export interface Project {
      * @pattern ^[a-f0-9]{64}$
      */
   scheduleRevision: string;
+  contractors: ContractorOption[];
+}
+
+export interface ProjectContractorsUpdate {
+  /**
+     * @maxItems 10
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  expectedContractorIds: string[];
+  /**
+     * @maxItems 10
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  contractorIds: string[];
 }
 
 export interface ItwoProjectOption {

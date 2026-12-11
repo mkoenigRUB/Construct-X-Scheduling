@@ -67,6 +67,23 @@ export function getDependencyPresentation(
   };
 }
 
+function getGanttDependencyPresentation(
+  successor: ScheduleTask,
+  predecessorUid: string,
+  predecessor: ScheduleTask,
+): { label: string; description: string } {
+  const relationship = successor.predecessorRelationships?.find(
+    (item) => item.predecessorUid === predecessorUid,
+  );
+  const lag = formatDependencyLag(relationship?.lag);
+  const predecessorName = `${predecessor.outlineNumber || predecessor.id} ${predecessor.name}`;
+  const successorName = `${successor.outlineNumber || successor.id} ${successor.name}`;
+  return {
+    label: lag ?? "",
+    description: `Abhängigkeit von ${predecessorName} zu ${successorName}${lag ? `, Zeitabstand ${lag}` : ""}.`,
+  };
+}
+
 export function getVisibleGanttTasks(
   tasks: ScheduleTask[],
   collapsedSummaryUids: Set<string>,
@@ -119,7 +136,7 @@ export function getGanttDependencyEdges(
         y1: predecessorIndex * rowHeight + rowHeight / 2,
         x2: successorPosition.left * axisWidth / 100,
         y2: successorIndex * rowHeight + rowHeight / 2,
-        ...getDependencyPresentation(successor, predecessorUid, predecessor),
+        ...getGanttDependencyPresentation(successor, predecessorUid, predecessor),
       }];
     }),
   );

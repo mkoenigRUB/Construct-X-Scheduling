@@ -43,6 +43,10 @@ import {
   RemoveProjectTaskRefinementExampleBody,
   RemoveProjectTaskRefinementExampleParams,
   RemoveProjectTaskRefinementExampleResponse,
+  ListContractorOptionsResponse,
+  UpdateProjectContractorsBody,
+  UpdateProjectContractorsParams,
+  UpdateProjectContractorsResponse,
 } from "@workspace/api-zod";
 import {
   db,
@@ -69,6 +73,7 @@ import {
   parseTaskRefinement,
   removeExampleTaskRefinements,
 } from "../lib/construct-x-task-refinement";
+import { contractorCatalog, resolveContractors } from "../lib/contractor-catalog";
 
 const router: IRouter = Router();
 const itwoProjectNames = [
@@ -129,6 +134,7 @@ function projectResponse(project: typeof projectsTable.$inferSelect) {
     importedAt: project.importedAt?.toISOString() ?? null,
     updatedAt: project.updatedAt.toISOString(),
     scheduleRevision: getScheduleRevision(project),
+    contractors: project.contractors ?? [],
   };
 }
 
@@ -388,6 +394,71 @@ router.get("/projects/itwo-connection/options", async (_req, res): Promise<void>
 
   res.json(ListItwoProjectOptionsResponse.parse(generateItwoProjectOptions(template)));
 });
+
+router.get("/projects/contractor-options", (_req, res): void => {
+  res.json(ListContractorOptionsResponse.parse(contractorCatalog));
+});
+
+router.put(
+  "/projects/:projectId/contractors",
+  async (req, res): Promise<void> => {
+    const params = UpdateProjectContractorsParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateProjectContractorsBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+
+    const currentContractors = project.contractors ?? [];
+    const currentIds = currentContractors.map((contractor) => contractor.id);
+    if (
+      JSON.stringify(currentIds) !==
+      JSON.stringify(body.data.expectedContractorIds)
+    ) {
+      res.status(409).json({
+        error: "Die Auftragnehmer wurden inzwischen geändert. Laden Sie die Projektansicht neu.",
+      });
+      return;
+    }
+    const contractors = resolveContractors(body.data.contractorIds);
+    if (!contractors) {
+      res.status(400).json({
+        error: "Die Auswahl enthält ein unbekanntes Unternehmen.",
+      });
+      return;
+    }
+
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ contractors })
+      .where(
+        and(
+          eq(projectsTable.id, params.data.projectId),
+          eq(projectsTable.contractors, currentContractors),
+        ),
+      )
+      .returning();
+    if (!updatedProject) {
+      res.status(409).json({
+        error: "Die Auftragnehmer wurden inzwischen geändert. Laden Sie die Projektansicht neu.",
+      });
+      return;
+    }
+
+    res.json(
+      UpdateProjectContractorsResponse.parse(projectResponse(updatedProject)),
+    );
+  },
+);
 
 router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
   const parsed = CreateItwoProjectBody.safeParse(req.body);

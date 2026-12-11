@@ -60,6 +60,7 @@ function projectRow(tasks: StoredScheduleTask[]) {
     tasks,
     wbsNodes: [],
     lbsNodes: [],
+    contractors: [],
     gaebDocument: null,
     gaebSourceFileName: null,
     gaebImportedAt: null,
@@ -200,6 +201,110 @@ test("project API reload and MS Project reimport preserve task IRIs used by refi
     .map((entity: { id: string }) => entity.id);
   assert.ok(exportedTaskIris.includes(legacyIri), "Construct-X export must use the saved legacy IRI");
   assert.ok(exportedTaskIris.includes(officialIri), "Construct-X export must use the official task IRI");
+});
+
+test("contractor options and project assignments persist through the project API", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { db } = await import("@workspace/db");
+  const { default: projectsRouter } = await import("./projects.ts");
+
+  let savedProject = projectRow([]) as ReturnType<typeof projectRow> & {
+    contractors: Array<{ id: string; name: string; trades: string[] }>;
+  };
+  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
+  const previousSelect = mutableDb.select;
+  const previousUpdate = mutableDb.update;
+  mutableDb.select = () => ({
+    from: () => ({
+      where: async () => [structuredClone(savedProject)],
+    }),
+  });
+  mutableDb.update = () => ({
+    set: (values: Record<string, unknown>) => ({
+      where: () => ({
+        returning: async () => {
+          savedProject = {
+            ...savedProject,
+            ...values,
+            updatedAt: new Date(),
+          } as typeof savedProject;
+          return [structuredClone(savedProject)];
+        },
+      }),
+    }),
+  });
+  t.after(() => {
+    mutableDb.select = previousSelect;
+    mutableDb.update = previousUpdate;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use("/api", projectsRouter);
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const optionsResponse = await fetch(`${baseUrl}/projects/contractor-options`);
+  assert.equal(optionsResponse.status, 200);
+  const options = await optionsResponse.json() as Array<{ id: string; name: string; trades: string[] }>;
+  assert.equal(options.length, 10);
+  assert.ok(options.some((option) => option.trades.some((trade) => trade.includes("Doppelboden"))));
+
+  const updateResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      expectedContractorIds: [],
+      contractorIds: ["ruhr-tga", "doppelboden-ruhr"],
+    }),
+  });
+  assert.equal(updateResponse.status, 200);
+  const updatedProject = await updateResponse.json() as {
+    contractors: Array<{ id: string; name: string; trades: string[] }>;
+  };
+  assert.deepEqual(
+    updatedProject.contractors.map((contractor) => contractor.id),
+    ["ruhr-tga", "doppelboden-ruhr"],
+  );
+  assert.equal(savedProject.contractors.length, 2);
+
+  const staleResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      expectedContractorIds: [],
+      contractorIds: ["west-elektro"],
+    }),
+  });
+  assert.equal(staleResponse.status, 409);
+
+  const invalidResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      expectedContractorIds: ["ruhr-tga", "doppelboden-ruhr"],
+      contractorIds: ["not-in-catalog"],
+    }),
+  });
+  assert.equal(invalidResponse.status, 400);
+
+  const removeResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      expectedContractorIds: ["ruhr-tga", "doppelboden-ruhr"],
+      contractorIds: ["doppelboden-ruhr"],
+    }),
+  });
+  assert.equal(removeResponse.status, 200);
+  const removedProject = await removeResponse.json() as {
+    contractors: Array<{ id: string }>;
+  };
+  assert.deepEqual(removedProject.contractors.map(({ id }) => id), ["doppelboden-ruhr"]);
 });
 
 test("iTWO connection creates an independent Campuslabor project with its schedule and GAEB data", async (t) => {

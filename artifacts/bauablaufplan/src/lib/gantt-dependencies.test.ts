@@ -61,8 +61,8 @@ test("Abhängigkeitspfeil läuft vom Vorgängerende zum Nachfolgerbeginn", () =>
     y1: 55.5,
     x2: 480,
     y2: 92.5,
-    label: "Typ offen",
-    description: "Abhängigkeit von a a zu b b: Beziehungstyp nicht festgelegt.",
+    label: "",
+    description: "Abhängigkeit von a a zu b b.",
   });
 });
 
@@ -106,7 +106,7 @@ test("Abhängigkeitspfeile skalieren mit der sichtbaren Zeitachsenbreite", () =>
   assert.equal(narrow.y2, wide.y2);
 });
 
-test("Beziehungsdetails zeigen Typ und lesbaren Zeitabstand", () => {
+test("Gantt-Beziehungen zeigen nur den lesbaren Zeitabstand", () => {
   const predecessor = makeTask("a", 1, { name: "Rohbau" });
   const successor = makeTask("b", 1, {
     name: "Dach",
@@ -131,10 +131,10 @@ test("Beziehungsdetails zeigen Typ und lesbaren Zeitabstand", () => {
     800,
     37,
   )[0];
-  assert.equal(edge.label, "EA · +2 Tage");
+  assert.equal(edge.label, "+2 Tage");
   assert.equal(
     edge.description,
-    "Abhängigkeit von a Rohbau zu b Dach: Ende-Anfang (EA), Zeitabstand +2 Tage.",
+    "Abhängigkeit von a Rohbau zu b Dach, Zeitabstand +2 Tage.",
   );
   assert.equal(formatDependencyLag("-PT8H"), "−8 Std.");
   assert.equal(formatDependencyLag(null), null);

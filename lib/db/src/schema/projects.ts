@@ -63,6 +63,12 @@ export type BreakdownNode = {
   parentId: string | null;
 };
 
+export type ProjectContractor = {
+  id: string;
+  name: string;
+  trades: string[];
+};
+
 export type StoredGaebEntry = {
   id: string;
   parentId: string | null;
@@ -133,6 +139,7 @@ export const projectsTable = pgTable("construction_projects", {
   tasks: jsonb("tasks").$type<StoredScheduleTask[]>().notNull().default([]),
   wbsNodes: jsonb("wbs_nodes").$type<BreakdownNode[]>().notNull().default([]),
   lbsNodes: jsonb("lbs_nodes").$type<BreakdownNode[]>().notNull().default([]),
+  contractors: jsonb("contractors").$type<ProjectContractor[]>().notNull().default([]),
   gaebDocument: jsonb("gaeb_document").$type<StoredGaebDocument | null>(),
   gaebSourceFileName: text("gaeb_source_file_name"),
   gaebImportedAt: timestamp("gaeb_imported_at", { withTimezone: true }),
