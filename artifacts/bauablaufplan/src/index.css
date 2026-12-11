@@ -483,9 +483,9 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-entry-primary { display: grid; grid-template-columns: 19px max-content minmax(0,1fr); gap: 4px; min-width: 0; align-items: center; }
 .gaeb-entry-line > .gaeb-quantity { grid-column: 2; }
 .gaeb-entry-line > .gaeb-entry-actions { grid-column: 3; }
-.gaeb-ordinal { padding-top: 3px; color: #678295; font-family: var(--app-font-mono); font-size: 8px; overflow-wrap: anywhere; }
-.gaeb-entry-copy { min-width: 0; }
-.gaeb-entry-label { display: flex; align-items: flex-start; gap: 5px; min-width: 0; color: #294f67; font-size: 10px; line-height: 1.45; }
+.gaeb-ordinal { align-self: center; color: #678295; font-family: var(--app-font-mono); font-size: 8px; line-height: 1.2; overflow-wrap: anywhere; }
+.gaeb-entry-copy { min-width: 0; align-self: center; }
+.gaeb-entry-label { display: flex; align-items: center; gap: 5px; min-width: 0; color: #294f67; font-size: 10px; line-height: 1.45; }
 .gaeb-entry-select { width: 100%; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .gaeb-entry-select:hover strong { color: #005184; text-decoration: underline; text-underline-offset: 2px; }
 .gaeb-entry-select.is-selected { border-radius: 3px; background: #edf6fa; color: #003f63; }
@@ -649,13 +649,13 @@ tbody tr:hover { background: #f7fafc; }
 .gantt-collapse-toggle { cursor: pointer; border-radius: 2px; }
 .gantt-collapse-toggle:hover { color: #003560; background: #e9f3f8; }
 .gantt-collapse-toggle:focus-visible, .gantt-task-open:focus-visible, .gantt-track-button:focus-visible { outline: 2px solid #17618a; outline-offset: -2px; }
-.gantt-task-open { min-width: 0; flex: 1; display: flex; align-items: center; gap: 9px; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; overflow: hidden; }
+.gantt-task-open { min-width: 0; height: 100%; align-self: stretch; flex: 1; display: flex; align-items: center; gap: 9px; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; overflow: hidden; }
 .gantt-task-open:hover b { color: #075078; text-decoration: underline; text-underline-offset: 2px; }
 .imported-refinement-badge, .network-imported-badge { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding: 2px 5px; border: 1px solid #d9e4e9; border-radius: 3px; color: #5b7482; background: #f4f8fa; font-size: 7px; font-weight: 650; white-space: nowrap; }
 .network-imported-badge { margin: -2px 0 5px; width: fit-content; font-size: 7px; }
 .network-node.network-imported-refinement { border-style: dashed; }
-.task-caption small { color: #6d8492; font-family: var(--app-font-mono); font-size: 8px; flex: 0 0 25px; }
-.task-caption b { color: #345266; font-weight: 500; font-size: 9px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.task-caption small { align-self: center; color: #6d8492; font-family: var(--app-font-mono); font-size: 8px; line-height: 1.2; flex: 0 0 25px; }
+.task-caption b { align-self: center; color: #345266; font-weight: 500; font-size: 9px; line-height: 1.2; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .summary-row .task-caption b { font-weight: 700; color: #183e59; }
 .gantt-track-button { position: relative; z-index: 3; align-self: stretch; width: 100%; height: 100%; min-height: 37px; display: block; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .gantt-track { position: absolute; inset: 0; display: block; }
@@ -808,7 +808,7 @@ tbody tr:hover { background: #f7fafc; }
 .structure-collapse-spacer { display: block; width: 19px; height: 19px; flex: 0 0 19px; }
 .structure-collapse-toggle:hover { color: #064c74; border-color: #9dbbca; background: #edf6fa; }
 .structure-collapse-toggle:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
-.structure-node-select { min-width: 0; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border: 1px solid transparent; border-radius: 3px; color: #35566a; background: transparent; font-size: 10px; font-weight: 600; text-align: left; cursor: pointer; }
+.structure-node-select { min-width: 0; flex: 1; display: flex; align-items: center; align-self: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border: 1px solid transparent; border-radius: 3px; color: #35566a; background: transparent; font-size: 10px; font-weight: 600; text-align: left; cursor: pointer; }
 .structure-node-select:hover, .structure-node-active .structure-node-select { color: #003560; border-color: #c7dce7; background: #edf6fa; }
 .structure-node-select:focus-visible { outline: 2px solid #17618a; outline-offset: 1px; }
 .structure-node-actions { display: flex; align-items: center; gap: 1px; opacity: .72; }
