@@ -564,6 +564,9 @@ tbody tr:hover { background: #f7fafc; }
 .contractor-card-copy { min-width: 0; }
 .contractor-card-copy h3 { margin: 0; color: #214860; font-size: 11px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .contractor-card-copy p { margin: 3px 0 0; color: #6b808d; font-size: 9px; line-height: 1.4; }
+.contractor-card-copy .contractor-card-bpn { display: flex; align-items: baseline; gap: 5px; color: #607988; }
+.contractor-card-bpn span { font-weight: 700; }
+.contractor-card-bpn code { color: #37596d; font: 500 9px/1.4 var(--app-font-mono); }
 .contractor-remove { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 3px; color: #748996; background: transparent; cursor: pointer; }
 .contractor-remove:hover:not(:disabled) { border-color: #efd6d2; color: #a33f36; background: #fff3f1; }
 .contractor-remove:focus-visible { outline: 2px solid #17618a; outline-offset: 1px; }

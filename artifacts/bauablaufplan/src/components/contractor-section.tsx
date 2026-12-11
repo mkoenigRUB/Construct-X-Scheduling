@@ -119,6 +119,7 @@ export function ContractorSection({ project }: { project: Project }) {
                   <div className="contractor-card-copy">
                     <h3>{contractor.name}</h3>
                     <p>{contractor.trades.join(" · ")}</p>
+                    {contractor.bpn && <p className="contractor-card-bpn"><span>BPN</span> <code>{contractor.bpn}</code></p>}
                   </div>
                   <button
                     type="button"

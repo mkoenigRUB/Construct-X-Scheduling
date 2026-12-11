@@ -208,8 +208,10 @@ test("contractor options and project assignments persist through the project API
   const { db } = await import("@workspace/db");
   const { default: projectsRouter } = await import("./projects.ts");
 
-  let savedProject = projectRow([]) as ReturnType<typeof projectRow> & {
-    contractors: Array<{ id: string; name: string; trades: string[] }>;
+  type TestContractor = { id: string; name: string; trades: string[]; bpn?: string };
+  let savedProject = {
+    ...projectRow([]),
+    contractors: [] as TestContractor[],
   };
   const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
   const previousSelect = mutableDb.select;
@@ -264,13 +266,34 @@ test("contractor options and project assignments persist through the project API
   });
   assert.equal(updateResponse.status, 200);
   const updatedProject = await updateResponse.json() as {
-    contractors: Array<{ id: string; name: string; trades: string[] }>;
+    contractors: Array<{ id: string; name: string; trades: string[]; bpn?: string }>;
   };
   assert.deepEqual(
     updatedProject.contractors.map((contractor) => contractor.id),
     ["ruhr-tga", "doppelboden-ruhr"],
   );
+  const assignedBpns = updatedProject.contractors.map((contractor) => contractor.bpn);
+  assert.ok(assignedBpns.every((bpn) => bpn && /^BPNL[A-Z0-9]{12}$/.test(bpn)));
+  assert.equal(new Set(assignedBpns).size, 2, "each selected contractor should receive a unique BPN");
   assert.equal(savedProject.contractors.length, 2);
+
+  const repeatedUpdateResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      expectedContractorIds: ["ruhr-tga", "doppelboden-ruhr"],
+      contractorIds: ["ruhr-tga", "doppelboden-ruhr"],
+    }),
+  });
+  assert.equal(repeatedUpdateResponse.status, 200);
+  const repeatedUpdate = await repeatedUpdateResponse.json() as {
+    contractors: Array<{ id: string; bpn?: string }>;
+  };
+  assert.deepEqual(
+    repeatedUpdate.contractors.map((contractor) => contractor.bpn),
+    assignedBpns,
+    "saving the same company again must preserve its BPN",
+  );
 
   const staleResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
     method: "PUT",
@@ -302,9 +325,26 @@ test("contractor options and project assignments persist through the project API
   });
   assert.equal(removeResponse.status, 200);
   const removedProject = await removeResponse.json() as {
-    contractors: Array<{ id: string }>;
+    contractors: Array<{ id: string; bpn?: string }>;
   };
   assert.deepEqual(removedProject.contractors.map(({ id }) => id), ["doppelboden-ruhr"]);
+
+  const { bpn: _legacyBpn, ...legacyContractor } = savedProject.contractors[0]!;
+  savedProject = {
+    ...savedProject,
+    contractors: [legacyContractor],
+  } as typeof savedProject;
+  const projectResponse = await fetch(`${baseUrl}/projects/${projectId}`);
+  assert.equal(projectResponse.status, 200);
+  const projectPlan = await projectResponse.json() as {
+    project: { contractors: Array<{ id: string; bpn?: string }> };
+  };
+  assert.match(projectPlan.project.contractors[0]?.bpn ?? "", /^BPNL[A-Z0-9]{12}$/);
+  assert.equal(
+    savedProject.contractors[0]?.bpn,
+    projectPlan.project.contractors[0]?.bpn,
+    "loading a legacy company without a BPN must backfill and persist it",
+  );
 });
 
 test("iTWO connection creates an independent Campuslabor project with its schedule and GAEB data", async (t) => {

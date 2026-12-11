@@ -82,7 +82,12 @@ test("Task editor saves changes and shows them again after a full page reload", 
       importedAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
       scheduleRevision: "1".repeat(64),
-      contractors: [],
+      contractors: [{
+        id: "ruhr-tga",
+        name: "Ruhr TGA Technik GmbH",
+        trades: ["TGA-Rohinstallation", "Leitungs- und Trassenbau"],
+        bpn: "BPNL000000000AAA",
+      }],
     },
     tasks: [
       task("a", "Montage", 1),
@@ -417,6 +422,16 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await waitForBrowser(
       `document.querySelector('[data-testid="saved-gaeb-tree"]') !== null`,
       "the saved GAEB hierarchy",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="contractor-card-ruhr-tga"]')?.textContent.includes("BPNL000000000AAA") || false`),
+      true,
+      "the contractor card should show the saved BPN",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="contractor-card-ruhr-tga"]')?.textContent.toLowerCase().includes("dummy") || false`),
+      false,
+      "the contractor BPN should not be labelled as a dummy",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]') !== null`),

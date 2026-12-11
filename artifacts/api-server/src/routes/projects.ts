@@ -74,6 +74,7 @@ import {
   removeExampleTaskRefinements,
 } from "../lib/construct-x-task-refinement";
 import { contractorCatalog, resolveContractors } from "../lib/contractor-catalog";
+import { ensureUniqueContractorBpns } from "../lib/contractor-bpn";
 
 const router: IRouter = Router();
 const itwoProjectNames = [
@@ -254,6 +255,35 @@ async function findProject(projectId: string) {
   return project ? persistMissingTaskIris(project) : project;
 }
 
+async function ensureProjectContractorBpns(
+  project: typeof projectsTable.$inferSelect,
+  retry = 0,
+): Promise<typeof projectsTable.$inferSelect> {
+  const currentContractors = project.contractors ?? [];
+  const contractors = ensureUniqueContractorBpns(currentContractors);
+  if (JSON.stringify(contractors) === JSON.stringify(currentContractors)) {
+    return project;
+  }
+
+  const [updatedProject] = await db
+    .update(projectsTable)
+    .set({ contractors })
+    .where(
+      and(
+        eq(projectsTable.id, project.id),
+        eq(projectsTable.contractors, currentContractors),
+      ),
+    )
+    .returning();
+  if (updatedProject) return updatedProject;
+
+  if (retry < 1) {
+    const latestProject = await findProject(project.id);
+    if (latestProject) return ensureProjectContractorBpns(latestProject, retry + 1);
+  }
+  return project;
+}
+
 function validateXmlFileName(fileName: string): string | null {
   if (!fileName.toLowerCase().endsWith(".xml")) {
     return "Bitte eine Microsoft-Project-XML-Datei mit der Endung .xml auswählen.";
@@ -429,13 +459,20 @@ router.put(
       });
       return;
     }
-    const contractors = resolveContractors(body.data.contractorIds);
-    if (!contractors) {
+    const resolvedContractors = resolveContractors(body.data.contractorIds);
+    if (!resolvedContractors) {
       res.status(400).json({
         error: "Die Auswahl enthält ein unbekanntes Unternehmen.",
       });
       return;
     }
+    const currentById = new Map(currentContractors.map((contractor) => [contractor.id, contractor]));
+    const contractors = ensureUniqueContractorBpns(
+      resolvedContractors.map((contractor) => ({
+        ...contractor,
+        bpn: currentById.get(contractor.id)?.bpn,
+      })),
+    );
 
     const [updatedProject] = await db
       .update(projectsTable)
@@ -557,7 +594,8 @@ router.get("/projects/:projectId", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetProjectPlanResponse.parse(planResponse(project)));
+  const projectWithContractorBpns = await ensureProjectContractorBpns(project);
+  res.json(GetProjectPlanResponse.parse(planResponse(projectWithContractorBpns)));
 });
 
 router.post(

@@ -31,6 +31,11 @@ export const getDashboardSummaryResponseRecentProjectsItemContractorsItemNameMax
 
 export const getDashboardSummaryResponseRecentProjectsItemContractorsItemTradesItemMax = 120;
 
+export const getDashboardSummaryResponseRecentProjectsItemContractorsItemBpnMin = 16;
+export const getDashboardSummaryResponseRecentProjectsItemContractorsItemBpnMax = 16;
+
+
+export const getDashboardSummaryResponseRecentProjectsItemContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 
 
 export const GetDashboardSummaryResponse = zod.object({
@@ -61,7 +66,8 @@ export const GetDashboardSummaryResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemIdMax),
   "name": zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(getDashboardSummaryResponseRecentProjectsItemContractorsItemBpnMin).max(getDashboardSummaryResponseRecentProjectsItemContractorsItemBpnMax).regex(getDashboardSummaryResponseRecentProjectsItemContractorsItemBpnRegExp).optional()
 }))
 }))
 })
@@ -93,6 +99,11 @@ export const listProjectsResponseContractorsItemNameMax = 160;
 
 export const listProjectsResponseContractorsItemTradesItemMax = 120;
 
+export const listProjectsResponseContractorsItemBpnMin = 16;
+export const listProjectsResponseContractorsItemBpnMax = 16;
+
+
+export const listProjectsResponseContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 
 
 export const ListProjectsResponseItem = zod.object({
@@ -111,7 +122,8 @@ export const ListProjectsResponseItem = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(listProjectsResponseContractorsItemIdMax),
   "name": zod.string().min(1).max(listProjectsResponseContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(listProjectsResponseContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(listProjectsResponseContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(listProjectsResponseContractorsItemBpnMin).max(listProjectsResponseContractorsItemBpnMax).regex(listProjectsResponseContractorsItemBpnRegExp).optional()
 }))
 })
 export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
@@ -146,6 +158,11 @@ export const createProjectResponseContractorsItemNameMax = 160;
 
 export const createProjectResponseContractorsItemTradesItemMax = 120;
 
+export const createProjectResponseContractorsItemBpnMin = 16;
+export const createProjectResponseContractorsItemBpnMax = 16;
+
+
+export const createProjectResponseContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 
 
 export const CreateProjectResponse = zod.object({
@@ -164,7 +181,8 @@ export const CreateProjectResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(createProjectResponseContractorsItemIdMax),
   "name": zod.string().min(1).max(createProjectResponseContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(createProjectResponseContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(createProjectResponseContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(createProjectResponseContractorsItemBpnMin).max(createProjectResponseContractorsItemBpnMax).regex(createProjectResponseContractorsItemBpnRegExp).optional()
 }))
 })
 
@@ -178,12 +196,18 @@ export const listContractorOptionsResponseNameMax = 160;
 
 export const listContractorOptionsResponseTradesItemMax = 120;
 
+export const listContractorOptionsResponseBpnMin = 16;
+export const listContractorOptionsResponseBpnMax = 16;
+
+
+export const listContractorOptionsResponseBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 
 
 export const ListContractorOptionsResponseItem = zod.object({
   "id": zod.string().min(1).max(listContractorOptionsResponseIdMax),
   "name": zod.string().min(1).max(listContractorOptionsResponseNameMax),
-  "trades": zod.array(zod.string().min(1).max(listContractorOptionsResponseTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(listContractorOptionsResponseTradesItemMax)),
+  "bpn": zod.string().min(listContractorOptionsResponseBpnMin).max(listContractorOptionsResponseBpnMax).regex(listContractorOptionsResponseBpnRegExp).optional()
 })
 export const ListContractorOptionsResponse = zod.array(ListContractorOptionsResponseItem)
 
@@ -221,6 +245,11 @@ export const updateProjectContractorsResponseContractorsItemNameMax = 160;
 
 export const updateProjectContractorsResponseContractorsItemTradesItemMax = 120;
 
+export const updateProjectContractorsResponseContractorsItemBpnMin = 16;
+export const updateProjectContractorsResponseContractorsItemBpnMax = 16;
+
+
+export const updateProjectContractorsResponseContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 
 
 export const UpdateProjectContractorsResponse = zod.object({
@@ -239,7 +268,8 @@ export const UpdateProjectContractorsResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(updateProjectContractorsResponseContractorsItemIdMax),
   "name": zod.string().min(1).max(updateProjectContractorsResponseContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(updateProjectContractorsResponseContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(updateProjectContractorsResponseContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(updateProjectContractorsResponseContractorsItemBpnMin).max(updateProjectContractorsResponseContractorsItemBpnMax).regex(updateProjectContractorsResponseContractorsItemBpnRegExp).optional()
 }))
 })
 
@@ -284,6 +314,11 @@ export const createItwoProjectResponseContractorsItemNameMax = 160;
 
 export const createItwoProjectResponseContractorsItemTradesItemMax = 120;
 
+export const createItwoProjectResponseContractorsItemBpnMin = 16;
+export const createItwoProjectResponseContractorsItemBpnMax = 16;
+
+
+export const createItwoProjectResponseContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 
 
 export const CreateItwoProjectResponse = zod.object({
@@ -302,7 +337,8 @@ export const CreateItwoProjectResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(createItwoProjectResponseContractorsItemIdMax),
   "name": zod.string().min(1).max(createItwoProjectResponseContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(createItwoProjectResponseContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(createItwoProjectResponseContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(createItwoProjectResponseContractorsItemBpnMin).max(createItwoProjectResponseContractorsItemBpnMax).regex(createItwoProjectResponseContractorsItemBpnRegExp).optional()
 }))
 })
 
@@ -325,6 +361,11 @@ export const getProjectPlanResponseProjectContractorsItemNameMax = 160;
 
 export const getProjectPlanResponseProjectContractorsItemTradesItemMax = 120;
 
+export const getProjectPlanResponseProjectContractorsItemBpnMin = 16;
+export const getProjectPlanResponseProjectContractorsItemBpnMax = 16;
+
+
+export const getProjectPlanResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const getProjectPlanResponseTasksItemDescriptionMax = 2000;
 
 export const getProjectPlanResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -374,7 +415,8 @@ export const GetProjectPlanResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(getProjectPlanResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(getProjectPlanResponseProjectContractorsItemBpnMin).max(getProjectPlanResponseProjectContractorsItemBpnMax).regex(getProjectPlanResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -582,6 +624,11 @@ export const importProjectXmlResponseProjectContractorsItemNameMax = 160;
 
 export const importProjectXmlResponseProjectContractorsItemTradesItemMax = 120;
 
+export const importProjectXmlResponseProjectContractorsItemBpnMin = 16;
+export const importProjectXmlResponseProjectContractorsItemBpnMax = 16;
+
+
+export const importProjectXmlResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const importProjectXmlResponseTasksItemDescriptionMax = 2000;
 
 export const importProjectXmlResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -631,7 +678,8 @@ export const ImportProjectXmlResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(importProjectXmlResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(importProjectXmlResponseProjectContractorsItemBpnMin).max(importProjectXmlResponseProjectContractorsItemBpnMax).regex(importProjectXmlResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -819,6 +867,11 @@ export const importProjectGaebX83ResponseProjectContractorsItemNameMax = 160;
 
 export const importProjectGaebX83ResponseProjectContractorsItemTradesItemMax = 120;
 
+export const importProjectGaebX83ResponseProjectContractorsItemBpnMin = 16;
+export const importProjectGaebX83ResponseProjectContractorsItemBpnMax = 16;
+
+
+export const importProjectGaebX83ResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const importProjectGaebX83ResponseTasksItemDescriptionMax = 2000;
 
 export const importProjectGaebX83ResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -868,7 +921,8 @@ export const ImportProjectGaebX83Response = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(importProjectGaebX83ResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(importProjectGaebX83ResponseProjectContractorsItemBpnMin).max(importProjectGaebX83ResponseProjectContractorsItemBpnMax).regex(importProjectGaebX83ResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -1046,6 +1100,11 @@ export const importProjectTaskRefinementsResponseProjectContractorsItemNameMax =
 
 export const importProjectTaskRefinementsResponseProjectContractorsItemTradesItemMax = 120;
 
+export const importProjectTaskRefinementsResponseProjectContractorsItemBpnMin = 16;
+export const importProjectTaskRefinementsResponseProjectContractorsItemBpnMax = 16;
+
+
+export const importProjectTaskRefinementsResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const importProjectTaskRefinementsResponseTasksItemDescriptionMax = 2000;
 
 export const importProjectTaskRefinementsResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1095,7 +1154,8 @@ export const ImportProjectTaskRefinementsResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(importProjectTaskRefinementsResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(importProjectTaskRefinementsResponseProjectContractorsItemBpnMin).max(importProjectTaskRefinementsResponseProjectContractorsItemBpnMax).regex(importProjectTaskRefinementsResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -1212,6 +1272,11 @@ export const removeProjectTaskRefinementExampleResponseProjectContractorsItemNam
 
 export const removeProjectTaskRefinementExampleResponseProjectContractorsItemTradesItemMax = 120;
 
+export const removeProjectTaskRefinementExampleResponseProjectContractorsItemBpnMin = 16;
+export const removeProjectTaskRefinementExampleResponseProjectContractorsItemBpnMax = 16;
+
+
+export const removeProjectTaskRefinementExampleResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const removeProjectTaskRefinementExampleResponseTasksItemDescriptionMax = 2000;
 
 export const removeProjectTaskRefinementExampleResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1261,7 +1326,8 @@ export const RemoveProjectTaskRefinementExampleResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(removeProjectTaskRefinementExampleResponseProjectContractorsItemBpnMin).max(removeProjectTaskRefinementExampleResponseProjectContractorsItemBpnMax).regex(removeProjectTaskRefinementExampleResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -1524,6 +1590,11 @@ export const updateProjectTaskResponseProjectContractorsItemNameMax = 160;
 
 export const updateProjectTaskResponseProjectContractorsItemTradesItemMax = 120;
 
+export const updateProjectTaskResponseProjectContractorsItemBpnMin = 16;
+export const updateProjectTaskResponseProjectContractorsItemBpnMax = 16;
+
+
+export const updateProjectTaskResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const updateProjectTaskResponseTasksItemDescriptionMax = 2000;
 
 export const updateProjectTaskResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1573,7 +1644,8 @@ export const UpdateProjectTaskResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(updateProjectTaskResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(updateProjectTaskResponseProjectContractorsItemBpnMin).max(updateProjectTaskResponseProjectContractorsItemBpnMax).regex(updateProjectTaskResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -1721,6 +1793,11 @@ export const updateGaebEntriesResponseProjectContractorsItemNameMax = 160;
 
 export const updateGaebEntriesResponseProjectContractorsItemTradesItemMax = 120;
 
+export const updateGaebEntriesResponseProjectContractorsItemBpnMin = 16;
+export const updateGaebEntriesResponseProjectContractorsItemBpnMax = 16;
+
+
+export const updateGaebEntriesResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const updateGaebEntriesResponseTasksItemDescriptionMax = 2000;
 
 export const updateGaebEntriesResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1770,7 +1847,8 @@ export const UpdateGaebEntriesResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(updateGaebEntriesResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(updateGaebEntriesResponseProjectContractorsItemBpnMin).max(updateGaebEntriesResponseProjectContractorsItemBpnMax).regex(updateGaebEntriesResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({
@@ -1901,6 +1979,11 @@ export const updateGaebQuantitySplitsResponseProjectContractorsItemNameMax = 160
 
 export const updateGaebQuantitySplitsResponseProjectContractorsItemTradesItemMax = 120;
 
+export const updateGaebQuantitySplitsResponseProjectContractorsItemBpnMin = 16;
+export const updateGaebQuantitySplitsResponseProjectContractorsItemBpnMax = 16;
+
+
+export const updateGaebQuantitySplitsResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
 export const updateGaebQuantitySplitsResponseTasksItemDescriptionMax = 2000;
 
 export const updateGaebQuantitySplitsResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
@@ -1950,7 +2033,8 @@ export const UpdateGaebQuantitySplitsResponse = zod.object({
   "contractors": zod.array(zod.object({
   "id": zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemIdMax),
   "name": zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemNameMax),
-  "trades": zod.array(zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemTradesItemMax))
+  "trades": zod.array(zod.string().min(1).max(updateGaebQuantitySplitsResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(updateGaebQuantitySplitsResponseProjectContractorsItemBpnMin).max(updateGaebQuantitySplitsResponseProjectContractorsItemBpnMax).regex(updateGaebQuantitySplitsResponseProjectContractorsItemBpnRegExp).optional()
 }))
 }),
   "tasks": zod.array(zod.object({

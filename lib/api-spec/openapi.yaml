@@ -611,6 +611,11 @@ components:
             type: string
             minLength: 1
             maxLength: 120
+        bpn:
+          type: string
+          minLength: 16
+          maxLength: 16
+          pattern: "^BPNL[A-Z0-9]{12}$"
       required: [id, name, trades]
     ProjectContractorsUpdate:
       type: object

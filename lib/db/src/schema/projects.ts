@@ -67,6 +67,7 @@ export type ProjectContractor = {
   id: string;
   name: string;
   trades: string[];
+  bpn?: string;
 };
 
 export type StoredGaebEntry = {

@@ -41,6 +41,12 @@ export interface ContractorOption {
      * @items.maxLength 120
      */
   trades: string[];
+  /**
+     * @minLength 16
+     * @maxLength 16
+     * @pattern ^BPNL[A-Z0-9]{12}$
+     */
+  bpn?: string;
 }
 
 export interface Project {
