@@ -56,6 +56,7 @@ import {
 } from "@workspace/api-zod";
 import {
   db,
+  projectMembershipsTable,
   projectsTable,
   type BreakdownNode,
   type StoredGaebEntry,
@@ -82,8 +83,49 @@ import {
 } from "../lib/construct-x-task-refinement";
 import { contractorCatalog, resolveContractors } from "../lib/contractor-catalog";
 import { ensureUniqueContractorBpns } from "../lib/contractor-bpn";
+import { findProjectMembership } from "../middlewares/application-auth";
 
 const router: IRouter = Router();
+
+async function listAccessibleProjectIds(userId: string, isGlobalAdmin: boolean): Promise<Set<string> | null> {
+  if (isGlobalAdmin) return null;
+  const memberships = await db
+    .select({ projectId: projectMembershipsTable.projectId })
+    .from(projectMembershipsTable)
+    .where(eq(projectMembershipsTable.userId, userId));
+  return new Set(memberships.map(({ projectId }) => projectId));
+}
+
+router.use("/projects/:projectId", async (req, res, next): Promise<void> => {
+  const projectId = req.params.projectId;
+  if (typeof projectId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
+    next();
+    return;
+  }
+  const user = req.applicationUser;
+  if (!user) {
+    res.status(401).json({ error: "Anmeldung erforderlich." });
+    return;
+  }
+  if (user.isGlobalAdmin) {
+    next();
+    return;
+  }
+
+  const membership = await findProjectMembership(projectId, user.id);
+  if (!membership) {
+    res.status(404).json({ error: "Projekt nicht gefunden." });
+    return;
+  }
+
+  const isPreview = req.method === "POST" && req.path.endsWith("/preview");
+  const canEdit = membership.role === "owner" || membership.role === "editor";
+  if (req.method !== "GET" && !isPreview && !canEdit) {
+    res.status(403).json({ error: "Für diese Änderung benötigen Sie Bearbeitungsrechte." });
+    return;
+  }
+  next();
+});
 const itwoProjectNames = [
   "Campuslabor – Innenausbau Bochum",
   "Campuslabor – Labor- und Forschungsflächen",
@@ -364,12 +406,21 @@ function sendScheduleConflict(res: Response) {
   });
 }
 
-router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+router.get("/dashboard/summary", async (req, res): Promise<void> => {
+  const user = req.applicationUser;
+  if (!user) {
+    res.status(401).json({ error: "Anmeldung erforderlich." });
+    return;
+  }
+  const accessibleIds = await listAccessibleProjectIds(user.id, user.isGlobalAdmin);
   const projectRows = await db
     .select()
     .from(projectsTable)
     .orderBy(desc(projectsTable.updatedAt));
-  const projects = (await Promise.all(projectRows.map(persistMissingTaskIris)))
+  const visibleRows = accessibleIds
+    ? projectRows.filter((project) => accessibleIds.has(project.id))
+    : projectRows;
+  const projects = (await Promise.all(visibleRows.map(persistMissingTaskIris)))
     .filter((project): project is typeof projectRows[number] => project !== undefined);
 
   const milestones = projects
@@ -438,37 +489,56 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   res.json(response);
 });
 
-router.get("/projects", async (_req, res): Promise<void> => {
+router.get("/projects", async (req, res): Promise<void> => {
+  const user = req.applicationUser;
+  if (!user) {
+    res.status(401).json({ error: "Anmeldung erforderlich." });
+    return;
+  }
+  const accessibleIds = await listAccessibleProjectIds(user.id, user.isGlobalAdmin);
   const projectRows = await db
     .select()
     .from(projectsTable)
     .orderBy(desc(projectsTable.updatedAt));
-  const projects = (await Promise.all(projectRows.map(persistMissingTaskIris)))
+  const visibleRows = accessibleIds
+    ? projectRows.filter((project) => accessibleIds.has(project.id))
+    : projectRows;
+  const projects = (await Promise.all(visibleRows.map(persistMissingTaskIris)))
     .filter((project): project is typeof projectRows[number] => project !== undefined);
   res.json(ListProjectsResponse.parse(projects.map(projectResponse)));
 });
 
 router.post("/projects", async (req, res): Promise<void> => {
+  const user = req.applicationUser;
+  if (!user) {
+    res.status(401).json({ error: "Anmeldung erforderlich." });
+    return;
+  }
   const parsed = CreateProjectBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const [project] = await db
-    .insert(projectsTable)
-    .values({
-      name: parsed.data.name.trim(),
-      projectCode: parsed.data.projectCode?.trim() || null,
-      location: parsed.data.location?.trim() || null,
-      tasks: [],
-    })
-    .returning();
+  const project = await db.transaction(async (transaction) => {
+    const [createdProject] = await transaction
+      .insert(projectsTable)
+      .values({
+        name: parsed.data.name.trim(),
+        projectCode: parsed.data.projectCode?.trim() || null,
+        location: parsed.data.location?.trim() || null,
+        tasks: [],
+      })
+      .returning();
+    await transaction.insert(projectMembershipsTable)
+      .values({ projectId: createdProject.id, userId: user.id, role: "owner" });
+    return createdProject;
+  });
 
   res.status(201).json(CreateProjectResponse.parse(projectResponse(project)));
 });
 
-router.get("/projects/itwo-connection/options", async (_req, res): Promise<void> => {
+router.get("/projects/itwo-connection/options", async (req, res): Promise<void> => {
   const [templateRow] = await db
     .select()
     .from(projectsTable)
@@ -478,7 +548,20 @@ router.get("/projects/itwo-connection/options", async (_req, res): Promise<void>
         eq(projectsTable.projectCode, "DEMO-01"),
       ),
     );
-  const template = templateRow ? await persistMissingTaskIris(templateRow) : undefined;
+  if (!templateRow) {
+    res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
+    return;
+  }
+  const user = req.applicationUser;
+  if (!user) {
+    res.status(401).json({ error: "Anmeldung erforderlich." });
+    return;
+  }
+  if (!user.isGlobalAdmin && !await findProjectMembership(templateRow.id, user.id)) {
+    res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
+    return;
+  }
+  const template = await persistMissingTaskIris(templateRow);
   if (!template) {
     res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
     return;
@@ -732,6 +815,11 @@ router.post(
 );
 
 router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
+  const user = req.applicationUser;
+  if (!user) {
+    res.status(401).json({ error: "Anmeldung erforderlich." });
+    return;
+  }
   const parsed = CreateItwoProjectBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -752,7 +840,15 @@ router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
         eq(projectsTable.projectCode, "DEMO-01"),
       ),
     );
-  const template = templateRow ? await persistMissingTaskIris(templateRow) : undefined;
+  if (!templateRow) {
+    res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
+    return;
+  }
+  if (!user.isGlobalAdmin && !await findProjectMembership(templateRow.id, user.id)) {
+    res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
+    return;
+  }
+  const template = await persistMissingTaskIris(templateRow);
   if (!template) {
     res.status(404).json({ error: "Das Musterprojekt Campuslabor wurde nicht gefunden." });
     return;
@@ -791,26 +887,31 @@ router.post("/projects/itwo-connection", async (req, res): Promise<void> => {
     projectName: name,
     projectNumber: projectCode,
   };
-  const [project] = await db
-    .insert(projectsTable)
-    .values({
-      id,
-      name,
-      projectCode,
-      sourceSystem: "rib-itwo-4.0",
-      location: template.location,
-      tasks,
-      wbsNodes: structuredClone(template.wbsNodes ?? []),
-      lbsNodes: structuredClone(template.lbsNodes ?? []),
-      gaebDocument,
-      gaebSourceFileName,
-      gaebImportedAt: importedAt,
-      startDate: template.startDate,
-      finishDate: template.finishDate,
-      sourceFileName: null,
-      importedAt,
-    })
-    .returning();
+  const project = await db.transaction(async (transaction) => {
+    const [createdProject] = await transaction
+      .insert(projectsTable)
+      .values({
+        id,
+        name,
+        projectCode,
+        sourceSystem: "rib-itwo-4.0",
+        location: template.location,
+        tasks,
+        wbsNodes: structuredClone(template.wbsNodes ?? []),
+        lbsNodes: structuredClone(template.lbsNodes ?? []),
+        gaebDocument,
+        gaebSourceFileName,
+        gaebImportedAt: importedAt,
+        startDate: template.startDate,
+        finishDate: template.finishDate,
+        sourceFileName: null,
+        importedAt,
+      })
+      .returning();
+    await transaction.insert(projectMembershipsTable)
+      .values({ projectId: createdProject.id, userId: user.id, role: "owner" });
+    return createdProject;
+  });
 
   res.status(201).json(CreateProjectResponse.parse(projectResponse(project)));
 });

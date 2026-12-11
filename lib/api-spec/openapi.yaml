@@ -16,6 +16,8 @@ tags:
     description: Dashboard summaries
   - name: user-profile
     description: Stored profile data used for Construct-X requests
+  - name: users
+    description: Signed-in users, administrators, and project membership
 paths:
   /healthz:
     get:
@@ -55,6 +57,90 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserProfile"
+  /session:
+    get:
+      operationId: getSessionUser
+      tags: [users]
+      summary: Get the signed-in application user
+      responses:
+        "200":
+          description: Current application user and global role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionUser"
+  /admin/users:
+    get:
+      operationId: listApplicationUsers
+      tags: [users]
+      summary: List registered application users
+      responses:
+        "200":
+          description: Registered users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationUser"
+        "403":
+          description: Global administrator required
+  /admin/project-memberships:
+    get:
+      operationId: listProjectMemberships
+      tags: [users]
+      summary: List project membership assignments
+      responses:
+        "200":
+          description: Project membership assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectMembership"
+        "403":
+          description: Global administrator required
+  /admin/projects/{projectId}/members/{userId}:
+    put:
+      operationId: setProjectMembership
+      tags: [users]
+      summary: Set or remove a project membership
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectMembershipUpdate"
+      responses:
+        "200":
+          description: Membership saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectMembership"
+        "204":
+          description: Membership removed
+        "403":
+          description: Global administrator required
+        "404":
+          description: Project or user not found
+        "409":
+          description: A project must keep at least one project owner
   /projects:
     get:
       operationId: listProjects
@@ -629,6 +715,61 @@ components:
           type: string
           pattern: "^BPN[LS][A-Z0-9]{12}$"
       required: [senderBpn]
+    SessionUser:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        isGlobalAdmin:
+          type: boolean
+      required: [id, email, fullName, isGlobalAdmin]
+    ApplicationUser:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        isGlobalAdmin:
+          type: boolean
+        senderBpn:
+          type: ["string", "null"]
+          pattern: "^BPN[LS][A-Z0-9]{12}$"
+      required: [id, email, fullName, isGlobalAdmin, senderBpn]
+    ProjectMembership:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        userId:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [owner, editor, reader]
+      required: [projectId, projectName, userId, email, fullName, role]
+    ProjectMembershipUpdate:
+      type: object
+      properties:
+        role:
+          type: ["string", "null"]
+          enum: [owner, editor, reader, null]
+      required: [role]
     Project:
       type: object
       properties:

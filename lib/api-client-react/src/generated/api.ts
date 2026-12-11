@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApplicationUser,
   BreakdownStructure,
   BreakdownStructureInput,
   ContractorOption,
@@ -43,8 +44,11 @@ import type {
   Project,
   ProjectContractorsUpdate,
   ProjectInput,
+  ProjectMembership,
+  ProjectMembershipUpdate,
   ProjectPlan,
   ScheduleTaskUpdate,
+  SessionUser,
   TaskRefinementImportInput,
   TaskRefinementInput,
   TaskRefinementPreview,
@@ -384,6 +388,400 @@ export function useGetUserProfile<TData = Awaited<ReturnType<typeof getUserProfi
 
 
 
+
+export const getGetSessionUserUrl = () => {
+
+
+
+
+  return `/api/session`
+}
+
+/**
+ * @summary Get the signed-in application user
+ */
+export const getSessionUser = async ( options?: Parameters<typeof customFetch>[1]): Promise<SessionUser> => {
+
+  return customFetch<SessionUser>(getGetSessionUserUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSessionUserQueryKey = () => {
+    return [
+    `/api/session`
+    ] as const;
+    }
+
+
+export const getGetSessionUserQueryOptions = <TData = Awaited<ReturnType<typeof getSessionUser>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSessionUserQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSessionUser>>> = ({ signal }) => getSessionUser({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSessionUser>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSessionUserQueryResult = NonNullable<Awaited<ReturnType<typeof getSessionUser>>>
+export type GetSessionUserQueryError = ErrorType<unknown>
+
+
+export function useGetSessionUser<TData = Awaited<ReturnType<typeof getSessionUser>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionUser>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSessionUser>>,
+          TError,
+          Awaited<ReturnType<typeof getSessionUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSessionUser<TData = Awaited<ReturnType<typeof getSessionUser>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionUser>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSessionUser>>,
+          TError,
+          Awaited<ReturnType<typeof getSessionUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSessionUser<TData = Awaited<ReturnType<typeof getSessionUser>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the signed-in application user
+ */
+
+export function useGetSessionUser<TData = Awaited<ReturnType<typeof getSessionUser>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSessionUserQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListApplicationUsersUrl = () => {
+
+
+
+
+  return `/api/admin/users`
+}
+
+/**
+ * @summary List registered application users
+ */
+export const listApplicationUsers = async ( options?: Parameters<typeof customFetch>[1]): Promise<ApplicationUser[]> => {
+
+  return customFetch<ApplicationUser[]>(getListApplicationUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListApplicationUsersQueryKey = () => {
+    return [
+    `/api/admin/users`
+    ] as const;
+    }
+
+
+export const getListApplicationUsersQueryOptions = <TData = Awaited<ReturnType<typeof listApplicationUsers>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListApplicationUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listApplicationUsers>>> = ({ signal }) => listApplicationUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApplicationUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListApplicationUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listApplicationUsers>>>
+export type ListApplicationUsersQueryError = ErrorType<void>
+
+
+export function useListApplicationUsers<TData = Awaited<ReturnType<typeof listApplicationUsers>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationUsers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplicationUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listApplicationUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListApplicationUsers<TData = Awaited<ReturnType<typeof listApplicationUsers>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationUsers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplicationUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listApplicationUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListApplicationUsers<TData = Awaited<ReturnType<typeof listApplicationUsers>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List registered application users
+ */
+
+export function useListApplicationUsers<TData = Awaited<ReturnType<typeof listApplicationUsers>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListApplicationUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListProjectMembershipsUrl = () => {
+
+
+
+
+  return `/api/admin/project-memberships`
+}
+
+/**
+ * @summary List project membership assignments
+ */
+export const listProjectMemberships = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProjectMembership[]> => {
+
+  return customFetch<ProjectMembership[]>(getListProjectMembershipsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProjectMembershipsQueryKey = () => {
+    return [
+    `/api/admin/project-memberships`
+    ] as const;
+    }
+
+
+export const getListProjectMembershipsQueryOptions = <TData = Awaited<ReturnType<typeof listProjectMemberships>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectMemberships>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProjectMembershipsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjectMemberships>>> = ({ signal }) => listProjectMemberships({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProjectMemberships>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProjectMembershipsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjectMemberships>>>
+export type ListProjectMembershipsQueryError = ErrorType<void>
+
+
+export function useListProjectMemberships<TData = Awaited<ReturnType<typeof listProjectMemberships>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectMemberships>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjectMemberships>>,
+          TError,
+          Awaited<ReturnType<typeof listProjectMemberships>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListProjectMemberships<TData = Awaited<ReturnType<typeof listProjectMemberships>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectMemberships>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjectMemberships>>,
+          TError,
+          Awaited<ReturnType<typeof listProjectMemberships>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListProjectMemberships<TData = Awaited<ReturnType<typeof listProjectMemberships>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectMemberships>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List project membership assignments
+ */
+
+export function useListProjectMemberships<TData = Awaited<ReturnType<typeof listProjectMemberships>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectMemberships>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProjectMembershipsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetProjectMembershipUrl = (projectId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/admin/projects/${projectId}/members/${userId}`
+}
+
+/**
+ * @summary Set or remove a project membership
+ */
+export const setProjectMembership = async (projectId: string,
+    userId: string,
+    projectMembershipUpdate: ProjectMembershipUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ProjectMembership | void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectMembership | void>(getSetProjectMembershipUrl(projectId,userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(projectMembershipUpdate)
+  }
+);}
+
+
+
+
+
+export const getSetProjectMembershipMutationKey = () => ['setProjectMembership'] as const;
+
+export const getSetProjectMembershipMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setProjectMembership>>, TError,SetProjectMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setProjectMembership>>, TError,SetProjectMembershipMutationVariables, TContext> => {
+
+const mutationKey = getSetProjectMembershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setProjectMembership>>, SetProjectMembershipMutationVariables> = (props) => {
+          const {projectId,userId,data} = props ?? {};
+
+          return  setProjectMembership(projectId,userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetProjectMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof setProjectMembership>>>
+    export type SetProjectMembershipMutationBody = BodyType<ProjectMembershipUpdate>
+    export type SetProjectMembershipMutationError = ErrorType<void>
+    export type SetProjectMembershipMutationVariables = {projectId: string;userId: string;data: BodyType<ProjectMembershipUpdate>}
+
+    /**
+ * @summary Set or remove a project membership
+ */
+export const useSetProjectMembership = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setProjectMembership>>, TError,SetProjectMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setProjectMembership>>,
+        TError,
+        SetProjectMembershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetProjectMembershipMutationOptions(options), queryClient);
+    }
 
 export const getListProjectsUrl = () => {
 

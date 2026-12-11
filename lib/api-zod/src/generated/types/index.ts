@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './applicationUser';
 export * from './breakdownAssignments';
 export * from './breakdownNode';
 export * from './breakdownStructure';
@@ -39,6 +40,10 @@ export * from './itwoProjectSelection';
 export * from './project';
 export * from './projectContractorsUpdate';
 export * from './projectInput';
+export * from './projectMembership';
+export * from './projectMembershipRole';
+export * from './projectMembershipUpdate';
+export * from './projectMembershipUpdateRole';
 export * from './projectPlan';
 export * from './projectSourceSystem';
 export * from './schedulePrecedenceRelationship';
@@ -48,6 +53,7 @@ export * from './scheduleTaskActivityStatus';
 export * from './scheduleTaskCoordinationStatus';
 export * from './scheduleTaskUpdate';
 export * from './scheduleTaskUpdateActivityStatus';
+export * from './sessionUser';
 export * from './taskRefinementActivityPreview';
 export * from './taskRefinementActivityPreviewActivityStatus';
 export * from './taskRefinementImportInput';

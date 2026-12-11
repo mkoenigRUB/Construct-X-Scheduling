@@ -31,7 +31,7 @@ export default defineConfig({
   base: basePath,
   plugins: [
     react(),
-    tailwindcss(),
+    tailwindcss({ optimize: false }),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
@@ -50,6 +50,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
+      ...(process.env.NODE_ENV === 'test'
+        ? {
+            '@clerk/react/internal': path.resolve(import.meta.dirname, 'src/lib/test-clerk.tsx'),
+            '@clerk/react': path.resolve(import.meta.dirname, 'src/lib/test-clerk.tsx'),
+          }
+        : {}),
       '@assets': path.resolve(
         import.meta.dirname,
         '..',

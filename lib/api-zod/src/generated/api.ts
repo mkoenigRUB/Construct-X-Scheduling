@@ -99,6 +99,73 @@ export const GetUserProfileResponse = zod.object({
 
 
 /**
+ * @summary Get the signed-in application user
+ */
+export const GetSessionUserResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string().email(),
+  "fullName": zod.string(),
+  "isGlobalAdmin": zod.boolean()
+})
+
+
+/**
+ * @summary List registered application users
+ */
+export const listApplicationUsersResponseSenderBpnRegExp = new RegExp('^BPN[LS][A-Z0-9]{12}$');
+
+
+export const ListApplicationUsersResponseItem = zod.object({
+  "id": zod.string(),
+  "email": zod.string().email(),
+  "fullName": zod.string(),
+  "isGlobalAdmin": zod.boolean(),
+  "senderBpn": zod.string().regex(listApplicationUsersResponseSenderBpnRegExp).nullable()
+})
+export const ListApplicationUsersResponse = zod.array(ListApplicationUsersResponseItem)
+
+
+/**
+ * @summary List project membership assignments
+ */
+export const ListProjectMembershipsResponseItem = zod.object({
+  "projectId": zod.string().uuid(),
+  "projectName": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string().email(),
+  "fullName": zod.string(),
+  "role": zod.enum(['owner', 'editor', 'reader'])
+})
+export const ListProjectMembershipsResponse = zod.array(ListProjectMembershipsResponseItem)
+
+
+/**
+ * @summary Set or remove a project membership
+ */
+export const setProjectMembershipPathUserIdMax = 255;
+
+
+
+export const SetProjectMembershipParams = zod.object({
+  "projectId": zod.coerce.string().uuid(),
+  "userId": zod.coerce.string().min(1).max(setProjectMembershipPathUserIdMax)
+})
+
+export const SetProjectMembershipBody = zod.object({
+  "role": zod.union([zod.literal('owner'),zod.literal('editor'),zod.literal('reader'),zod.literal(null)]).nullable()
+})
+
+export const SetProjectMembershipResponse = zod.object({
+  "projectId": zod.string().uuid(),
+  "projectName": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string().email(),
+  "fullName": zod.string(),
+  "role": zod.enum(['owner', 'editor', 'reader'])
+})
+
+
+/**
  * @summary List construction projects
  */
 export const listProjectsResponseScheduleRevisionMin = 64;

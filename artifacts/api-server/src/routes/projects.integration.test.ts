@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import express from "express";
 import test from "node:test";
-import type { StoredScheduleTask } from "@workspace/db";
+import type { ApplicationUserBpn, StoredScheduleTask } from "@workspace/db";
 import { constructXTaskIri } from "../lib/construct-x-task-iri.ts";
 import { parseTaskRefinement } from "../lib/construct-x-task-refinement.ts";
 
@@ -16,6 +16,19 @@ const refinementJson = readFileSync(
   resolve(process.cwd(), "../bauablaufplan/public/doppelboden-feinterminplanung-beispiel.json"),
   "utf8",
 );
+const adminUser = {
+  id: "clerk_test_admin",
+  email: "admin@example.invalid",
+  fullName: "Test Administrator",
+  isGlobalAdmin: true,
+};
+
+function authenticateAsAdmin(app: express.Express): void {
+  app.use((req, _res, next) => {
+    req.applicationUser = adminUser;
+    next();
+  });
+}
 
 type ApiPlan = {
   project: { scheduleRevision: string; [key: string]: unknown };
@@ -129,6 +142,7 @@ test("project API reload and MS Project reimport preserve task IRIs used by refi
   });
 
   const app = express();
+  authenticateAsAdmin(app);
   app.use(express.json());
   app.use("/api", projectsRouter);
   const { server, baseUrl } = await startServer(app);
@@ -247,6 +261,7 @@ test("contractor options and project assignments persist through the project API
   });
 
   const app = express();
+  authenticateAsAdmin(app);
   app.use(express.json());
   app.use("/api", projectsRouter);
   const { server, baseUrl } = await startServer(app);
@@ -511,7 +526,7 @@ test("contractor options and project assignments persist through the project API
 
 test("iTWO connection creates an independent Campuslabor project with its schedule and GAEB data", async (t) => {
   process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
-  const { db } = await import("@workspace/db");
+  const { db, projectMembershipsTable, projectsTable } = await import("@workspace/db");
   const { default: projectsRouter } = await import("./projects.ts");
   const now = new Date("2026-11-10T12:00:00.000Z");
   const firstTask = {
@@ -541,26 +556,33 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
     gaebImportedAt: now,
   };
   let insertedValues: Record<string, unknown> | undefined;
+  let insertedMembership: Record<string, unknown> | undefined;
   const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
   const previousSelect = mutableDb.select;
   const previousInsert = mutableDb.insert;
+  const previousTransaction = mutableDb.transaction;
   mutableDb.select = () => ({
     from: () => ({
       where: async () => [structuredClone(template)],
     }),
   }) as never;
-  mutableDb.insert = () => ({
+  mutableDb.insert = (table: never) => ({
     values: (values: Record<string, unknown>) => {
-      insertedValues = structuredClone(values);
+      if (table === projectsTable) insertedValues = structuredClone(values);
+      if (table === projectMembershipsTable) insertedMembership = structuredClone(values);
       return { returning: async () => [{ ...values, createdAt: now, updatedAt: now }] };
     },
   }) as never;
+  mutableDb.transaction = (async (callback: (transaction: unknown) => unknown) =>
+    callback(db)) as never;
   t.after(() => {
     mutableDb.select = previousSelect;
     mutableDb.insert = previousInsert;
+    mutableDb.transaction = previousTransaction;
   });
 
   const app = express();
+  authenticateAsAdmin(app);
   app.use(express.json());
   app.use("/api", projectsRouter);
   const { server, baseUrl } = await startServer(app);
@@ -618,6 +640,11 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   assert.equal(project.projectCode, selectedOption.projectCode);
   assert.equal(project.sourceSystem, "rib-itwo-4.0");
   assert.equal(project.taskCount, template.tasks.length);
+  assert.deepEqual(insertedMembership, {
+    projectId: project.id,
+    userId: adminUser.id,
+    role: "owner",
+  }, "the creating account must receive project-owner access in the same transaction");
   const insertedProject = insertedValues as Record<string, unknown> | undefined;
   assert.ok(insertedProject);
   const clonedTasks = insertedProject.tasks as StoredScheduleTask[];
@@ -638,11 +665,11 @@ test("iTWO connection creates an independent Campuslabor project with its schedu
   assert.equal(insertedProject.sourceFileName, null);
 });
 
-test("user profile creates and reuses an internally stored sender BPN", async (t) => {
+test("user profile creates and reuses an account-scoped sender BPN", async (t) => {
   process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
   const { db } = await import("@workspace/db");
   const { default: userProfileRouter } = await import("./user-profile.ts");
-  let storedProfile: { id: string; senderBpn: string; createdAt: Date; updatedAt: Date } | undefined;
+  let storedProfile: ApplicationUserBpn | undefined;
   let insertCount = 0;
   const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
   const previousSelect = mutableDb.select;
@@ -653,7 +680,7 @@ test("user profile creates and reuses an internally stored sender BPN", async (t
     }),
   }) as never;
   mutableDb.insert = () => ({
-    values: (values: { id: string; senderBpn: string }) => ({
+    values: (values: { userId: string; senderBpn: string }) => ({
       onConflictDoNothing: () => ({
         returning: async () => {
           insertCount += 1;
@@ -670,6 +697,7 @@ test("user profile creates and reuses an internally stored sender BPN", async (t
   });
 
   const app = express();
+  authenticateAsAdmin(app);
   app.use("/api", userProfileRouter);
   const { server, baseUrl } = await startServer(app);
   t.after(async () => {
@@ -683,10 +711,83 @@ test("user profile creates and reuses an internally stored sender BPN", async (t
   const firstProfile = await firstResponse.json() as { senderBpn: string };
   assert.match(firstProfile.senderBpn, /^BPNL[A-Z0-9]{12}$/);
   assert.equal(insertCount, 1);
-  assert.equal(storedProfile?.id, "default");
+  assert.equal(storedProfile?.userId, adminUser.id);
 
   const secondResponse = await fetch(`${baseUrl}/user-profile`);
   assert.equal(secondResponse.status, 200);
   assert.deepEqual(await secondResponse.json(), firstProfile);
   assert.equal(insertCount, 1, "a reload must reuse the persisted BPN");
+});
+
+test("project routes reject anonymous and foreign users and block reader writes", async (t) => {
+  process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+  const { db, projectMembershipsTable, projectsTable } = await import("@workspace/db");
+  const { default: projectsRouter } = await import("./projects.ts");
+  const savedProject = projectRow([
+    task("1", constructXTaskIri(projectId, "1"), "1", "Planleseprobe"),
+  ]);
+  let activeUserId: string | undefined;
+  const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
+  const previousSelect = mutableDb.select;
+  mutableDb.select = () => ({
+    from: (table: unknown) => ({
+      where: async () => table === projectMembershipsTable
+        ? activeUserId === "reader"
+          ? [{ projectId, userId: activeUserId, role: "reader" }]
+          : []
+        : table === projectsTable
+          ? [structuredClone(savedProject)]
+          : [],
+    }),
+  }) as never;
+  t.after(() => {
+    mutableDb.select = previousSelect;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    activeUserId = req.get("x-test-user") ?? "reader";
+    if (activeUserId !== "anonymous") {
+      req.applicationUser = {
+        id: activeUserId,
+        email: `${activeUserId}@example.invalid`,
+        fullName: activeUserId,
+        isGlobalAdmin: false,
+      };
+    }
+    next();
+  });
+  app.use("/api", projectsRouter);
+  const { server, baseUrl } = await startServer(app);
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  });
+
+  const anonymous = await fetch(`${baseUrl}/projects/${projectId}`, {
+    headers: { "x-test-user": "anonymous" },
+  });
+  assert.equal(anonymous.status, 401);
+
+  const foreign = await fetch(`${baseUrl}/projects/${projectId}`, {
+    headers: { "x-test-user": "outsider" },
+  });
+  assert.equal(foreign.status, 404);
+
+  const readerPlan = await fetch(`${baseUrl}/projects/${projectId}`, {
+    headers: { "x-test-user": "reader" },
+  });
+  assert.equal(readerPlan.status, 200);
+
+  const readerWrite = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
+    method: "PUT",
+    headers: {
+      "content-type": "application/json",
+      "x-test-user": "reader",
+    },
+    body: JSON.stringify({}),
+  });
+  assert.equal(readerWrite.status, 403);
 });

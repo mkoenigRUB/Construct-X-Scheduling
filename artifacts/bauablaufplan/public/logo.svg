@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-labelledby="title">
+  <title id="title">Ruhr-Universität Bochum · Computing in Engineering</title>
+  <rect x="0" y="14" width="92" height="92" rx="3" fill="#003b5c"/>
+  <path d="M22 79V39h12l17 22 17-22h12v40H67V58L51 78 35 58v21z" fill="#fff"/>
+  <path d="M22 91h58" stroke="#7bb4c8" stroke-width="3"/>
+  <text x="112" y="50" fill="#003b5c" font-family="Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="1">RUHR-UNIVERSITÄT BOCHUM</text>
+  <text x="113" y="79" fill="#426477" font-family="Arial,sans-serif" font-size="15" font-weight="600" letter-spacing="3">COMPUTING IN ENGINEERING</text>
+</svg>

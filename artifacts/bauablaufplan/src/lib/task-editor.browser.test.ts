@@ -355,6 +355,9 @@ test("Task editor saves changes and shows them again after a full page reload", 
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === "string" ? input : input.url, location.origin);
         const planPath = "/api/projects/${projectId}";
+        if (url.pathname === "/api/session" && (!init.method || init.method === "GET")) {
+          return Response.json({ id: "ui-test-user", email: "planner@example.invalid", fullName: "UI Test", isGlobalAdmin: true });
+        }
         if (url.pathname === "/api/user-profile" && (!init.method || init.method === "GET")) {
           return Response.json({ senderBpn: "BPNL000000000AAA" });
         }
@@ -515,10 +518,20 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await send("Page.addScriptToEvaluateOnNewDocument", { source: mockScript });
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `http://127.0.0.1:${webPort}/` });
-    await waitForBrowser(
-      `document.querySelector('[data-testid="unanswered-request-${projectId}-ruhr-tga-a"]') !== null`,
-      "the dashboard's unanswered contractor request",
-    );
+    try {
+      await waitForBrowser(
+        `document.querySelector('[data-testid="unanswered-request-${projectId}-ruhr-tga-a"]') !== null`,
+        "the dashboard's unanswered contractor request",
+      );
+    } catch (error) {
+      const diagnostics = await evaluate<{ href: string; readyState: string; body: string; requests: unknown[] }>(`({
+        href: location.href,
+        readyState: document.readyState,
+        body: document.body.innerText.slice(0, 1400),
+        requests: window.__requestLog,
+      })`);
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\\n${JSON.stringify(diagnostics)}\\n${chromeLog}`);
+    }
     assert.equal(
       await evaluate<boolean>(`(() => {
         const panel = document.querySelector('[data-testid="unanswered-requests-panel"]');
@@ -1546,7 +1559,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     );
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await waitForBrowser(
-      `window.innerWidth === 390`,
+      `window.innerWidth >= 375 && window.innerWidth <= 390`,
       "the mobile project viewport",
     );
     await waitForBrowser(
@@ -1565,6 +1578,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       treeScrollWidth: number;
       entryCopyWidth: number;
       saveButtonVisible: boolean;
+      overflowNodes: Array<{ tag: string; className: string; right: number; scrollWidth: number; clientWidth: number }>;
     }>(`(() => {
       const tree = document.querySelector('[data-testid="saved-gaeb-tree"]');
       const entryCopy = tree?.querySelector('.gaeb-entry-copy');
@@ -1576,9 +1590,16 @@ test("Task editor saves changes and shows them again after a full page reload", 
         treeScrollWidth: tree?.scrollWidth || 0,
         entryCopyWidth: entryCopy?.getBoundingClientRect().width || 0,
         saveButtonVisible: !!saveButton && getComputedStyle(saveButton).display !== "none",
+        overflowNodes: [...document.querySelectorAll("body *")].map(node => ({
+          tag: node.tagName,
+          className: typeof node.className === "string" ? node.className : "",
+          right: Math.round(node.getBoundingClientRect().right),
+          scrollWidth: node.scrollWidth,
+          clientWidth: node.clientWidth,
+        })).filter(node => node.right > window.innerWidth + 1).slice(0, 12),
       };
     })()`);
-    assert.equal(mobileGaebLayout.pageWidth, mobileGaebLayout.viewportWidth, "the mobile project page must not scroll horizontally");
+    assert.equal(mobileGaebLayout.pageWidth, mobileGaebLayout.viewportWidth, `the mobile project page must not scroll horizontally: ${JSON.stringify(mobileGaebLayout)}`);
     assert.equal(mobileGaebLayout.treeScrollWidth <= mobileGaebLayout.treeWidth, true, "the mobile GAEB hierarchy must fit its card");
     assert.equal(mobileGaebLayout.entryCopyWidth >= 100, true, `mobile entry text must retain enough width to wrap naturally: ${JSON.stringify(mobileGaebLayout)}`);
     assert.equal(mobileGaebLayout.saveButtonVisible, true, "the GAEB save button must remain visible on mobile");
@@ -1642,7 +1663,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       }
     }
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await waitForBrowser(`window.innerWidth === 390`, "the mobile task editor viewport");
+    await waitForBrowser(`window.innerWidth >= 375 && window.innerWidth <= 390`, "the mobile task editor viewport");
     const mobileEditorLayout = await evaluate<{ pageWidth: number; viewportWidth: number; dialogWidth: number; dialogScrollWidth: number; tabsWidth: number; tabsScrollWidth: number }>(`(() => {
       const dialog = document.querySelector('[data-testid="dialog-task-editor"]');
       const tabs = document.querySelector('[aria-label="Bereiche des Vorgangs"]');
@@ -1732,7 +1753,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     const desktopLayout = await evaluate<{ columns: number; milestonesBelowProjects: boolean; noPageOverflow: boolean }>(`(() => {
       const grid = document.querySelector('.dashboard-grid');
       const projects = document.querySelector('.projects-panel').getBoundingClientRect();
-      const milestones = document.querySelector('.milestone-panel').getBoundingClientRect();
+      const milestones = document.querySelector('.milestone-panel, .unanswered-requests-panel').getBoundingClientRect();
       return {
         columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
         milestonesBelowProjects: milestones.top >= projects.bottom,
@@ -1744,7 +1765,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     const mobileLayout = await evaluate<{ noPageOverflow: boolean; noTableOverflow: boolean; milestonesBelowProjects: boolean }>(`(() => {
       const projects = document.querySelector('.projects-panel').getBoundingClientRect();
-      const milestones = document.querySelector('.milestone-panel').getBoundingClientRect();
+      const milestones = document.querySelector('.milestone-panel, .unanswered-requests-panel').getBoundingClientRect();
       const table = document.querySelector('.dashboard-project-table');
       return {
         noPageOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,

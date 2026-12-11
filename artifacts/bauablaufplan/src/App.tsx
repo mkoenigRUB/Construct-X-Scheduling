@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import {
   useCreateItwoProject, useCreateProject, useGetDashboardSummary, useGetProjectPlan, useImportProjectXml, useListItwoProjectOptions, useUpdateProjectBreakdownStructure, useUpdateProjectTask,
   useListProjects, usePreviewProjectImport, useUpdateContractorTasks, getGetDashboardSummaryQueryKey,
+  getGetSessionUserQueryKey, useGetSessionUser, type SessionUser,
   getGetProjectPlanQueryKey, getListProjectsQueryKey,
    type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode, type GaebDocument, type ItwoProjectOption,
 } from '@workspace/api-client-react';
@@ -14,7 +15,11 @@ import {
    CloudUpload, FileCode2, Filter, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
    Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole, Link2, MessageSquareText,
 } from 'lucide-react';
-import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
+import { Link, Redirect, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
+import { ClerkProvider, useAuth, useClerk } from '@clerk/react';
+import { publishableKeyFromHost } from '@clerk/react/internal';
+import { shadcn } from '@clerk/themes';
+import { deDE } from '@clerk/localizations';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ConstructXExportDialog } from '@/components/construct-x-export-dialog';
 import { ConstructXRefinementRequestDialog } from '@/components/construct-x-refinement-request-dialog';
@@ -48,8 +53,69 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { AdminUsers } from '@/pages/AdminUsers';
+import { PublicLanding, SignInPage, SignUpPage } from '@/pages/AuthViews';
 
 const queryClient = new QueryClient();
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+function stripBase(path: string): string {
+  return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
+}
+if (!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file');
+const clerkAppearance = {
+  theme: shadcn,
+  cssLayerName: 'clerk',
+  options: {
+    logoPlacement: 'inside' as const,
+    logoLinkUrl: basePath || '/',
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
+  variables: {
+    colorPrimary: '#07517c',
+    colorForeground: '#183247',
+    colorMutedForeground: '#5c7382',
+    colorDanger: '#a43830',
+    colorBackground: '#ffffff',
+    colorInput: '#fbfdfe',
+    colorInputForeground: '#183247',
+    colorNeutral: '#183247',
+    fontFamily: "'DM Sans', sans-serif",
+    borderRadius: '3px',
+  },
+  elements: {
+    rootBox: 'w-full flex justify-center',
+    cardBox: 'bg-white rounded-sm w-[440px] max-w-full overflow-hidden border border-[#dce6ed] shadow-[0_16px_40px_rgba(24,50,71,0.08)]',
+    card: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    dividerRow: 'hidden',
+    headerTitle: 'text-[#123b58] font-bold tracking-[-0.03em]',
+    headerSubtitle: 'text-[#526b7b]',
+    socialButtonsBlockButtonText: 'text-[#25455b] font-semibold',
+    formFieldLabel: 'text-[#315268] font-semibold',
+    footerActionLink: 'text-[#005184] font-semibold',
+    footerActionText: 'text-[#5c7382]',
+    dividerText: 'text-[#667c8b]',
+    identityPreviewEditButton: 'text-[#005184]',
+    formFieldSuccessText: 'text-[#337357]',
+    alertText: 'text-[#873930]',
+    logoBox: 'mx-auto',
+    logoImage: 'max-h-12',
+    socialButtonsBlockButton: 'hidden',
+    formButtonPrimary: 'bg-[#003b5c] hover:bg-[#07577d] text-white font-semibold',
+    formFieldInput: 'border-[#d5e1e7] bg-[#fbfdfe] text-[#183247]',
+    footerAction: 'text-[#5c7382]',
+    dividerLine: 'bg-[#e2ebf0]',
+    alert: 'border-[#efd4cf] bg-[#fff8f7]',
+    otpCodeFieldInput: 'border-[#d5e1e7] text-[#183247]',
+    formFieldRow: 'gap-1',
+    main: 'gap-4',
+  },
+};
 const GANTT_ROW_HEIGHT = 37;
 const GANTT_HEADER_HEIGHT = 38;
 const fmtDate = (value?: string | null) => value ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
@@ -81,9 +147,10 @@ function Brand() {
   return <Link href="/" className="brand-link" data-testid="link-brand-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Terminkoordination</strong></span></Link>;
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, user }: { children: ReactNode; user: SessionUser }) {
   const [path] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { signOut } = useClerk();
   const links = [
     { href: '/', label: 'Übersicht', icon: LayoutDashboard },
     { href: '/projects', label: 'Projekte', icon: FolderKanban },
@@ -99,7 +166,7 @@ function Shell({ children }: { children: ReactNode }) {
     </aside>
     {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Navigation schließen"/>}
     <div className="main-column">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div><div className="topbar-account"><span className="account-avatar" aria-hidden="true">{user.fullName.trim().split(/\s+/).map(part => part[0]).slice(0,2).join('').toLocaleUpperCase('de-DE') || user.email.slice(0,2).toLocaleUpperCase('de-DE')}</span><span className="account-identity"><b>{user.fullName || user.email}</b><span>{user.isGlobalAdmin ? 'Globaler Administrator' : user.email}</span></span><button className="account-logout" onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Abmelden" title="Abmelden" data-testid="button-logout"><LockKeyhole size={14}/> Abmelden</button></div></header>
       <main className="page-content">{children}</main>
       <footer className="page-footer">
         <span className="footer-brand">Construct-X</span>
@@ -1642,10 +1709,6 @@ function SettingsPage() {
   return <><PageHeading eyebrow="ARBEITSBEREICH" title="Einstellungen" description="Hinweise zur Nutzung von Construct-X."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Settings2 size={22}/></div><div><h2>Arbeitsbereich</h2><p>Die Einstellungen für Construct-X werden zentral verwaltet. Es sind derzeit keine individuellen Einstellungen verfügbar.</p><span className="placeholder-note"><ShieldCheck size={15}/> RUB Computing in Engineering</span></div></section></>;
 }
 
-function UsersPage() {
-  return <><PageHeading eyebrow="ARBEITSBEREICH" title="Benutzer" description="Informationen zur Nutzerverwaltung in Construct-X."/><section className="content-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><div><h2>Zugriff über RUB</h2><p>Construct-X ist für die interne Planung vorgesehen. Die Benutzerverwaltung erfolgt außerhalb dieser Anwendung.</p><span className="placeholder-note"><ShieldCheck size={15}/> Ruhr-Universität Bochum</span></div></section></>;
-}
-
 function NotFound() {
   return <section className="not-found"><div className="eyebrow">404 · NICHT GEFUNDEN</div><h1>Dieser Ablauf ist unbekannt.</h1><p>Die angeforderte Seite ist nicht verfügbar.</p><Link href="/" className="text-link">Zur Übersicht <ArrowRight size={15}/></Link></section>;
 }
@@ -1655,19 +1718,97 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
-function Router() {
-  return <RoutedErrorBoundary><Shell><Switch>
+function UserScopedCacheInvalidator() {
+  const { addListener } = useClerk();
+  const queryClient = useQueryClient();
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const unsubscribe = addListener(({ user }) => {
+      const userId = user?.id ?? null;
+      if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) queryClient.clear();
+      prevUserIdRef.current = userId;
+    });
+    return unsubscribe;
+  }, [addListener, queryClient]);
+  return null;
+}
+
+function AuthLoading() {
+  return <main className="auth-loading"><div className="auth-loading-panel" role="status" aria-label="Anmeldestatus wird geprüft"><div className="eyebrow">CONSTRUCT-X · RUB</div><div className="skeleton-stack">{Array.from({ length: 3 }, (_, index) => <div className="skeleton-row" key={index}><i/><span/><b/></div>)}</div><p className="auth-loading-copy">Anmeldestatus wird geprüft …</p></div></main>;
+}
+
+function AuthSessionError({ retry }: { retry: () => void }) {
+  const { signOut } = useClerk();
+  return <main className="auth-loading"><div className="auth-error"><ErrorPanel onRetry={retry} text="Ihre Anwendungssitzung konnte nicht bestätigt werden. Prüfen Sie die Verbindung oder melden Sie sich erneut an."/><Button variant="outline" size="sm" onClick={() => void signOut({ redirectUrl: basePath || '/' })} data-testid="button-session-logout"><LockKeyhole size={14}/> Abmelden</Button></div></main>;
+}
+
+function ApplicationRouter() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const [path] = useLocation();
+  const session = useGetSessionUser({
+    query: {
+      enabled: isLoaded && !!isSignedIn,
+      queryKey: getGetSessionUserQueryKey(),
+      retry: false,
+    },
+  });
+  if (!isLoaded) return <AuthLoading/>;
+  if (!isSignedIn) return path === '/' ? <PublicLanding/> : <Redirect to="/"/>;
+  if (session.isLoading) return <AuthLoading/>;
+  if (session.isError || !session.data) return <AuthSessionError retry={() => void session.refetch()}/>;
+  const user = session.data;
+  return <RoutedErrorBoundary key={user.id}><Shell user={user}><Switch>
     <Route path="/" component={Dashboard}/>
     <Route path="/projects" component={ProjectsPage}/>
     <Route path="/projects/:projectId" component={ProjectDetail}/>
     <Route path="/settings" component={SettingsPage}/>
-    <Route path="/users" component={UsersPage}/>
+    <Route path="/users"><AdminUsers isGlobalAdmin={user.isGlobalAdmin}/></Route>
     <Route component={NotFound}/>
   </Switch></Shell></RoutedErrorBoundary>;
 }
 
+function ClerkRoutes() {
+  const [, setLocation] = useLocation();
+  return <ClerkProvider
+    publishableKey={clerkPubKey}
+    proxyUrl={clerkProxyUrl}
+    appearance={clerkAppearance}
+    signInUrl={`${basePath}/sign-in`}
+    signUpUrl={`${basePath}/sign-up`}
+    localization={{
+      ...deDE,
+      formFieldInputPlaceholder__signUpPassword: 'Passwort festlegen',
+      signIn: {
+        ...deDE.signIn,
+        start: {
+          ...(deDE.signIn?.start ?? {}),
+          title: 'Bei Construct-X anmelden',
+          subtitle: 'Melden Sie sich an, um Ihre Projektpläne weiterzuführen.',
+        },
+      },
+      signUp: {
+        ...deDE.signUp,
+        start: {
+          ...(deDE.signUp?.start ?? {}),
+          title: 'Konto erstellen',
+          subtitle: 'Erstellen Sie Ihren Zugang für die RUB-Terminplanung.',
+        },
+      },
+    }}
+    routerPush={(to) => setLocation(stripBase(to))}
+    routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+  >
+    <UserScopedCacheInvalidator/>
+    <Switch>
+      <Route path="/sign-in/*?" component={SignInPage}/>
+      <Route path="/sign-up/*?" component={SignUpPage}/>
+      <Route component={ApplicationRouter}/>
+    </Switch>
+  </ClerkProvider>;
+}
+
 function App() {
-  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ClerkRoutes/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
 }
 
 export default App;

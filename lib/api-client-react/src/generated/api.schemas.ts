@@ -14,6 +14,60 @@ export interface UserProfile {
   senderBpn: string;
 }
 
+export interface SessionUser {
+  id: string;
+  email: string;
+  fullName: string;
+  isGlobalAdmin: boolean;
+}
+
+export interface ApplicationUser {
+  id: string;
+  email: string;
+  fullName: string;
+  isGlobalAdmin: boolean;
+  /**
+     * @nullable
+     * @pattern ^BPN[LS][A-Z0-9]{12}$
+     */
+  senderBpn: string | null;
+}
+
+export type ProjectMembershipRole = typeof ProjectMembershipRole[keyof typeof ProjectMembershipRole];
+
+
+export const ProjectMembershipRole = {
+  owner: 'owner',
+  editor: 'editor',
+  reader: 'reader',
+} as const;
+
+export interface ProjectMembership {
+  projectId: string;
+  projectName: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  role: ProjectMembershipRole;
+}
+
+/**
+ * @nullable
+ */
+export type ProjectMembershipUpdateRole = typeof ProjectMembershipUpdateRole[keyof typeof ProjectMembershipUpdateRole] | null;
+
+
+export const ProjectMembershipUpdateRole = {
+  owner: 'owner',
+  editor: 'editor',
+  reader: 'reader',
+} as const;
+
+export interface ProjectMembershipUpdate {
+  /** @nullable */
+  role: ProjectMembershipUpdateRole;
+}
+
 /**
  * @nullable
  */
