@@ -1,0 +1,16 @@
+.git
+.cache
+.local
+.conversation
+.agents
+node_modules
+**/node_modules
+**/dist
+**/.tsbuildinfo
+.env
+.env.*
+!.env.docker.example
+coverage
+tmp
+out-tsc
+*.log
