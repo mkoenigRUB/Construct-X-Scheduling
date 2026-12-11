@@ -49,7 +49,7 @@ paths:
       operationId: getUserProfile
       tags: [user-profile]
       summary: Get the stored single-user profile
-      description: Returns the internally stored sender BPN, creating one on first access if necessary.
+      description: Returns the sender BPN of the signed-in user's assigned company.
       responses:
         "200":
           description: Stored user profile data
@@ -85,6 +85,108 @@ paths:
                   $ref: "#/components/schemas/ApplicationUser"
         "403":
           description: Global administrator required
+  /admin/companies:
+    get:
+      operationId: listApplicationCompanies
+      tags: [users]
+      summary: List application companies
+      responses:
+        "200":
+          description: Companies and their assigned BPNs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationCompany"
+        "403":
+          description: Global administrator required
+    post:
+      operationId: createApplicationCompany
+      tags: [users]
+      summary: Create an application company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationCompanyInput"
+      responses:
+        "201":
+          description: Company created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationCompany"
+        "400":
+          description: Invalid company name or BPN
+        "403":
+          description: Global administrator required
+        "409":
+          description: BPN already belongs to another company
+  /admin/companies/{companyId}:
+    put:
+      operationId: updateApplicationCompany
+      tags: [users]
+      summary: Update an application company
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationCompanyInput"
+      responses:
+        "200":
+          description: Company updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationCompany"
+        "400":
+          description: Invalid company name or BPN
+        "403":
+          description: Global administrator required
+        "404":
+          description: Company not found
+        "409":
+          description: BPN already belongs to another company
+  /admin/users/{userId}/company:
+    put:
+      operationId: setApplicationUserCompany
+      tags: [users]
+      summary: Assign a user to a company
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationUserCompanyInput"
+      responses:
+        "200":
+          description: User assigned to the company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationUser"
+        "403":
+          description: Global administrator required
+        "404":
+          description: User or company not found
   /admin/project-memberships:
     get:
       operationId: listProjectMemberships
@@ -727,7 +829,15 @@ components:
           type: string
         isGlobalAdmin:
           type: boolean
-      required: [id, email, fullName, isGlobalAdmin]
+        companyId:
+          type: ["string", "null"]
+          format: uuid
+        companyName:
+          type: ["string", "null"]
+        companyBpn:
+          type: ["string", "null"]
+          pattern: "^BPN[LS][A-Z0-9]{12}$"
+      required: [id, email, fullName, isGlobalAdmin, companyId, companyName, companyBpn]
     ApplicationUser:
       type: object
       properties:
@@ -740,10 +850,50 @@ components:
           type: string
         isGlobalAdmin:
           type: boolean
+        companyId:
+          type: ["string", "null"]
+          format: uuid
+        companyName:
+          type: ["string", "null"]
+        companyBpn:
+          type: ["string", "null"]
+          pattern: "^BPN[LS][A-Z0-9]{12}$"
         senderBpn:
           type: ["string", "null"]
           pattern: "^BPN[LS][A-Z0-9]{12}$"
-      required: [id, email, fullName, isGlobalAdmin, senderBpn]
+      required: [id, email, fullName, isGlobalAdmin, companyId, companyName, companyBpn, senderBpn]
+    ApplicationCompany:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        bpn:
+          type: string
+          pattern: "^BPN[LS][A-Z0-9]{12}$"
+        memberCount:
+          type: integer
+      required: [id, name, bpn, memberCount]
+    ApplicationCompanyInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        bpn:
+          type: string
+          pattern: "^BPN[LS][A-Z0-9]{12}$"
+      required: [name]
+    ApplicationUserCompanyInput:
+      type: object
+      properties:
+        companyId:
+          type: string
+          format: uuid
+      required: [companyId]
     ProjectMembership:
       type: object
       properties:

@@ -1,10 +1,13 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { applicationCompaniesTable } from "./companies";
 
 export const applicationUsersTable = pgTable("application_users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   fullName: text("full_name").notNull(),
+  companyId: uuid("company_id")
+    .references(() => applicationCompaniesTable.id, { onDelete: "restrict" }),
   isGlobalAdmin: boolean("is_global_admin")
     .notNull()
     .default(false),
