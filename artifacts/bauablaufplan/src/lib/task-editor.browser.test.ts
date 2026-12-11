@@ -419,6 +419,21 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the saved GAEB hierarchy",
     );
     assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]') !== null`),
+      true,
+      "the Gantt toolbar should offer a collapse-all action",
+    );
+    await evaluate(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-row-c"]') === null`,
+      "all Gantt summary tasks to collapse",
+    );
+    await evaluate(`document.querySelector('[data-testid="gantt-button-expand-all-summaries"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-row-c"]') !== null`,
+      "all Gantt summary tasks to expand",
+    );
+    assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]') === null`),
       true,
       "the default full-plan JSON status should not be shown",

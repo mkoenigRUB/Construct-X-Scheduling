@@ -657,6 +657,11 @@ tbody tr:hover { background: #f7fafc; }
 .gantt-dependency-toggle { display: inline-flex; align-items: center; gap: 6px; color: #587180; font-size: 9px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .gantt-dependency-toggle input { width: 14px; height: 14px; margin: 0; accent-color: #003560; cursor: pointer; }
 .gantt-dependency-toggle:focus-within input { outline: 2px solid #17618a; outline-offset: 2px; }
+.gantt-summary-controls { display: inline-flex; align-items: center; gap: 4px; }
+.gantt-summary-controls button { display: inline-flex; align-items: center; gap: 4px; min-height: 27px; padding: 4px 7px; border: 1px solid #d8e5ec; border-radius: 4px; color: #31576e; background: #fff; font: 600 8px/1.2 var(--app-font-sans); white-space: nowrap; cursor: pointer; }
+.gantt-summary-controls button:hover:not(:disabled) { border-color: #7aa2b8; background: #f4f9fc; }
+.gantt-summary-controls button:disabled { color: #93a5af; cursor: default; opacity: .65; }
+.gantt-summary-controls button:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; }
 .plan-total { color: #5d7482; font-size: 9px; }
 .plan-total i { color: #a0b3be; padding: 0 4px; font-style: normal; }
 .structure-filter-status { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; color: #31576e; font-size: 9px; }

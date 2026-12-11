@@ -405,6 +405,10 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
     if (summaryStack.length) summaryUidsWithChildren.add(summaryStack[summaryStack.length - 1].uid);
     if (task.isSummary) summaryStack.push({ uid: task.uid, level });
   }
+  const controllableSummaryUids = [...summaryUidsWithChildren]
+    .filter(uid => !structureFilter?.contextTaskUids.has(uid));
+  const collapsedSummaryCount = controllableSummaryUids
+    .filter(uid => displayCollapsedSummaryUids.has(uid)).length;
   const visibleTasks = getVisibleGanttTasks(sorted, displayCollapsedSummaryUids);
   const taskPositions = new Map(sorted.map(task => {
     const start = task.startDate ? new Date(task.startDate).getTime() : minDate;
@@ -434,6 +438,10 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
             <input type="checkbox" checked={showDependencies} onChange={event => setShowDependencies(event.target.checked)} aria-label="Abhängigkeitspfeile anzeigen" data-testid="toggle-gantt-dependencies"/>
             <span>Beziehungen</span>
           </label>}
+          {view === 'gantt' && controllableSummaryUids.length > 0 && <div className="gantt-summary-controls" role="group" aria-label="Sammelvorgänge ein- und ausklappen">
+            <button type="button" onClick={() => setAllSummaries([])} disabled={collapsedSummaryCount === 0} data-testid="gantt-button-expand-all-summaries"><ChevronDown size={13}/> Alle aufklappen</button>
+            <button type="button" onClick={() => setAllSummaries(controllableSummaryUids)} disabled={collapsedSummaryCount === controllableSummaryUids.length} data-testid="gantt-button-collapse-all-summaries"><ChevronRight size={13}/> Alle einklappen</button>
+          </div>}
         </div>
         <div className="plan-toolbar-right">
           {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
