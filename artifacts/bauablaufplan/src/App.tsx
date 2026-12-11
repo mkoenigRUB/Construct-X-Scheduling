@@ -1132,7 +1132,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   };
 
   return <section className="breakdown-section">
-    <div className="schedule-title breakdown-title"><div><div className="eyebrow">PROJEKT- UND LEISTUNGSSTRUKTUR</div><h2>Projektstrukturen & Leistungsverzeichnis</h2><p>PSP, Ortsstrukturplan und GAEB-Leistungsverzeichnis in einer gemeinsamen Übersicht.</p></div></div>
+    <div className="schedule-title breakdown-title"><div><h2>Projekt- und Leistungsstruktur</h2></div></div>
     <div className="structure-columns">
       {structureColumn('wbs', 'Projektstrukturplan (PSP)', 'Wie ist das Projekt gegliedert?', <Layers3 size={18}/>)}
       {structureColumn('lbs', 'Ortsstrukturplan (LBS)', 'Wo wird ausgeführt?', <MapPin size={18}/>)}
