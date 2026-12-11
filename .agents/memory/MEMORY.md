@@ -6,3 +6,4 @@
 - [Construct-X-SHACL-Prüfung](construct-x-shacl-validation.md) — Offizielle Profile mit mehreren SPARQL-Regeln brauchen eine semantikerhaltende Normalisierung für shacl-engine/Comunica.
 - [Construct-X-Identifier-Namespace](construct-x-identifier-namespace.md) — Neue Construct-X-IRIs verwenden den offiziellen Host unter `/id`; frühere `.example`-Task-IRIs bleiben als Kompatibilitätsalias erhalten.
 - [API-Routen-Integrationstests](api-route-integration-tests.md) — Echte API-Routen im Test per esbuild bündeln, damit workspace-Imports und Pino-Worker wie im Laufzeitbuild aufgelöst werden.
+- [Construct-X-Terminrechte](construct-x-request-policy.md) — Projektinterne Nutzungsregeln als `dcterms:rights` im Planungskontext kennzeichnen, nicht als erfundene Notification-Policy.

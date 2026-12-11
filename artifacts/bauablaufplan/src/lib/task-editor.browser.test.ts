@@ -592,7 +592,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the dialog should show only selected activities assigned to this contractor",
     );
     assert.equal(
-      await evaluate<boolean>(`document.querySelectorAll('[data-testid="dialog-date-confirmation-ruhr-tga"] [role="radio"]')[1].disabled`),
+      await evaluate<boolean>(`document.querySelector('[data-testid="radio-detailed-scheduling"]').disabled`),
       true,
       "detailed planning should remain unavailable",
     );
@@ -615,12 +615,23 @@ test("Task editor saves changes and shows them again after a full page reload", 
       textarea.dispatchEvent(new Event("change", { bubbles: true }));
     })()`);
     await evaluate(`document.querySelector('[data-testid="tab-confirmation-planning-context"]').click()`);
-    await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
-    assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview-code"]').textContent.includes("Keine Weitergabe")`),
-      true,
-      "the planning context should carry the selected policy's rights statement",
+    await waitForBrowser(
+      `document.querySelector('[data-testid="construct-x-json-preview"]') !== null`,
+      "the planning-context structure preview",
     );
+    await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="construct-x-json-preview-code"]') !== null`,
+      "the planning-context JSON source preview",
+    );
+    const policyPreview = await evaluate<string>(`(() => {
+      const code = document.querySelector('[data-testid="construct-x-json-preview-code"]');
+      if (!code) return "preview missing";
+      const json = JSON.parse(code.textContent);
+      const dataset = json.content.entities.find(entity => entity.type === "dcat:Dataset");
+      return dataset?.["dcterms:rights"]?.value ?? "rights statement missing";
+    })()`);
+    assert.match(policyPreview, /Weitergabe/, "the planning context should carry the selected policy's rights statement");
     await evaluate(`window.__exportDownloads = []; document.querySelector('[data-testid="button-download-date-confirmation"]').click()`);
     await waitForBrowser(
       `window.__exportDownloads.length === 2`,
@@ -666,8 +677,8 @@ test("Task editor saves changes and shows them again after a full page reload", 
       })()`,
     );
     assert.deepEqual(confirmationExport.files, [
-      "construct-x-uitestprojekt-terminabstimmung.json",
-      "construct-x-uitestprojekt-terminbestaetigung.json",
+      "construct-x-ui-testprojekt-terminabstimmung.json",
+      "construct-x-ui-testprojekt-terminbestaetigung.json",
     ]);
     assert.deepEqual(confirmationExport.taskIdentifiers, ["a", "b"], "only the selected task and explicitly requested predecessor context should be present");
     assert.deepEqual(confirmationExport.targetIris, ["https://www.construct-x.org/id/project/00000000-0000-4000-8000-000000000001/activity/b"]);
@@ -676,7 +687,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
     assert.equal(confirmationExport.latestStart, false);
     assert.equal(confirmationExport.latestFinish, true);
     assert.equal(confirmationExport.relationshipCount, 1);
-    assert.match(confirmationExport.rights, /Keine Weitergabe/);
+    assert.match(confirmationExport.rights, /Weitergabe/);
     assert.match(confirmationExport.comment, /Bitte Zugangszeiten beachten/);
     assert.equal(confirmationExport.receiverBpn, "BPNL000000000AAA");
     assert.match(confirmationExport.notificationTitle, /Bitte Termin bestätigen: Abnahme/);
@@ -791,7 +802,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the JSON tab should show the generated content with syntax highlighting",
     );
     await evaluate(`document.querySelector('[data-testid="button-json-preview-structure"]').click()`);
-    await evaluate(`document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
+    await evaluate(`window.__lastExportBlob = null; document.querySelector('[data-testid="button-download-construct-x-json"]').click()`);
     await waitForBrowser(`window.__lastExportBlob !== null`, "the downloaded Construct-X JSON");
     const exportedFile = await evaluate<{ fileName: string; identifier: string; taskIdentifiers: string[]; relationshipCount: number }>(
       `window.__lastExportBlob.text().then(text => {

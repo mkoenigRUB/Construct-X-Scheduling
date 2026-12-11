@@ -79,6 +79,7 @@ export function ContractorDateConfirmationDialog({
   selectedTaskUids: Set<string>;
 }) {
   const [open, setOpen] = useState(false);
+  const [requestKind, setRequestKind] = useState<"date-confirmation" | "detailed-scheduling">("date-confirmation");
   const [sentDateTime, setSentDateTime] = useState(() => new Date().toISOString());
   const [expectedResponseBy, setExpectedResponseBy] = useState(() => dateTimeLocalAfterDays(7));
   const [messageId, setMessageId] = useState(() => `urn:uuid:${crypto.randomUUID()}`);
@@ -303,14 +304,31 @@ export function ContractorDateConfirmationDialog({
           <div className="date-confirmation-scroll">
             <fieldset className="date-confirmation-modes">
               <legend>Art der Abstimmung</legend>
-              <button type="button" role="radio" aria-checked="true" className="selected">
+              <label className={requestKind === "date-confirmation" ? "selected" : ""}>
+                <input
+                  type="radio"
+                  name={`request-kind-${contractor.id}`}
+                  value="date-confirmation"
+                  checked={requestKind === "date-confirmation"}
+                  onChange={() => setRequestKind("date-confirmation")}
+                  data-testid="radio-confirm-date-confirmation"
+                />
                 <CalendarCheck size={16} />
                 <span><b>Termine bestätigen</b><small>Die ausgewählten Termine prüfen und rückmelden.</small></span>
-              </button>
-              <button type="button" role="radio" aria-checked="false" disabled>
+              </label>
+              <label className="is-disabled">
+                <input
+                  type="radio"
+                  name={`request-kind-${contractor.id}`}
+                  value="detailed-scheduling"
+                  checked={requestKind === "detailed-scheduling"}
+                  onChange={() => setRequestKind("detailed-scheduling")}
+                  disabled
+                  data-testid="radio-detailed-scheduling"
+                />
                 <CalendarCheck size={16} />
                 <span><b>Feinplanung vornehmen</b><small>Wird später verfügbar sein.</small></span>
-              </button>
+              </label>
             </fieldset>
 
             <section className="date-confirmation-activities" aria-label="Vorgänge zur Abstimmung">
