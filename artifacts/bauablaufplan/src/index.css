@@ -536,9 +536,14 @@ tbody tr:hover { background: #f7fafc; }
   .contractor-section-header > .button { width: 100%; }
   .contractor-option { grid-template-columns: 16px minmax(0, 1fr); }
   .contractor-assigned-label { grid-column: 2; }
-  .contractor-card { grid-template-columns: 28px minmax(0, 1fr) auto 24px; gap: 6px; padding: 8px; }
+  .contractor-card { grid-template-columns: 28px minmax(0, 1fr) 24px; gap: 6px; padding: 8px; }
   .contractor-card-icon { width: 28px; height: 28px; }
   .contractor-assign-button { padding-inline: 7px !important; font-size: 9px !important; }
+  .contractor-card-actions { grid-column: 2 / -1; }
+  .contractor-card-actions > .button { flex: 1 1 130px; }
+  .date-confirmation-dialog { width: calc(100vw - 20px); max-width: calc(100vw - 20px) !important; max-height: 94dvh; padding: 16px 12px; }
+  .date-confirmation-modes, .date-confirmation-fields, .date-confirmation-data-fields, .date-confirmation-comment { grid-template-columns: 1fr; }
+  .date-confirmation-dialog [data-testid="button-download-date-confirmation"] { white-space: normal; }
   .gaeb-split-row { grid-template-columns: 1fr; }
   .gaeb-split-row > span { justify-content: flex-start; gap: 12px; }
   .gaeb-split-input-row { grid-template-columns: minmax(0, 1fr) 82px 24px; }
@@ -562,7 +567,7 @@ tbody tr:hover { background: #f7fafc; }
 .contractor-section-toggle:focus-visible { outline: 2px solid #17618a; outline-offset: 3px; border-radius: 2px; }
 .contractor-section-content { padding: 0 13px 13px; }
 .contractor-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 9px; }
-.contractor-card { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 28px; align-items: center; gap: 9px; padding: 11px; border: 1px solid #e0eaf0; border-radius: 4px; background: linear-gradient(145deg, #fff 0%, #f9fcfd 100%); }
+.contractor-card { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 28px; align-items: center; gap: 9px; padding: 11px; border: 1px solid #e0eaf0; border-radius: 4px; background: linear-gradient(145deg, #fff 0%, #f9fcfd 100%); }
 .contractor-card-icon { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #dcebf1; border-radius: 4px; color: #07517c; background: #eaf4f8; }
 .contractor-card-toggle { display: grid; grid-template-columns: 13px minmax(0,1fr); align-items: start; gap: 6px; min-width: 0; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
 .contractor-card-toggle > svg { margin-top: 1px; color: #6a8492; transition: transform .16s ease; }
@@ -574,7 +579,11 @@ tbody tr:hover { background: #f7fafc; }
 .contractor-card-copy .contractor-card-bpn { display: flex; align-items: baseline; gap: 5px; color: #607988; }
 .contractor-card-bpn b { font-weight: 700; }
 .contractor-card-bpn code { color: #37596d; font: 500 9px/1.4 var(--app-font-mono); }
+.contractor-card-actions { grid-column: 2 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.contractor-card-actions > .button { min-width: 0; }
 .contractor-assign-button { white-space: nowrap; }
+.contractor-confirm-button { white-space: nowrap; }
+.contractor-card > .contractor-remove { grid-column: 3; grid-row: 1; }
 .contractor-remove { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 3px; color: #748996; background: transparent; cursor: pointer; }
 .contractor-remove:hover:not(:disabled) { border-color: #efd6d2; color: #a33f36; background: #fff3f1; }
 .contractor-remove:focus-visible { outline: 2px solid #17618a; outline-offset: 1px; }
@@ -612,6 +621,43 @@ tbody tr:hover { background: #f7fafc; }
 .contractor-options-status { min-height: 100px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #637b89; font-size: 10px; }
 .contractor-options-status.is-error { color: #a33c34; }
 .contractor-dialog .dialog-actions { justify-content: flex-end; }
+.date-confirmation-dialog { width: calc(100vw - 32px); max-width: min(820px, calc(100vw - 32px)) !important; max-height: min(92dvh, 920px); display: flex; flex-direction: column; gap: 12px; padding: 22px; }
+.date-confirmation-dialog [data-slot="dialog-title"] { color: #123b58; font-family: var(--app-font-serif); font-size: 20px; font-weight: 800; letter-spacing: -.035em; line-height: 1.25; }
+.date-confirmation-scroll { display: grid; gap: 12px; min-height: 0; overflow-y: auto; padding: 1px 3px 4px 1px; }
+.date-confirmation-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
+.date-confirmation-modes legend { grid-column: 1 / -1; margin-bottom: 7px; color: #365b72; font-size: 10px; font-weight: 700; }
+.date-confirmation-modes button { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 10px; border: 1px solid #dce7ed; border-radius: 4px; color: #526d7c; background: #fff; text-align: left; }
+.date-confirmation-modes button.selected { border-color: #7da8bd; color: #123f5d; background: #f3f8fa; box-shadow: inset 0 0 0 1px #d1e2ea; }
+.date-confirmation-modes button:disabled { opacity: .56; cursor: not-allowed; }
+.date-confirmation-modes button svg { flex: 0 0 auto; margin-top: 1px; color: #07517c; }
+.date-confirmation-modes button span { display: grid; gap: 4px; }
+.date-confirmation-modes button b { font-size: 10px; }
+.date-confirmation-modes button small { color: #6c828f; font-size: 9px; line-height: 1.4; }
+.date-confirmation-activities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 7px; }
+.date-confirmation-activities h3 { grid-column: 1 / -1; margin: 0; color: #365b72; font-size: 10px; }
+.date-confirmation-activity { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; min-width: 0; padding: 9px; border: 1px solid #e1e9ee; border-radius: 4px; background: #fff; }
+.date-confirmation-activity code { color: #557488; font: 500 8px/1.3 var(--app-font-mono); }
+.date-confirmation-activity b { grid-column: 1 / -1; color: #234b64; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.date-confirmation-activity span { grid-column: 1 / -1; color: #6d8492; font-size: 9px; font-variant-numeric: tabular-nums; }
+.date-confirmation-empty, .date-confirmation-warning { grid-column: 1 / -1; margin: 0; color: #788d99; font-size: 9px; }
+.date-confirmation-warning { color: #9a6426; }
+.date-confirmation-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.date-confirmation-field { display: grid; align-content: start; gap: 6px; min-width: 0; color: #365b72; font-size: 10px; font-weight: 700; }
+.date-confirmation-field select, .date-confirmation-field input { width: 100%; min-width: 0; min-height: 35px; padding: 7px 9px; border: 1px solid #cfdee6; border-radius: 3px; background: #fff; color: #274a61; font: inherit; font-size: 10px; }
+.date-confirmation-field select:disabled { opacity: 1; color: #274a61; background: #f5f9fb; }
+.date-confirmation-field small { color: #718592; font-size: 9px; font-weight: 400; line-height: 1.45; }
+.date-confirmation-data-fields, .date-confirmation-comment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; padding: 10px 12px; border: 1px solid #dce7ed; border-radius: 4px; }
+.date-confirmation-data-fields legend, .date-confirmation-comment legend { padding: 0 4px; color: #365b72; font-size: 10px; font-weight: 700; }
+.date-confirmation-data-fields label, .date-confirmation-comment > label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; color: #38566a; font-size: 9px; line-height: 1.4; cursor: pointer; }
+.date-confirmation-data-fields input, .date-confirmation-comment input { flex: 0 0 auto; width: 14px; height: 14px; margin: 1px 0 0; accent-color: #07517c; }
+.date-confirmation-data-fields label > span { display: grid; gap: 2px; }
+.date-confirmation-data-fields small { color: #718592; font-size: 8px; }
+.date-confirmation-comment textarea { grid-column: 1 / -1; width: 100%; min-height: 66px; padding: 8px 9px; border: 1px solid #cfdee6; border-radius: 3px; color: #274a61; background: #fff; font: inherit; font-size: 10px; resize: vertical; }
+.date-confirmation-comment textarea:disabled { background: #f5f9fb; }
+.date-confirmation-policy-note { margin: 0; padding: 8px 10px; border-left: 3px solid #8aaebf; background: #f4f8fa; color: #5e7785; font-size: 9px; line-height: 1.45; }
+.date-confirmation-dialog .construct-x-json-preview { min-height: 220px; }
+.date-confirmation-dialog [data-slot="dialog-footer"] { flex: 0 0 auto; gap: 8px; }
+.date-confirmation-dialog [data-testid="button-download-date-confirmation"] { white-space: nowrap; }
 .construct-x-export-dialog { width: calc(100vw - 32px); max-width: min(760px, calc(100vw - 32px)) !important; max-height: min(90dvh, 900px); padding: 24px; }
 .construct-x-export-dialog [data-slot="dialog-title"] { color: #123b58; font-family: var(--app-font-serif); font-size: 20px; font-weight: 800; letter-spacing: -.035em; line-height: 1.25; }
 .construct-x-export-dialog [data-slot="dialog-description"] { color: #5c7483; font-size: 11px; line-height: 1.55; }

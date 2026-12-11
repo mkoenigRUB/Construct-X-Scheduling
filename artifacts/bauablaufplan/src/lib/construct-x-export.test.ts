@@ -19,6 +19,10 @@ import {
   buildConstructXTaskRequestNotification,
   validateConstructXTaskRequestNotification,
 } from "./construct-x-task-request-notification.ts";
+import {
+  buildScheduleConfirmationContext,
+  projectScheduleConfirmationPolicy,
+} from "./construct-x-date-confirmation.ts";
 import { validateConstructXPlanningContext } from "./construct-x-validation.ts";
 
 const project: Project = {
@@ -347,6 +351,65 @@ test("task request notifications follow the repository envelope and reference th
     constructXRefinementRequestFileName("Musterprojekt – Campuslabor"),
     "construct-x-musterprojekt-campuslabor-feinterminierungsanfrage.json",
   );
+});
+
+test("date confirmation export keeps required dates, filters optional fields, and carries the project policy", async () => {
+  const context = buildConstructXPlanningContext({
+    project,
+    tasks: tasks.map((entry) => entry.uid === "selected"
+      ? {
+          ...entry,
+          earliestStart: "2027-03-07T08:00:00Z",
+          earliestFinish: "2027-03-16T17:00:00Z",
+          latestStart: "2027-03-10T08:00:00Z",
+          latestFinish: "2027-03-20T17:00:00Z",
+        }
+      : entry),
+    wbsNodes,
+    lbsNodes,
+    gaebDocument,
+    selectedTaskUids: ["selected"],
+    baseUri: "https://data.example.org/project/campuslabor",
+    generatedAt: "2027-03-01T09:00:00.000Z",
+  });
+  const confirmation = buildScheduleConfirmationContext(context, {
+    includeEarliestStart: true,
+    includeEarliestFinish: false,
+    includeLatestStart: false,
+    includeLatestFinish: true,
+    includePredecessors: false,
+    includeSuccessors: false,
+    includeComment: true,
+    comment: "Bitte den Zugang berücksichtigen.",
+  });
+  const activity = confirmation.content.entities.find(
+    (entity) => entity["conx-cs:identifier"] === "2.2",
+  )!;
+  const dataset = confirmation.content.entities.find((entity) => entity.type === "dcat:Dataset")!;
+
+  assert.equal((activity["conx-cs:plannedStart"] as { value: string }).value, "2027-03-08T00:00:00");
+  assert.equal((activity["conx-cs:plannedFinish"] as { value: string }).value, "2027-03-19T00:00:00");
+  assert.ok(activity["conx-cs:earliestStart"]);
+  assert.equal(activity["conx-cs:earliestFinish"], undefined);
+  assert.equal(activity["conx-cs:latestStart"], undefined);
+  assert.ok(activity["conx-cs:latestFinish"]);
+  assert.deepEqual(dataset["dcterms:rights"], {
+    value: projectScheduleConfirmationPolicy.rightsStatement,
+    language: "de",
+  });
+  assert.ok(
+    JSON.stringify(dataset["dcterms:description"]).includes("Bitte den Zugang berücksichtigen."),
+  );
+  assert.equal(
+    confirmation.content.entities.some((entity) => entity.type === "conx-cs:PrecedenceRelationship"),
+    false,
+    "dependency information remains excluded unless requested",
+  );
+  const validation = await validateConstructXPlanningContext(
+    confirmation,
+    await loadOfficialConstructXProfiles(),
+  );
+  assert.equal(validation.conforms, true, validation.issues.join("\n"));
 });
 
 test("Construct-X export reuses the stored activity IRI for nodes and linked data", () => {

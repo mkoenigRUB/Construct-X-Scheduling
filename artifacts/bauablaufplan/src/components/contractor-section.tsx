@@ -3,6 +3,8 @@ import {
   getGetProjectPlanQueryKey,
   getListProjectsQueryKey,
   type ContractorOption,
+  type BreakdownNode,
+  type GaebDocument,
   type Project,
   type ProjectPlan,
   type ScheduleTask,
@@ -12,6 +14,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, CalendarDays, ChevronDown, ChevronRight, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ContractorDateConfirmationDialog } from "@/components/contractor-date-confirmation-dialog";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +27,9 @@ import {
 export function ContractorSection({
   project,
   tasks,
+  wbsNodes,
+  lbsNodes,
+  gaebDocument,
   expandedContractorId,
   onToggleContractor,
   selectedTaskCount,
@@ -35,6 +41,9 @@ export function ContractorSection({
 }: {
   project: Project;
   tasks: ScheduleTask[];
+  wbsNodes: BreakdownNode[];
+  lbsNodes: BreakdownNode[];
+  gaebDocument: GaebDocument | null;
   expandedContractorId: string | null;
   onToggleContractor: (contractorId: string) => void;
   selectedTaskCount: number;
@@ -141,8 +150,13 @@ export function ContractorSection({
           </p>}
           {project.contractors.length ? (
             <div className="contractor-card-grid">
-              {project.contractors.map((contractor) => (
-                <article className="contractor-card" key={contractor.id} data-testid={`contractor-card-${contractor.id}`}>
+              {project.contractors.map((contractor) => {
+                const contractorTaskUids = new Set(contractor.taskUids ?? []);
+                const selectedCompanyTaskUids = new Set(
+                  [...filteredTaskUids].filter((uid) => contractorTaskUids.has(uid)),
+                );
+                return (
+                  <article className="contractor-card" key={contractor.id} data-testid={`contractor-card-${contractor.id}`}>
                   <div className="contractor-card-icon"><Building2 size={17} /></div>
                   <button
                     type="button"
@@ -159,18 +173,29 @@ export function ContractorSection({
                       {contractor.bpn && <span className="contractor-card-bpn"><b>BPN</b> <code>{contractor.bpn}</code></span>}
                     </div>
                   </button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="contractor-assign-button"
-                    disabled={selectedTaskCount === 0 || assigningContractorId !== null || update.isPending}
-                    onClick={() => onAssignSelectedTasks(contractor.id)}
-                    title={selectedTaskCount === 0 ? "Wählen Sie zuerst Vorgänge im Gantt oder Netzplan aus." : `Ausgewählte Vorgänge ${contractor.name} zuordnen`}
-                    data-testid={`button-assign-contractor-${contractor.id}`}
-                  >
-                    {assigningContractorId === contractor.id ? "Wird zugeordnet …" : "Zuordnen"}
-                  </Button>
+                  <div className="contractor-card-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="contractor-assign-button"
+                      disabled={selectedTaskCount === 0 || assigningContractorId !== null || update.isPending}
+                      onClick={() => onAssignSelectedTasks(contractor.id)}
+                      title={selectedTaskCount === 0 ? "Wählen Sie zuerst Vorgänge im Gantt oder Netzplan aus." : `Ausgewählte Vorgänge ${contractor.name} zuordnen`}
+                      data-testid={`button-assign-contractor-${contractor.id}`}
+                    >
+                      {assigningContractorId === contractor.id ? "Wird zugeordnet …" : "Zuordnen"}
+                    </Button>
+                    <ContractorDateConfirmationDialog
+                      project={project}
+                      contractor={contractor}
+                      tasks={tasks}
+                      wbsNodes={wbsNodes}
+                      lbsNodes={lbsNodes}
+                      gaebDocument={gaebDocument}
+                      selectedTaskUids={selectedCompanyTaskUids}
+                    />
+                  </div>
                   <button
                     type="button"
                     className="contractor-remove"
@@ -182,8 +207,9 @@ export function ContractorSection({
                   >
                     <X size={15} />
                   </button>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           ) : (
             <p className="contractor-empty">Noch keine Auftragnehmer zugeordnet.</p>

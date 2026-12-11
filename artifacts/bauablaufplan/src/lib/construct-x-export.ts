@@ -664,6 +664,16 @@ export function constructXRefinementRequestFileName(projectName: string): string
   return `construct-x-${safeName || "projekt"}-feinterminierungsanfrage.json`;
 }
 
+export function constructXDateConfirmationPlanningContextFileName(projectName: string): string {
+  const safeName = safeProjectFileSegment(projectName);
+  return `construct-x-${safeName || "projekt"}-terminabstimmung.json`;
+}
+
+export function constructXDateConfirmationNotificationFileName(projectName: string): string {
+  const safeName = safeProjectFileSegment(projectName);
+  return `construct-x-${safeName || "projekt"}-terminbestaetigung.json`;
+}
+
 function safeProjectFileSegment(projectName: string): string {
   return projectName
     .normalize("NFD")

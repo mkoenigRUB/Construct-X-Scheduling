@@ -88,12 +88,22 @@ test("Task editor saves changes and shows them again after a full page reload", 
         trades: ["TGA-Rohinstallation", "Leitungs- und Trassenbau"],
         bpn: "BPNL000000000AAA",
         taskUids: ["a"],
+      }, {
+        id: "west-elektro",
+        name: "Westfalen Elektroinstallation GmbH",
+        trades: ["Elektroinstallation"],
+        bpn: "BPNL000000000BBB",
+        taskUids: ["a"],
       }],
     },
     tasks: [
       task("a", "Montage", 1),
       {
         ...task("b", "Abnahme", 1),
+        earliestStart: "2026-01-01T08:00:00Z",
+        earliestFinish: "2026-01-02T16:00:00Z",
+        latestStart: "2026-01-04T08:00:00Z",
+        latestFinish: "2026-01-05T16:00:00Z",
         wbsNodeId: "psp-2-child",
         lbsNodeId: "lbs-2-child",
         gaebAllocations: [{ splitId: "split-filter-b", quantity: 1 }],
@@ -560,6 +570,119 @@ test("Task editor saves changes and shows them again after a full page reload", 
       await evaluate<boolean>(`document.querySelector('[data-testid="gaeb-entry-bvbs-position-filter"]') !== null && document.querySelector('[data-testid="gaeb-entry-bvbs-position-og"]') === null`),
       true,
       "the LV should show only the selected activity's assigned positions",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-request-date-confirmation-ruhr-tga"]').disabled`),
+      false,
+      "a selected activity assigned to the contractor should enable a date-confirmation request",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-request-date-confirmation-west-elektro"]').disabled`),
+      true,
+      "a selected activity assigned to another contractor must not enable this company's request",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-request-date-confirmation-ruhr-tga"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-date-confirmation-ruhr-tga"]') !== null`,
+      "the date-confirmation dialog for the selected company",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="confirmation-task-b"]')?.textContent.includes("Abnahme") && document.querySelector('[data-testid="confirmation-task-a"]') === null`),
+      true,
+      "the dialog should show only selected activities assigned to this contractor",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelectorAll('[data-testid="dialog-date-confirmation-ruhr-tga"] [role="radio"]')[1].disabled`),
+      true,
+      "detailed planning should remain unavailable",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="checkbox-confirmation-start"]').checked && document.querySelector('[data-testid="checkbox-confirmation-start"]').disabled && document.querySelector('[data-testid="checkbox-confirmation-finish"]').checked && document.querySelector('[data-testid="checkbox-confirmation-finish"]').disabled`),
+      true,
+      "start and finish dates should be mandatory and not deselectable",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="select-confirmation-policy"]').value === "project-schedule-confirmation"`),
+      true,
+      "the dialog should provide the project-only date-confirmation policy",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-confirmation-earliest-start"]').click(); document.querySelector('[data-testid="checkbox-confirmation-latest-finish"]').click(); document.querySelector('[data-testid="checkbox-confirmation-predecessors"]').click(); document.querySelector('[data-testid="checkbox-confirmation-comment"]').click()`);
+    await evaluate(`(() => {
+      const textarea = document.querySelector('[data-testid="textarea-confirmation-comment"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+      setter.call(textarea, "Bitte Zugangszeiten beachten.");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      textarea.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await evaluate(`document.querySelector('[data-testid="tab-confirmation-planning-context"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-json-preview-source"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="construct-x-json-preview-code"]').textContent.includes("Keine Weitergabe")`),
+      true,
+      "the planning context should carry the selected policy's rights statement",
+    );
+    await evaluate(`window.__exportDownloads = []; document.querySelector('[data-testid="button-download-date-confirmation"]').click()`);
+    await waitForBrowser(
+      `window.__exportDownloads.length === 2`,
+      "the notification and restricted planning-context JSON files",
+    );
+    const confirmationExport = await evaluate<{
+      files: string[];
+      taskIdentifiers: string[];
+      targetIris: string[];
+      earliestStart: boolean;
+      earliestFinish: boolean;
+      latestStart: boolean;
+      latestFinish: boolean;
+      relationshipCount: number;
+      rights: string;
+      comment: string;
+      receiverBpn: string;
+      notificationTitle: string;
+    }>(
+      `(async () => {
+        const files = await Promise.all(window.__exportDownloads.map(async file => ({
+          name: file.name,
+          json: JSON.parse(await file.blob.text()),
+        })));
+        const context = files.find(file => file.json.semanticModel?.type === "PlanningContext").json;
+        const notification = files.find(file => file.json.header?.context === "ConstructX-NotificationAPI-TaskRequest:1.0.0").json;
+        const activity = context.content.entities.find(entity => entity["conx-cs:identifier"] === "b");
+        const dataset = context.content.entities.find(entity => entity.type === "dcat:Dataset");
+        return {
+          files: files.map(file => file.name).sort(),
+          taskIdentifiers: context.content.entities.filter(entity => entity.type === "conx-cs:Activity").map(entity => entity["conx-cs:identifier"]),
+          targetIris: notification.content.subjectAssignments.map(subject => subject.assignedResource),
+          earliestStart: Boolean(activity["conx-cs:earliestStart"]),
+          earliestFinish: Boolean(activity["conx-cs:earliestFinish"]),
+          latestStart: Boolean(activity["conx-cs:latestStart"]),
+          latestFinish: Boolean(activity["conx-cs:latestFinish"]),
+          relationshipCount: context.content.entities.filter(entity => entity.type === "conx-cs:PrecedenceRelationship").length,
+          rights: dataset["dcterms:rights"].value,
+          comment: JSON.stringify(dataset["dcterms:description"]),
+          receiverBpn: notification.header.receiverBpn,
+          notificationTitle: notification.content.title,
+        };
+      })()`,
+    );
+    assert.deepEqual(confirmationExport.files, [
+      "construct-x-uitestprojekt-terminabstimmung.json",
+      "construct-x-uitestprojekt-terminbestaetigung.json",
+    ]);
+    assert.deepEqual(confirmationExport.taskIdentifiers, ["a", "b"], "only the selected task and explicitly requested predecessor context should be present");
+    assert.deepEqual(confirmationExport.targetIris, ["https://www.construct-x.org/id/project/00000000-0000-4000-8000-000000000001/activity/b"]);
+    assert.equal(confirmationExport.earliestStart, true);
+    assert.equal(confirmationExport.earliestFinish, false);
+    assert.equal(confirmationExport.latestStart, false);
+    assert.equal(confirmationExport.latestFinish, true);
+    assert.equal(confirmationExport.relationshipCount, 1);
+    assert.match(confirmationExport.rights, /Keine Weitergabe/);
+    assert.match(confirmationExport.comment, /Bitte Zugangszeiten beachten/);
+    assert.equal(confirmationExport.receiverBpn, "BPNL000000000AAA");
+    assert.match(confirmationExport.notificationTitle, /Bitte Termin bestätigen: Abnahme/);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="dialog-date-confirmation-ruhr-tga"]') === null`,
+      "the closed date-confirmation request after JSON downloads",
     );
     await evaluate(`document.querySelector('[data-testid="checkbox-filter-contractor-task-b"]').click()`);
     await waitForBrowser(

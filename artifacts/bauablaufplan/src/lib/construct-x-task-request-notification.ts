@@ -45,6 +45,7 @@ type TaskRequestInput = {
   expectedResponseBy: string;
   sentDateTime: string;
   messageId: string;
+  title?: string;
 };
 
 function safeSegment(value: string): string {
@@ -102,9 +103,9 @@ export function buildConstructXTaskRequestNotification(
     content: {
       id: `${baseUri}/notification-content/${safeSegment(contentIdentifier)}`,
       identifier: contentIdentifier,
-      title: targets.length === 1
+      title: input.title?.trim() || (targets.length === 1
         ? `Anforderung Feinterminplanung ${targets[0].name}`
-        : `Anforderung Feinterminplanung (${targets.length} Vorgänge) – ${input.project.name}`,
+        : `Anforderung Feinterminplanung (${targets.length} Vorgänge) – ${input.project.name}`),
       notificationType: "TaskRequested",
       taskType: "DetailedScheduling",
       contextResource: input.contextResource,
