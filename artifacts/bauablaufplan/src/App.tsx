@@ -53,6 +53,9 @@ const toDateTimeLocal = (value?: string | null) => {
     .slice(0, 16);
 };
 const cls = (...values: Array<string | false | undefined>) => values.filter(Boolean).join(' ');
+const displayBreakdownName = (kind: StructureKind, name: string) => kind === 'wbs'
+  ? name.replace(/^\s*\d+(?:\.\d+)*(?:[.)])?(?:\s*[-–—:]\s*|\s+)/, '').trim()
+  : name;
 type PredecessorRelationEdit = {
   relationshipType: ScheduleTask['predecessorRelationships'][number]['relationshipType'];
   lag: string;
@@ -922,10 +925,11 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
       {(() => {
         const hasChildren = nodesFor(kind).some(child => child.parentId === node.id);
         const collapsed = collapsedStructureNodes[kind].has(node.id);
+        const displayName = displayBreakdownName(kind, node.name);
         return <>
       <div className={cls('structure-node', structureSelection?.kind === kind && structureSelection.nodeId === node.id && 'structure-node-active')} style={{ '--node-depth': depth } as CSSProperties}>
         {hasChildren
-          ? <button type="button" className="structure-collapse-toggle" onClick={() => toggleStructureNode(kind, node.id)} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'}: ${node.name}`} title={collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'} data-testid={`button-toggle-structure-${kind}-${node.id}`}>{collapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}</button>
+          ? <button type="button" className="structure-collapse-toggle" onClick={() => toggleStructureNode(kind, node.id)} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'}: ${displayName}`} title={collapsed ? 'Unterpunkte einblenden' : 'Unterpunkte ausblenden'} data-testid={`button-toggle-structure-${kind}-${node.id}`}>{collapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}</button>
           : <span className="structure-collapse-spacer" aria-hidden="true"/>}
         {structureEditMode[kind] && editing?.kind === kind && editing.id === node.id ? <form className="structure-rename" onSubmit={event => {
           event.preventDefault();
@@ -933,10 +937,10 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
           if (!value) return;
           setNodesFor(kind, nodesFor(kind).map(item => item.id === node.id ? { ...item, name: value.slice(0, 160) } : item));
           setEditing(null);
-        }}><Input autoFocus value={editName} maxLength={160} aria-label="Bezeichnung bearbeiten" onChange={event => setEditName(event.target.value)}/><button aria-label="Änderung übernehmen" type="submit" className="icon-action"><Check size={15}/></button><button aria-label="Bearbeitung abbrechen" type="button" className="icon-action" onClick={() => setEditing(null)}><X size={15}/></button></form> : <button type="button" className="structure-node-select" onClick={() => onSelectStructure(kind, node.id)} aria-pressed={structureSelection?.kind === kind && structureSelection.nodeId === node.id} data-testid={`button-select-structure-${kind}-${node.id}`} title="Vorgänge im Bauablauf filtern">{node.name}</button>}
+        }}><Input autoFocus value={editName} maxLength={160} aria-label="Bezeichnung bearbeiten" onChange={event => setEditName(event.target.value)}/><button aria-label="Änderung übernehmen" type="submit" className="icon-action"><Check size={15}/></button><button aria-label="Bearbeitung abbrechen" type="button" className="icon-action" onClick={() => setEditing(null)}><X size={15}/></button></form> : <button type="button" className="structure-node-select" onClick={() => onSelectStructure(kind, node.id)} aria-pressed={structureSelection?.kind === kind && structureSelection.nodeId === node.id} data-testid={`button-select-structure-${kind}-${node.id}`} title="Vorgänge im Bauablauf filtern">{displayName}</button>}
         {structureEditMode[kind] && <span className="structure-node-actions">
           <button className="icon-action" aria-label={`${node.name}: Unterpunkt hinzufügen`} title="Unterpunkt hinzufügen" onClick={() => { setEditing(null); expandStructureNode(kind, node.id); setAdding({ kind, parentId: node.id }); setNewName(''); }}><Plus size={14}/></button>
-          <button className="icon-action" aria-label={`${node.name}: umbenennen`} title="Umbenennen" onClick={() => { setEditing({ kind, id: node.id }); setEditName(node.name); setAdding(null); }}><Pencil size={13}/></button>
+          <button className="icon-action" aria-label={`${displayName}: umbenennen`} title="Umbenennen" onClick={() => { setEditing({ kind, id: node.id }); setEditName(displayName); setAdding(null); }}><Pencil size={13}/></button>
           <button className="icon-action danger-action" aria-label={`${node.name}: löschen`} title="Löschen" onClick={() => {
             const all = nodesFor(kind);
             const descendants = new Set<string>([node.id]);

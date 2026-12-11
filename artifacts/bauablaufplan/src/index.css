@@ -466,7 +466,7 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-tree-toolbar-actions .button { height: 28px; gap: 5px; font-size: 9px; }
 .gaeb-tree-shell .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto auto; gap: 7px; align-items: center; padding: 3px 0; }
 .gaeb-tree-shell:not(.gaeb-editable) .gaeb-entry-line { grid-template-columns: minmax(0,1fr) auto; }
-.gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 19px minmax(36px,62px) minmax(0,1fr); gap: 5px; align-items: center; }
+.gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 19px max-content minmax(0,1fr); gap: 4px; align-items: center; }
 .gaeb-tree-shell .gaeb-ordinal { font-size: 7px; }
 .gaeb-tree-shell .gaeb-entry-label { font-size: 9px; }
 .gaeb-tree-shell .gaeb-short-text, .gaeb-tree-shell .gaeb-long-text { margin-left: 20px; }
@@ -480,7 +480,7 @@ tbody tr:hover { background: #f7fafc; }
 .gaeb-entry:last-child { border-bottom: 0; }
 .gaeb-entry-line { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; min-height: 35px; padding: 2px 0; }
 .gaeb-entry-heading { background: #fbfdfe; }
-.gaeb-entry-primary { display: grid; grid-template-columns: 19px minmax(48px,74px) minmax(0,1fr); gap: 6px; min-width: 0; align-items: center; }
+.gaeb-entry-primary { display: grid; grid-template-columns: 19px max-content minmax(0,1fr); gap: 4px; min-width: 0; align-items: center; }
 .gaeb-entry-line > .gaeb-quantity { grid-column: 2; }
 .gaeb-entry-line > .gaeb-entry-actions { grid-column: 3; }
 .gaeb-ordinal { padding-top: 3px; color: #678295; font-family: var(--app-font-mono); font-size: 8px; overflow-wrap: anywhere; }
@@ -982,8 +982,8 @@ tbody tr:hover { background: #f7fafc; }
   .gaeb-tree-shell.gaeb-editable .gaeb-entry-primary { grid-column: 1 / -1; width: 100%; }
   .gaeb-tree-shell.gaeb-editable .gaeb-entry-line > .gaeb-quantity { grid-column: 1; min-width: 0; flex-direction: row; justify-self: end; }
   .gaeb-tree-shell.gaeb-editable .gaeb-entry-line > .gaeb-entry-actions { grid-column: 2; justify-self: end; }
-  .gaeb-entry-primary { grid-template-columns: 19px minmax(38px,52px) minmax(0,1fr); gap: 4px; }
-  .gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 19px minmax(36px,48px) minmax(0,1fr); gap: 4px; }
+  .gaeb-entry-primary { grid-template-columns: 19px max-content minmax(0,1fr); gap: 3px; }
+  .gaeb-tree-shell .gaeb-entry-primary { grid-template-columns: 19px max-content minmax(0,1fr); gap: 3px; }
   .gaeb-ordinal { font-size: 7px; }
   .gaeb-entry-label { font-size: 9px; }
   .gaeb-short-text, .gaeb-long-text { margin-left: 19px; }
