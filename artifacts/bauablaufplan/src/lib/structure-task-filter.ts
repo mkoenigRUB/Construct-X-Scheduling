@@ -16,13 +16,14 @@ export type StructureTaskRef = {
 };
 
 export type StructureTaskFilter = {
-  kind: StructureSelectionKind;
-  nodeId: string;
   label: string;
   matchTaskUids: Set<string>;
   includedTaskUids: Set<string>;
   contextTaskUids: Set<string>;
-};
+} & (
+  | { kind: StructureSelectionKind; nodeId: string }
+  | { kind: "contractor-activities"; nodeId: null }
+);
 
 export type GaebFilterEntryRef = {
   id: string;
@@ -35,6 +36,54 @@ export type GaebFilterEntryRef = {
 type GaebTaskRef = StructureTaskRef & {
   gaebAllocations?: { splitId: string }[];
 };
+
+export function getAssignedNodeIds(
+  nodes: StructureNodeRef[],
+  assignmentsByTaskUid: Record<string, string>,
+  taskUids: Set<string>,
+): Set<string> {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const visibleIds = new Set<string>();
+  for (const uid of taskUids) {
+    let nodeId: string | null | undefined = assignmentsByTaskUid[uid];
+    const seen = new Set<string>();
+    while (nodeId && !seen.has(nodeId)) {
+      seen.add(nodeId);
+      const node = byId.get(nodeId);
+      if (!node) break;
+      visibleIds.add(node.id);
+      nodeId = node.parentId;
+    }
+  }
+  return visibleIds;
+}
+
+export function getGaebEntryIdsForTasks<T extends GaebFilterEntryRef, U extends GaebTaskRef>(
+  entries: T[],
+  tasks: U[],
+  taskUids: Set<string>,
+): Set<string> {
+  const splitIds = new Set(tasks
+    .filter((task) => taskUids.has(task.uid))
+    .flatMap((task) => task.gaebAllocations ?? [])
+    .map((allocation) => allocation.splitId));
+  const visibleIds = new Set(entries
+    .filter((entry) => entry.kind === "position" && (entry.quantitySplits ?? []).some((split) => splitIds.has(split.id)))
+    .map((entry) => entry.id));
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  for (const id of [...visibleIds]) {
+    let entry = byId.get(id);
+    const seen = new Set<string>();
+    while (entry?.parentId && !seen.has(entry.id)) {
+      seen.add(entry.id);
+      const parent = byId.get(entry.parentId);
+      if (!parent) break;
+      visibleIds.add(parent.id);
+      entry = parent;
+    }
+  }
+  return visibleIds;
+}
 
 export function getStructureDescendantIds(
   nodes: StructureNodeRef[],
@@ -173,6 +222,23 @@ export function createGaebTaskFilter<T extends GaebTaskRef>(
     kind: "gaeb",
     nodeId: entryId,
     label: labelParts.join(" / "),
+    matchTaskUids,
+    ...taskContext(tasks, matchTaskUids),
+  };
+}
+
+export function createTaskUidFilter<T extends StructureTaskRef>(
+  taskUids: Set<string>,
+  tasks: T[],
+  label = "Auftragnehmer-Aktivitäten",
+): StructureTaskFilter | null {
+  const validTaskUids = new Set(tasks.map((task) => task.uid));
+  const matchTaskUids = new Set([...taskUids].filter((uid) => validTaskUids.has(uid)));
+  if (!matchTaskUids.size) return null;
+  return {
+    kind: "contractor-activities",
+    nodeId: null,
+    label,
     matchTaskUids,
     ...taskContext(tasks, matchTaskUids),
   };

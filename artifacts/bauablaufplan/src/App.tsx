@@ -24,7 +24,7 @@ import { GaebStructureCard } from '@/components/gaeb-structure-card';
 import { TaskRefinementImportDialog } from '@/components/task-refinement-import-dialog';
 import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib/gantt-calendar';
 import { getDependencyPresentation, getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
-import { createGaebTaskFilter, createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
+import { createGaebTaskFilter, createStructureTaskFilter, createTaskUidFilter, getAssignedNodeIds, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
 import { getLeafTaskUids, getTaskSelectionCheckboxStates, normalizeTaskSelection, toggleTaskSelection, type TaskSelectionCheckboxState } from '@/lib/task-selection';
 import { Toaster } from '@/components/ui/toaster';
@@ -753,7 +753,7 @@ function collapsedTopLevelNodes(nodes: BreakdownNode[]): Set<string> {
     .map(node => node.id));
 }
 
-function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt, editingTask, onEditTask, structureSelection, onSelectStructure, onSelectGaebEntry }: {
+function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt, editingTask, onEditTask, structureSelection, taskFilterUids, onSelectStructure, onSelectGaebEntry }: {
   projectId: string;
   projectName: string;
   scheduleRevision: string;
@@ -766,6 +766,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   editingTask: ScheduleTask | null;
   onEditTask: (task: ScheduleTask | null) => void;
   structureSelection: { kind: StructureSelectionKind; nodeId: string } | null;
+  taskFilterUids: Set<string> | null;
   onSelectStructure: (kind: StructureSelectionKind, nodeId: string) => void;
   onSelectGaebEntry: (entryId: string) => void;
 }) {
@@ -779,6 +780,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     wbs: collapsedTopLevelNodes(wbsNodes),
     lbs: collapsedTopLevelNodes(lbsNodes),
   }));
+  const collapsedNodesBeforeTaskFilter = useRef<Record<StructureKind, Set<string>> | null>(null);
   const [adding, setAdding] = useState<{ kind: StructureKind; parentId: string | null } | null>(null);
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ kind: StructureKind; id: string } | null>(null);
@@ -892,6 +894,35 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     next.delete(nodeId);
     return { ...current, [kind]: next };
   });
+  useEffect(() => {
+    if (!taskFilterUids?.size) {
+      if (collapsedNodesBeforeTaskFilter.current) {
+        setCollapsedStructureNodes({
+          wbs: new Set(collapsedNodesBeforeTaskFilter.current.wbs),
+          lbs: new Set(collapsedNodesBeforeTaskFilter.current.lbs),
+        });
+        collapsedNodesBeforeTaskFilter.current = null;
+      }
+      return;
+    }
+    setCollapsedStructureNodes(current => {
+      if (!collapsedNodesBeforeTaskFilter.current) {
+        collapsedNodesBeforeTaskFilter.current = {
+          wbs: new Set(current.wbs),
+          lbs: new Set(current.lbs),
+        };
+      }
+      const next = { ...current, wbs: new Set(current.wbs), lbs: new Set(current.lbs) };
+      for (const kind of ['wbs', 'lbs'] as const) {
+        const nodes = nodesFor(kind);
+        const visibleIds = getAssignedNodeIds(nodes, assignmentMap(kind), taskFilterUids);
+        for (const id of visibleIds) {
+          if (nodes.some(node => node.parentId === id)) next[kind].delete(id);
+        }
+      }
+      return next;
+    });
+  }, [taskFilterUids, wbs, lbs, wbsAssignments, lbsAssignments]);
   const getLabel = (kind: StructureKind, nodeId: string, seen = new Set<string>()): string => {
     const node = nodesFor(kind).find(item => item.id === nodeId);
     if (!node || seen.has(node.id)) return node?.name || '';
@@ -912,8 +943,8 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
     })));
   const predecessorChoices = tasks.filter(task => task.uid !== editingTask?.uid)
     .map(task => ({ id: task.uid, label: task.name, detail: task.outlineNumber || task.id }));
-  const nested = (kind: StructureKind, parentId: string | null, depth = 0): ReactNode =>
-    nodesFor(kind).filter(node => node.parentId === parentId).map(node => <div className="structure-node-wrap" key={node.id}>
+  const nested = (kind: StructureKind, parentId: string | null, depth = 0, visibleNodeIds?: Set<string>): ReactNode =>
+    nodesFor(kind).filter(node => node.parentId === parentId && (!visibleNodeIds || visibleNodeIds.has(node.id))).map(node => <div className="structure-node-wrap" key={node.id}>
       {(() => {
         const hasChildren = nodesFor(kind).some(child => child.parentId === node.id);
         const collapsed = collapsedStructureNodes[kind].has(node.id);
@@ -959,7 +990,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         setNodesFor(kind, [...nodesFor(kind), { id: crypto.randomUUID(), name: name.slice(0, 160), parentId: node.id }]);
         setAdding(null); setNewName('');
       }}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Unterpunkts" aria-label="Name des Unterpunkts" onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
-      {!collapsed && nested(kind, node.id, depth + 1)}
+       {!collapsed && nested(kind, node.id, depth + 1, visibleNodeIds)}
         </>;
       })()}
     </div>);
@@ -1085,6 +1116,10 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
   const structureColumn = (kind: StructureKind, title: string, icon: ReactNode) => {
     const nodes = nodesFor(kind);
     const assignments = assignmentMap(kind);
+    const visibleNodeIds = taskFilterUids
+      ? getAssignedNodeIds(nodes, assignments, taskFilterUids)
+      : null;
+    const visibleNodes = visibleNodeIds ? nodes.filter(node => visibleNodeIds.has(node.id)) : nodes;
     const editingEnabled = structureEditMode[kind];
     const activeForm = editing?.kind === kind || adding?.kind === kind;
     const expandableNodeIds = nodes
@@ -1113,12 +1148,14 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
       {editingEnabled && <div className="structure-toolbar"><Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button></div>}
       {editingEnabled && adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
       <div className="gaeb-tree-toolbar structure-tree-toolbar" data-testid={`structure-${kind}-list-toolbar`}>
-        <b>{kind === 'wbs' ? 'Hauptaufgaben' : 'Orte'} ({nodes.length} {nodes.length === 1 ? 'Eintrag' : 'Einträge'})</b>
+         <b>{kind === 'wbs' ? 'Hauptaufgaben' : 'Orte'} ({visibleNodeIds ? `${visibleNodes.length} von ${nodes.length}` : nodes.length} {nodes.length === 1 ? 'Eintrag' : 'Einträge'})</b>
         <button type="button" disabled={expandableNodeIds.length === 0} onClick={() => toggleAllStructureNodes(kind, expandableNodeIds, allExpanded)} data-testid={`button-toggle-all-structure-${kind}`}>
           {allExpanded ? 'Alle zuklappen' : 'Alle aufklappen'}
         </button>
       </div>
-      <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>{kind === 'wbs' ? 'Noch keine Hauptaufgaben angelegt.' : 'Noch keine Orte angelegt.'}</span></div>}</div>
+       <div className="structure-tree">{visibleNodeIds && visibleNodes.length === 0
+         ? <div className="structure-empty" data-testid={`structure-${kind}-filter-empty`}><Layers3 size={17}/><span>Keine {kind === 'wbs' ? 'PSP-Einträge' : 'Orte'} den ausgewählten Vorgängen zugeordnet.</span></div>
+         : nodes.length ? nested(kind, null, 0, visibleNodeIds ?? undefined) : <div className="structure-empty"><Layers3 size={17}/><span>{kind === 'wbs' ? 'Noch keine Hauptaufgaben angelegt.' : 'Noch keine Orte angelegt.'}</span></div>}</div>
       {(editingEnabled || dirty[kind]) && <>
         {dirty[kind] && <p className="structure-unsaved-note" role="status">Ungespeicherte Änderungen</p>}
         <Button className="structure-save" onClick={() => save(kind)} disabled={!dirty[kind] || saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>
@@ -1137,6 +1174,7 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
         scheduleRevision={scheduleRevision}
         document={gaebDocument}
         tasks={tasks}
+        taskFilterUids={taskFilterUids}
         selectedEntryId={structureSelection?.kind === 'gaeb' ? structureSelection.nodeId : null}
         onSelectEntry={onSelectGaebEntry}
       />
@@ -1372,6 +1410,7 @@ function ProjectDetail() {
   const [editingTask, setEditingTask] = useState<ScheduleTask | null>(null);
   const [structureSelection, setStructureSelection] = useState<{ kind: StructureSelectionKind; nodeId: string } | null>(null);
   const [selectedExportTaskUids, setSelectedExportTaskUids] = useState<Set<string>>(() => new Set());
+  const [filteredContractorTaskUids, setFilteredContractorTaskUids] = useState<Set<string>>(() => new Set());
   const [expandedContractorId, setExpandedContractorId] = useState<string | null>(null);
   const [contractorAssignmentError, setContractorAssignmentError] = useState('');
   const [assigningContractorId, setAssigningContractorId] = useState<string | null>(null);
@@ -1382,6 +1421,7 @@ function ProjectDetail() {
   const updateContractorTasks = useUpdateContractorTasks();
   useEffect(() => {
     setSelectedExportTaskUids(new Set());
+    setFilteredContractorTaskUids(new Set());
     setExpandedContractorId(null);
     setContractorAssignmentError('');
     setAssigningContractorId(null);
@@ -1395,9 +1435,16 @@ function ProjectDetail() {
     const nodes = structureSelection.kind === 'wbs' ? plan.data.wbsNodes : plan.data.lbsNodes;
     return createStructureTaskFilter(structureSelection.kind, structureSelection.nodeId, nodes, plan.data.tasks);
   }, [plan.data, structureSelection]);
+  const contractorActivityFilter = useMemo(() => (
+    plan.data
+      ? createTaskUidFilter(filteredContractorTaskUids, plan.data.tasks)
+      : null
+  ), [filteredContractorTaskUids, plan.data]);
   if (plan.isLoading) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projektplan" description="Projektinformationen und Bauablauf."/><div className="content-panel"><Skeleton rows={6}/></div></>;
   if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
   const { project, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt } = plan.data;
+  const activeTaskFilter = contractorActivityFilter ?? structureFilter;
+  const activeContractorFilterUids = contractorActivityFilter?.matchTaskUids ?? null;
   const currentExportTaskUids = normalizeTaskSelection(tasks, selectedExportTaskUids);
   const leafTaskUids = getLeafTaskUids(tasks);
   const selectedLeafTaskUids = new Set([...currentExportTaskUids].filter((uid) => leafTaskUids.has(uid)));
@@ -1447,7 +1494,21 @@ function ProjectDetail() {
   const toggleExpandedContractor = (contractorId: string) => {
     setExpandedContractorId((current) => current === contractorId ? null : contractorId);
   };
+  const toggleContractorActivityFilter = (taskUid: string) => {
+    setStructureSelection(null);
+    setFilteredContractorTaskUids((current) => {
+      const next = new Set(current);
+      if (next.has(taskUid)) next.delete(taskUid);
+      else next.add(taskUid);
+      return next;
+    });
+  };
+  const clearTaskFilters = () => {
+    setStructureSelection(null);
+    setFilteredContractorTaskUids(new Set());
+  };
   const selectStructure = (kind: StructureSelectionKind, nodeId: string) => {
+    setFilteredContractorTaskUids(new Set());
     if (structureSelection?.kind === kind && structureSelection.nodeId === nodeId) {
       setStructureSelection(null);
       return;
@@ -1463,9 +1524,9 @@ function ProjectDetail() {
       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
       <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
     </>}
-    <ContractorSection project={project} tasks={tasks} expandedContractorId={expandedContractorId} onToggleContractor={toggleExpandedContractor} selectedTaskCount={selectedLeafTaskUids.size} assigningContractorId={assigningContractorId} assignmentError={contractorAssignmentError} onAssignSelectedTasks={assignSelectedTasks}/>
-    <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
-    <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
+    <ContractorSection project={project} tasks={tasks} expandedContractorId={expandedContractorId} onToggleContractor={toggleExpandedContractor} selectedTaskCount={selectedLeafTaskUids.size} assigningContractorId={assigningContractorId} assignmentError={contractorAssignmentError} onAssignSelectedTasks={assignSelectedTasks} filteredTaskUids={filteredContractorTaskUids} onToggleTaskFilter={toggleContractorActivityFilter}/>
+    <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={activeTaskFilter} onClearStructureFilter={clearTaskFilters} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
+    <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} taskFilterUids={activeContractorFilterUids} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;
 }
 

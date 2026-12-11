@@ -592,6 +592,8 @@ tbody tr:hover { background: #f7fafc; }
 .contractor-activity-card-heading code { color: #557488; font: 500 8px/1.3 var(--app-font-mono); }
 .contractor-activity-card-heading > span { color: #547383; font-size: 8px; }
 .contractor-activity-card h4 { margin: 5px 0; color: #234b64; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.contractor-activity-filter { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: #59798b; font-size: 8px; line-height: 1.3; cursor: pointer; }
+.contractor-activity-filter input { width: 13px; height: 13px; margin: 0; accent-color: #07517c; }
 .contractor-activity-card p { display: flex; align-items: center; gap: 5px; margin: 0; color: #6d8492; font-size: 8px; font-variant-numeric: tabular-nums; }
 .contractor-activity-card p svg { flex: 0 0 auto; }
 .contractor-assignment-warning { margin: 8px 0 0; color: #946224; font-size: 9px; }

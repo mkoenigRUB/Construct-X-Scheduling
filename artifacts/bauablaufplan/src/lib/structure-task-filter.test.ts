@@ -3,6 +3,9 @@ import test from "node:test";
 import {
   createGaebTaskFilter,
   createStructureTaskFilter,
+  createTaskUidFilter,
+  getAssignedNodeIds,
+  getGaebEntryIdsForTasks,
   getStructureDescendantIds,
   getStructureNodeLabel,
 } from "./structure-task-filter.ts";
@@ -40,6 +43,23 @@ test("leaf LBS filter matches only tasks assigned to that place", () => {
   assert.deepEqual([...filter.contextTaskUids], ["summary"]);
   assert.deepEqual([...filter.includedTaskUids], ["room-a-work", "summary"]);
   assert.equal(filter.label, "Gebäude / Erdgeschoss / Raum A");
+});
+
+test("selected contractor activities filter schedule tasks and retain their summary context", () => {
+  const filter = createTaskUidFilter(new Set(["room-a-work"]), tasks);
+
+  assert.ok(filter);
+  assert.equal(filter.kind, "contractor-activities");
+  assert.deepEqual([...filter.matchTaskUids], ["room-a-work"]);
+  assert.deepEqual([...filter.includedTaskUids], ["room-a-work", "summary"]);
+  assert.deepEqual([...filter.contextTaskUids], ["summary"]);
+});
+
+test("selected contractor activities keep only their assigned structure path", () => {
+  assert.deepEqual(
+    [...getAssignedNodeIds(nodes, { "room-a-work": "room-a", "room-b-work": "room-b" }, new Set(["room-a-work"]))],
+    ["room-a", "floor-1", "root"],
+  );
 });
 
 test("selected structure with no tasks returns an empty filter result", () => {
@@ -87,4 +107,8 @@ test("GAEB title and position filters follow split assignments", () => {
   assert.deepEqual([...titleFilter.matchTaskUids], ["room-a-work", "room-b-work"]);
   assert.deepEqual([...titleFilter.contextTaskUids], ["summary"]);
   assert.equal(createGaebTaskFilter("missing", entries, gaebTasks), null);
+  assert.deepEqual(
+    [...getGaebEntryIdsForTasks(entries, gaebTasks, new Set(["room-a-work"]))],
+    ["position-eg", "heading"],
+  );
 });

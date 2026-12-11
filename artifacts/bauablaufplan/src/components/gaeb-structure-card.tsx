@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getGetProjectPlanQueryKey, type GaebDocument, type GaebEntry, type GaebQuantitySplit, type ProjectPlan, type ScheduleTask, useUpdateGaebEntries, useUpdateGaebQuantitySplits } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Pencil, Save } from "lucide-react";
 import { GaebEntryTree } from "@/components/gaeb-entry-tree";
 import { Button } from "@/components/ui/button";
+import { getGaebEntryIdsForTasks } from "@/lib/structure-task-filter";
 
 export function GaebStructureCard({
   projectId,
   scheduleRevision,
   document,
   tasks,
+  taskFilterUids,
   selectedEntryId,
   onSelectEntry,
 }: {
@@ -17,6 +19,7 @@ export function GaebStructureCard({
   scheduleRevision: string;
   document: GaebDocument | null;
   tasks: ScheduleTask[];
+  taskFilterUids: Set<string> | null;
   selectedEntryId: string | null;
   onSelectEntry: (entryId: string) => void;
 }) {
@@ -31,6 +34,10 @@ export function GaebStructureCard({
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const positionCount = draftEntries.filter((entry) => entry.kind === "position").length;
+  const visibleEntryIds = useMemo(
+    () => taskFilterUids ? getGaebEntryIdsForTasks(draftEntries, tasks, taskFilterUids) : null,
+    [draftEntries, tasks, taskFilterUids],
+  );
   useEffect(() => {
     if (!dirty) {
       setDraftEntries(entries);
@@ -99,6 +106,8 @@ export function GaebStructureCard({
             title={`Positionen (${positionCount} ${positionCount === 1 ? "Eintrag" : "Einträge"})`}
             testId="saved-gaeb-tree"
             tasks={tasks}
+            visibleEntryIds={visibleEntryIds}
+            visibleTaskUids={taskFilterUids}
             editableSplits={editMode}
             editableEntries={editMode}
             selectedEntryId={selectedEntryId}

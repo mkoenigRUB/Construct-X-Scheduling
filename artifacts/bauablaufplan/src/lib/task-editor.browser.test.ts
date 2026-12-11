@@ -94,6 +94,9 @@ test("Task editor saves changes and shows them again after a full page reload", 
       task("a", "Montage", 1),
       {
         ...task("b", "Abnahme", 1),
+        wbsNodeId: "psp-2-child",
+        lbsNodeId: "lbs-2-child",
+        gaebAllocations: [{ splitId: "split-filter-b", quantity: 1 }],
         predecessorUids: ["a"],
         predecessorRelationships: [{
           predecessorUid: "a",
@@ -124,10 +127,14 @@ test("Task editor saves changes and shows them again after a full page reload", 
     wbsNodes: [
       { id: "psp-1", name: "Rohbau", parentId: null },
       { id: "psp-1-child", name: "Baustelleneinrichtung", parentId: "psp-1" },
+      { id: "psp-2", name: "Technische Ausstattung", parentId: null },
+      { id: "psp-2-child", name: "Abnahme", parentId: "psp-2" },
     ],
     lbsNodes: [
       { id: "lbs-1", name: "Gebäude A", parentId: null },
       { id: "lbs-1-child", name: "Erdgeschoss", parentId: "lbs-1" },
+      { id: "lbs-2", name: "Gebäude B", parentId: null },
+      { id: "lbs-2-child", name: "Obergeschoss", parentId: "lbs-2" },
     ],
     gaebDocument: {
       version: "3.3",
@@ -167,6 +174,36 @@ test("Task editor saves changes and shows them again after a full page reload", 
           longText: "Langtext der Testposition",
           quantity: 1,
           quantitySplits: [{ id: "split-eg", label: "Bereich EG", quantity: 1 }],
+          unit: "psch",
+          positionType: "standard",
+        },
+        {
+          id: "bvbs-position-og",
+          parentId: "bvbs-heading",
+          depth: 1,
+          sortOrder: 2,
+          kind: "position",
+          ordinalNumber: "01.0020",
+          label: "Einrichten Obergeschoss",
+          shortText: "Einrichten Obergeschoss",
+          longText: null,
+          quantity: 1,
+          quantitySplits: [],
+          unit: "psch",
+          positionType: "standard",
+        },
+        {
+          id: "bvbs-position-filter",
+          parentId: "bvbs-heading",
+          depth: 1,
+          sortOrder: 3,
+          kind: "position",
+          ordinalNumber: "01.0030",
+          label: "Montageabschnitt",
+          shortText: "Montageabschnitt",
+          longText: null,
+          quantity: 1,
+          quantitySplits: [{ id: "split-filter-b", label: "Abnahmebereich", quantity: 1 }],
           unit: "psch",
           positionType: "standard",
         },
@@ -488,6 +525,31 @@ test("Task editor saves changes and shows them again after a full page reload", 
       await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]') === null`),
       true,
       "assignment should clear the shared checkbox selection",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-filter-contractor-task-b"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-row-b"]') !== null && document.querySelector('[data-testid="gantt-row-a"]') === null`,
+      "the Gantt view to filter to the selected contractor activity",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-select-structure-wbs-psp-2-child"]') !== null && document.querySelector('[data-testid="button-select-structure-wbs-psp-1"]') === null`),
+      true,
+      "the PSP should show only the selected activity's assigned branch",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-select-structure-lbs-lbs-2-child"]') !== null && document.querySelector('[data-testid="button-select-structure-lbs-lbs-1"]') === null`),
+      true,
+      "the LBS should show only the selected activity's assigned branch",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="gaeb-entry-bvbs-position-filter"]') !== null && document.querySelector('[data-testid="gaeb-entry-bvbs-position-og"]') === null`),
+      true,
+      "the LV should show only the selected activity's assigned positions",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-filter-contractor-task-b"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-row-b"]') !== null`,
+      "the full schedule to return after clearing the contractor activity filter",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]') !== null`),

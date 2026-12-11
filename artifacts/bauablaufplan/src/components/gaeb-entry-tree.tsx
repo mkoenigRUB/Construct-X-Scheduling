@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { GaebEntry, GaebQuantitySplit, ScheduleTask } from "@workspace/api-client-react";
 import { Check, ChevronDown, ChevronRight, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,11 +61,13 @@ function normalizeEntryOrder(entries: GaebEntry[]) {
 function QuantitySplits({
   node,
   tasks,
+  visibleTaskUids,
   editable,
   onSave,
 }: {
   node: GaebTreeNode;
   tasks: ScheduleTask[];
+  visibleTaskUids: Set<string> | null;
   editable: boolean;
   onSave?: (entryId: string, splits: GaebQuantitySplit[]) => Promise<void>;
 }) {
@@ -75,11 +77,11 @@ function QuantitySplits({
   const [error, setError] = useState("");
   const formatter = useMemo(() => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 }), []);
   useEffect(() => setDraft(node.quantitySplits ?? []), [node.quantitySplits]);
-  const allocations = new Map<string, { taskName: string; quantity: number }[]>();
+  const allocations = new Map<string, { taskUid: string; taskName: string; quantity: number }[]>();
   for (const task of tasks) {
     for (const allocation of task.gaebAllocations ?? []) {
       const split = allocations.get(allocation.splitId) ?? [];
-      split.push({ taskName: task.name, quantity: allocation.quantity });
+      split.push({ taskUid: task.uid, taskName: task.name, quantity: allocation.quantity });
       allocations.set(allocation.splitId, split);
     }
   }
@@ -93,10 +95,11 @@ function QuantitySplits({
 
   return <div className="gaeb-splits" data-testid={`gaeb-splits-${node.id}`}>
     {node.quantitySplits?.length ? node.quantitySplits.map(split => {
-      const linked = allocations.get(split.id) ?? [];
+      const allLinked = allocations.get(split.id) ?? [];
+      const linked = allLinked.filter(item => !visibleTaskUids || visibleTaskUids.has(item.taskUid));
       return <div className="gaeb-split-row" key={split.id}>
         <span><b>{split.label}</b><small>{formatter.format(split.quantity)} {node.unit || ""}</small></span>
-        {linked.length ? <small className="gaeb-split-links">{linked.map(link => `${link.taskName} (${formatter.format(link.quantity)} ${node.unit || ""})`).join(" · ")}</small> : <small className="gaeb-split-unassigned">Noch keinem Vorgang zugeordnet</small>}
+        {linked.length ? <small className="gaeb-split-links">{linked.map(link => `${link.taskName} (${formatter.format(link.quantity)} ${node.unit || ""})`).join(" · ")}</small> : <small className="gaeb-split-unassigned">{allLinked.length ? "Kein ausgewählter Vorgang zugeordnet" : "Noch keinem Vorgang zugeordnet"}</small>}
       </div>;
     }) : <small className="gaeb-split-unassigned">Noch keine Mengensplits angelegt</small>}
     {editable && !editing && <button type="button" className="gaeb-split-edit" onClick={() => { setDraft(node.quantitySplits ?? []); setError(""); setEditing(true); }} data-testid={`button-edit-splits-${node.id}`}>
@@ -142,6 +145,8 @@ function GaebEntryRows({
   expanded,
   onToggle,
   tasks,
+  visibleTaskUids,
+  visibleEntryIds,
   editableSplits,
   editableEntries,
   selectedEntryId,
@@ -156,6 +161,8 @@ function GaebEntryRows({
   expanded: Set<string>;
   onToggle: (id: string) => void;
   tasks: ScheduleTask[];
+  visibleTaskUids: Set<string> | null;
+  visibleEntryIds: Set<string> | null;
   editableSplits: boolean;
   editableEntries: boolean;
   selectedEntryId: string | null;
@@ -173,7 +180,7 @@ function GaebEntryRows({
 
   return (
     <div className="gaeb-entry-list">
-      {nodes.map((node) => {
+      {nodes.filter((node) => !visibleEntryIds || visibleEntryIds.has(node.id)).map((node) => {
         const canExpand = node.children.length > 0;
         const isExpanded = expanded.has(node.id);
         const showLongText = node.longText && node.longText !== node.shortText;
@@ -236,7 +243,7 @@ function GaebEntryRows({
                       <p>{node.longText}</p>
                     </details>
                   )}
-                  {node.kind === "position" && <QuantitySplits node={node} tasks={tasks} editable={editableSplits} onSave={onSaveSplits}/>}
+                  {node.kind === "position" && <QuantitySplits node={node} tasks={tasks} visibleTaskUids={visibleTaskUids} editable={editableSplits} onSave={onSaveSplits}/>}
                 </div>
               </div>
               {node.kind === "position" ? (
@@ -255,7 +262,7 @@ function GaebEntryRows({
             </div>
             {canExpand && isExpanded && (
               <div className="gaeb-entry-children">
-                <GaebEntryRows nodes={node.children} expanded={expanded} onToggle={onToggle} tasks={tasks} editableSplits={editableSplits} editableEntries={editableEntries} selectedEntryId={selectedEntryId} onSelectEntry={onSelectEntry} onSaveSplits={onSaveSplits} onEditEntry={onEditEntry} onDeleteEntry={onDeleteEntry} onAddChild={onAddChild} level={level + 1} />
+                <GaebEntryRows nodes={node.children} expanded={expanded} onToggle={onToggle} tasks={tasks} visibleTaskUids={visibleTaskUids} visibleEntryIds={visibleEntryIds} editableSplits={editableSplits} editableEntries={editableEntries} selectedEntryId={selectedEntryId} onSelectEntry={onSelectEntry} onSaveSplits={onSaveSplits} onEditEntry={onEditEntry} onDeleteEntry={onDeleteEntry} onAddChild={onAddChild} level={level + 1} />
               </div>
             )}
           </div>
@@ -270,6 +277,8 @@ export function GaebEntryTree({
   title = "Leistungsverzeichnis-Struktur",
   testId = "gaeb-entry-tree",
   tasks = [],
+  visibleEntryIds = null,
+  visibleTaskUids = null,
   editableSplits = false,
   editableEntries = false,
   selectedEntryId = null,
@@ -281,6 +290,8 @@ export function GaebEntryTree({
   title?: string;
   testId?: string;
   tasks?: ScheduleTask[];
+  visibleEntryIds?: Set<string> | null;
+  visibleTaskUids?: Set<string> | null;
   editableSplits?: boolean;
   editableEntries?: boolean;
   selectedEntryId?: string | null;
@@ -288,15 +299,33 @@ export function GaebEntryTree({
   onEntriesChange?: (entries: GaebEntry[]) => void;
   onSaveSplits?: (entryId: string, splits: GaebQuantitySplit[]) => Promise<void>;
 }) {
-  const displayEntries = useMemo(() => getDisplayGaebEntries(entries), [entries]);
+  const displayEntries = useMemo(() => {
+    const all = getDisplayGaebEntries(entries);
+    return visibleEntryIds ? all.filter(entry => visibleEntryIds.has(entry.id)) : all;
+  }, [entries, visibleEntryIds]);
   const tree = useMemo(() => buildGaebTree(displayEntries), [displayEntries]);
   const expandableIds = useMemo(
     () => getExpandableGaebEntryIds(displayEntries),
     [displayEntries],
   );
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const expandedBeforeFilter = useRef<Set<string> | null>(null);
   const [dialog, setDialog] = useState<EntryDialogState | null>(null);
   const [form, setForm] = useState<EntryFormValues>(() => emptyEntryForm());
+  useEffect(() => {
+    if (!visibleEntryIds) {
+      if (expandedBeforeFilter.current) {
+        setExpanded(new Set(expandedBeforeFilter.current));
+        expandedBeforeFilter.current = null;
+      }
+      return;
+    }
+    const visibleExpandableIds = getExpandableGaebEntryIds(displayEntries);
+    setExpanded(current => {
+      if (!expandedBeforeFilter.current) expandedBeforeFilter.current = new Set(current);
+      return new Set([...current, ...visibleExpandableIds]);
+    });
+  }, [visibleEntryIds, displayEntries]);
 
   const toggleEntry = (id: string) => {
     setExpanded((current) => {
@@ -455,6 +484,8 @@ export function GaebEntryTree({
           expanded={expanded}
           onToggle={toggleEntry}
           tasks={tasks}
+          visibleTaskUids={visibleTaskUids}
+          visibleEntryIds={visibleEntryIds}
           editableSplits={editableSplits}
           editableEntries={editableEntries}
           selectedEntryId={selectedEntryId}
@@ -465,7 +496,7 @@ export function GaebEntryTree({
           onAddChild={entry => addEntry(entry.id)}
         />
       ) : (
-        <p className="gaeb-empty">Keine Titel oder Positionen in dieser GAEB-Datei enthalten.</p>
+        <p className="gaeb-empty">{visibleEntryIds ? "Keine LV-Positionen den ausgewählten Vorgängen zugeordnet." : "Keine Titel oder Positionen in dieser GAEB-Datei enthalten."}</p>
       )}
       <Dialog open={!!dialog} onOpenChange={open => { if (!open) setDialog(null); }}>
         <DialogContent className="dialog-card gaeb-entry-dialog" data-testid="dialog-gaeb-entry">

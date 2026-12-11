@@ -30,6 +30,8 @@ export function ContractorSection({
   assigningContractorId,
   assignmentError,
   onAssignSelectedTasks,
+  filteredTaskUids,
+  onToggleTaskFilter,
 }: {
   project: Project;
   tasks: ScheduleTask[];
@@ -39,6 +41,8 @@ export function ContractorSection({
   assigningContractorId: string | null;
   assignmentError: string;
   onAssignSelectedTasks: (contractorId: string) => void;
+  filteredTaskUids: Set<string>;
+  onToggleTaskFilter: (taskUid: string) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -210,6 +214,16 @@ export function ContractorSection({
                           <code>{task.outlineNumber || task.id}</code>
                           <span>{task.percentComplete}%</span>
                         </div>
+                        <label className="contractor-activity-filter">
+                          <input
+                            type="checkbox"
+                            checked={filteredTaskUids.has(task.uid)}
+                            onChange={() => onToggleTaskFilter(task.uid)}
+                            aria-label={`Bauablauf, PSP, Ortsstrukturplan und LV nach ${task.name} filtern`}
+                            data-testid={`checkbox-filter-contractor-task-${task.uid}`}
+                          />
+                          <span>In allen Ansichten filtern</span>
+                        </label>
                         <h4>{task.name}</h4>
                         <p><CalendarDays size={12} />{task.startDate || "—"} – {task.finishDate || "—"}</p>
                       </article>
