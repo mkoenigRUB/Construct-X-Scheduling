@@ -419,6 +419,11 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "the saved GAEB hierarchy",
     );
     assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]') === null`),
+      true,
+      "the default full-plan JSON status should not be shown",
+    );
+    assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="button-open-construct-x-export"]') !== null`),
       true,
       "the project schedule should offer the Construct-X JSON exporter",

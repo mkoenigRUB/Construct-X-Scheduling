@@ -440,10 +440,10 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
             <span><b>{structureFilterSourceName(structureFilter.kind)}:</b> {structureFilter.label || 'Strukturpunkt'} <i>·</i> {structureFilter.matchTaskUids.size} Treffer</span>
             <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
           </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
-          <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
-            <span>{selectedExportTaskUids.size > 0 ? `JSON: ${selectedExportTaskUids.size} markiert` : 'JSON: gesamter Plan'}</span>
-            {selectedExportTaskUids.size > 0 && <button type="button" onClick={onClearExportSelection} data-testid="button-clear-plan-export-selection">Auswahl leeren</button>}
-          </div>
+          {selectedExportTaskUids.size > 0 && <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
+            <span>JSON: {selectedExportTaskUids.size} markiert</span>
+            <button type="button" onClick={onClearExportSelection} data-testid="button-clear-plan-export-selection">Auswahl leeren</button>
+          </div>}
         </div>
       </div>
       {structureFilter && <div className="structure-filter-count" data-testid="structure-filter-count">{structureFilter.matchTaskUids.size} von {tasks.length} Vorgängen im Filter</div>}
