@@ -169,6 +169,44 @@ paths:
           description: Project or contractor not found
         "409":
           description: Contractor activity assignments changed in another session
+  /projects/{projectId}/contractors/{contractorId}/tasks/in-coordination:
+    post:
+      operationId: markContractorTasksInCoordination
+      tags: [projects]
+      summary: Mark assigned activities as in date coordination
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: contractorId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractorTasksInCoordinationInput"
+      responses:
+        "200":
+          description: Updated schedule with date-coordination status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPlan"
+        "400":
+          description: Invalid activities or activities not assigned to contractor
+        "404":
+          description: Project or contractor not found
+        "409":
+          description: Schedule changed since it was loaded
   /projects/itwo-connection/options:
     get:
       operationId: listItwoProjectOptions
@@ -700,6 +738,24 @@ components:
             minLength: 1
             maxLength: 160
       required: [expectedTaskUids, taskUids]
+    ContractorTasksInCoordinationInput:
+      type: object
+      properties:
+        expectedRevision:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+        taskUids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+      required: [expectedRevision, taskUids]
     ItwoProjectOption:
       type: object
       properties:
@@ -769,6 +825,13 @@ components:
         activityStatus:
           type: string
           enum: [Planned, InProgress, Completed, Cancelled]
+        coordinationStatus:
+          type: ["string", "null"]
+          enum: [InCoordination, null]
+        coordinationContractorIds:
+          type: array
+          items:
+            type: string
         startDate:
           type: ["string", "null"]
           format: date
@@ -815,7 +878,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaskRefinementMetadata"
             - type: "null"
-      required: [uid, id, outlineNumber, outlineLevel, name, description, activityStatus, startDate, finishDate, earliestStart, earliestFinish, latestStart, latestFinish, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, predecessorRelationships, wbsNodeId, lbsNodeId, gaebAllocations, refinement]
+      required: [uid, id, outlineNumber, outlineLevel, name, description, activityStatus, coordinationStatus, coordinationContractorIds, startDate, finishDate, earliestStart, earliestFinish, latestStart, latestFinish, durationDays, percentComplete, isMilestone, isSummary, predecessorUids, predecessorRelationships, wbsNodeId, lbsNodeId, gaebAllocations, refinement]
     TaskRefinementMetadata:
       type: object
       properties:
@@ -1362,11 +1425,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UpcomingMilestone"
+        unansweredRequests:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnansweredContractorRequest"
         recentProjects:
           type: array
           items:
             $ref: "#/components/schemas/Project"
-      required: [projectCount, importedPlanCount, totalTaskCount, milestoneCount, upcomingMilestones, recentProjects]
+      required: [projectCount, importedPlanCount, totalTaskCount, milestoneCount, upcomingMilestones, unansweredRequests, recentProjects]
     UpcomingMilestone:
       type: object
       properties:
@@ -1383,4 +1450,27 @@ components:
           type: ["string", "null"]
           format: date
       required: [projectId, projectName, taskUid, taskName, date]
+    UnansweredContractorRequest:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        contractorId:
+          type: string
+        contractorName:
+          type: string
+        taskUid:
+          type: string
+        taskName:
+          type: string
+        startDate:
+          type: ["string", "null"]
+          format: date
+        finishDate:
+          type: ["string", "null"]
+          format: date
+      required: [projectId, projectName, contractorId, contractorName, taskUid, taskName, startDate, finishDate]
 

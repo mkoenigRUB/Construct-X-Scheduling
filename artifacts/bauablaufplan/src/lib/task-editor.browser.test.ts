@@ -386,6 +386,16 @@ test("Task editor saves changes and shows them again after a full page reload", 
             totalTaskCount: 5,
             milestoneCount: 1,
             recentProjects: [{ ...initialPlan.project, taskCount: 5 }],
+            unansweredRequests: [{
+              projectId: initialPlan.project.id,
+              projectName: initialPlan.project.name,
+              contractorId: "ruhr-tga",
+              contractorName: "Ruhr TGA Technik GmbH",
+              taskUid: "a",
+              taskName: "Montage",
+              startDate: "2026-01-01",
+              finishDate: "2026-01-02",
+            }],
             upcomingMilestones: [{
               projectId: initialPlan.project.id,
               projectName: initialPlan.project.name,
@@ -412,6 +422,20 @@ test("Task editor saves changes and shows them again after a full page reload", 
           );
           localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
           return Response.json(window.__testPlan.project);
+        }
+        const coordinationMatch = url.pathname.match(new RegExp("^" + planPath + "/contractors/([^/]+)/tasks/in-coordination$"));
+        if (coordinationMatch && init.method === "POST") {
+          const body = JSON.parse(String(init.body || "{}"));
+          const contractor = window.__testPlan.project.contractors.find(item => item.id === coordinationMatch[1]);
+          if (!contractor || body.taskUids.some(uid => !(contractor.taskUids || []).includes(uid))) {
+            return Response.json({ error: "Die Vorgänge sind diesem Unternehmen nicht zugeordnet." }, { status: 400 });
+          }
+          window.__testPlan.tasks = window.__testPlan.tasks.map(task =>
+            body.taskUids.includes(task.uid) ? { ...task, coordinationStatus: "InCoordination" } : task
+          );
+          window.__testPlan.project.scheduleRevision = nextRevision(window.__testPlan.project.scheduleRevision);
+          localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
+          return Response.json(window.__testPlan);
         }
         if (url.pathname === planPath && (!init.method || init.method === "GET")) {
           return Response.json(window.__testPlan);
@@ -490,6 +514,22 @@ test("Task editor saves changes and shows them again after a full page reload", 
     `;
     await send("Page.addScriptToEvaluateOnNewDocument", { source: mockScript });
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: `http://127.0.0.1:${webPort}/` });
+    await waitForBrowser(
+      `document.querySelector('[data-testid="unanswered-request-${projectId}-ruhr-tga-a"]') !== null`,
+      "the dashboard's unanswered contractor request",
+    );
+    assert.equal(
+      await evaluate<boolean>(`(() => {
+        const panel = document.querySelector('[data-testid="unanswered-requests-panel"]');
+        return panel?.textContent.includes("Montage")
+          && panel.textContent.includes("Ruhr TGA Technik GmbH")
+          && !document.body.textContent.includes("ALS NÄCHSTES")
+          && document.querySelector(".milestone-panel") === null;
+      })()`),
+      true,
+      "the overview should replace upcoming milestones with unanswered contractor requests",
+    );
     await send("Page.navigate", {
       url: `http://127.0.0.1:${webPort}/projects/${projectId}`,
     });
@@ -703,10 +743,58 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="dialog-date-confirmation-ruhr-tga"]') === null`,
       "the closed date-confirmation request after JSON downloads",
     );
+    await waitForBrowser(
+      `window.__testPlan.tasks.find(task => task.uid === "b")?.coordinationStatus === "InCoordination"`,
+      "the exported activity's saved coordination status",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="coordination-status-b"]')?.classList.contains("status-in-coordination")`),
+      true,
+      "the exported task should immediately show its in-coordination color",
+    );
     await evaluate(`document.querySelector('[data-testid="checkbox-filter-contractor-task-b"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="gantt-row-b"]') !== null`,
+      `document.querySelector('[data-testid="gantt-row-b"]') !== null && document.querySelector('[data-testid="gantt-row-a"]') !== null`,
       "the full schedule to return after clearing the contractor activity filter",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-coordination-filters"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="coordination-filter-sheet"]') !== null`,
+      "the coordination status filter fly-in",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="checkbox-filter-status-agreed"]') === null`),
+      true,
+      "the agreed status should remain in the legend only",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-filter-status-in-coordination"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-row-b"]') !== null && document.querySelector('[data-testid="gantt-row-a"]') === null && document.querySelector('[data-testid="gantt-row-c"]') === null`,
+      "the Gantt to filter to activities in coordination",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="structure-filter-count"]')?.textContent.includes("1 von")`),
+      true,
+      "the status filter should count only matching activities, not summary context",
+    );
+    await evaluate(`document.querySelector('[data-testid="coordination-filter-sheet"] button').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-view-network"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="network-task-b"]') !== null`,
+      "the network view's filtered in-coordination task",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="network-task-b"]').classList.contains("status-in-coordination")`),
+      true,
+      "the network node should use the same coordination color as the Gantt bar",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-open-coordination-filters"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-clear-coordination-filters"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="coordination-filter-sheet"] button').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-view-gantt"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="gantt-row-a"]') !== null && document.querySelector('[data-testid="gantt-row-b"]') !== null`,
+      "the full schedule to return after clearing the coordination filter",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]') !== null`),

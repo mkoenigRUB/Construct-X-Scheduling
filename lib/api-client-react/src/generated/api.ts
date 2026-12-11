@@ -29,6 +29,7 @@ import type {
   BreakdownStructureInput,
   ContractorOption,
   ContractorTaskAssignmentsUpdate,
+  ContractorTasksInCoordinationInput,
   DashboardSummary,
   ExpectedScheduleRevision,
   GaebEntriesUpdate,
@@ -852,6 +853,97 @@ export const useUpdateContractorTasks = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateContractorTasksMutationOptions(options), queryClient);
+    }
+
+export const getMarkContractorTasksInCoordinationUrl = (projectId: string,
+    contractorId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/contractors/${contractorId}/tasks/in-coordination`
+}
+
+/**
+ * @summary Mark assigned activities as in date coordination
+ */
+export const markContractorTasksInCoordination = async (projectId: string,
+    contractorId: string,
+    contractorTasksInCoordinationInput: ContractorTasksInCoordinationInput, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectPlan>(getMarkContractorTasksInCoordinationUrl(projectId,contractorId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(contractorTasksInCoordinationInput)
+  }
+);}
+
+
+
+
+
+export const getMarkContractorTasksInCoordinationMutationKey = () => ['markContractorTasksInCoordination'] as const;
+
+export const getMarkContractorTasksInCoordinationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContractorTasksInCoordination>>, TError,MarkContractorTasksInCoordinationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markContractorTasksInCoordination>>, TError,MarkContractorTasksInCoordinationMutationVariables, TContext> => {
+
+const mutationKey = getMarkContractorTasksInCoordinationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markContractorTasksInCoordination>>, MarkContractorTasksInCoordinationMutationVariables> = (props) => {
+          const {projectId,contractorId,data} = props ?? {};
+
+          return  markContractorTasksInCoordination(projectId,contractorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkContractorTasksInCoordinationMutationResult = NonNullable<Awaited<ReturnType<typeof markContractorTasksInCoordination>>>
+    export type MarkContractorTasksInCoordinationMutationBody = BodyType<ContractorTasksInCoordinationInput>
+    export type MarkContractorTasksInCoordinationMutationError = ErrorType<void>
+    export type MarkContractorTasksInCoordinationMutationVariables = {projectId: string;contractorId: string;data: BodyType<ContractorTasksInCoordinationInput>}
+
+    /**
+ * @summary Mark assigned activities as in date coordination
+ */
+export const useMarkContractorTasksInCoordination = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContractorTasksInCoordination>>, TError,MarkContractorTasksInCoordinationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markContractorTasksInCoordination>>,
+        TError,
+        MarkContractorTasksInCoordinationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkContractorTasksInCoordinationMutationOptions(options), queryClient);
     }
 
 export const getListItwoProjectOptionsUrl = () => {

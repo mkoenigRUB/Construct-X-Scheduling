@@ -50,12 +50,16 @@ import {
   UpdateContractorTasksBody,
   UpdateContractorTasksParams,
   UpdateContractorTasksResponse,
+  MarkContractorTasksInCoordinationBody,
+  MarkContractorTasksInCoordinationParams,
+  MarkContractorTasksInCoordinationResponse,
 } from "@workspace/api-zod";
 import {
   db,
   projectsTable,
   type BreakdownNode,
   type StoredGaebEntry,
+  type StoredScheduleTask,
 } from "@workspace/db";
 import { parseMsProjectXml, ProjectXmlError } from "../lib/ms-project-xml";
 import { constructXTaskIri, withConstructXTaskIris } from "../lib/construct-x-task-iri";
@@ -142,6 +146,34 @@ function projectResponse(project: typeof projectsTable.$inferSelect) {
   };
 }
 
+function retainAssignedCoordinationTargets(
+  tasks: StoredScheduleTask[],
+  contractors: Array<{ id: string; taskUids?: string[] }>,
+): StoredScheduleTask[] {
+  const assignedContractorsByTaskUid = new Map<string, Set<string>>();
+  for (const contractor of contractors) {
+    for (const taskUid of contractor.taskUids ?? []) {
+      const contractorIds = assignedContractorsByTaskUid.get(taskUid) ?? new Set<string>();
+      contractorIds.add(contractor.id);
+      assignedContractorsByTaskUid.set(taskUid, contractorIds);
+    }
+  }
+
+  return tasks.map((task) => {
+    const coordinationContractorIds = task.coordinationContractorIds ?? [];
+    if (coordinationContractorIds.length === 0) return task;
+    const retainedIds = coordinationContractorIds.filter((contractorId) =>
+      assignedContractorsByTaskUid.get(task.uid)?.has(contractorId),
+    );
+    if (retainedIds.length === coordinationContractorIds.length) return task;
+    return {
+      ...task,
+      coordinationContractorIds: retainedIds,
+      ...(retainedIds.length === 0 ? { coordinationStatus: null } : {}),
+    };
+  });
+}
+
 function planResponse(project: typeof projectsTable.$inferSelect) {
   const gaebDocument = project.gaebDocument
     ? {
@@ -172,6 +204,8 @@ function planResponse(project: typeof projectsTable.$inferSelect) {
             : task.percentComplete > 0
               ? "InProgress"
               : "Planned"),
+        coordinationStatus: task.coordinationStatus ?? null,
+        coordinationContractorIds: task.coordinationContractorIds ?? [],
         earliestStart: task.earliestStart ?? null,
         earliestFinish: task.earliestFinish ?? null,
         latestStart: task.latestStart ?? null,
@@ -354,6 +388,36 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
     .slice(0, 6);
 
+  const unansweredRequests = projects.flatMap((project) => {
+    const contractors = project.contractors ?? [];
+    const contractorById = new Map(contractors.map((contractor) => [contractor.id, contractor]));
+    return project.tasks.flatMap((task) => {
+      if (task.coordinationStatus !== "InCoordination") return [];
+      const recordedTargetIds = task.coordinationContractorIds ?? [];
+      // Older requests predate explicit recipient storage; retain useful visibility
+      // by resolving them to the task's current company assignments.
+      const targetIds = recordedTargetIds.length > 0
+        ? recordedTargetIds
+        : contractors
+          .filter((contractor) => contractor.taskUids?.includes(task.uid))
+          .map((contractor) => contractor.id);
+      return targetIds.flatMap((contractorId) => {
+        const contractor = contractorById.get(contractorId);
+        if (!contractor || !contractor.taskUids?.includes(task.uid)) return [];
+        return [{
+          projectId: project.id,
+          projectName: project.name,
+          contractorId: contractor.id,
+          contractorName: contractor.name,
+          taskUid: task.uid,
+          taskName: task.name,
+          startDate: task.startDate,
+          finishDate: task.finishDate,
+        }];
+      });
+    });
+  });
+
   const response = GetDashboardSummaryResponse.parse({
     projectCount: projects.length,
     importedPlanCount: projects.filter((project) => project.importedAt).length,
@@ -367,6 +431,7 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
       0,
     ),
     upcomingMilestones: milestones,
+    unansweredRequests,
     recentProjects: projects.slice(0, 5).map(projectResponse),
   });
 
@@ -477,14 +542,16 @@ router.put(
         taskUids: currentById.get(contractor.id)?.taskUids ?? [],
       })),
     );
+    const tasks = retainAssignedCoordinationTargets(project.tasks, contractors);
 
     const [updatedProject] = await db
       .update(projectsTable)
-      .set({ contractors })
+      .set({ contractors, tasks })
       .where(
         and(
           eq(projectsTable.id, params.data.projectId),
           eq(projectsTable.contractors, currentContractors),
+          eq(projectsTable.tasks, project.tasks),
         ),
       )
       .returning();
@@ -564,13 +631,15 @@ router.put(
     const contractors = currentContractors.map((item) =>
       item.id === contractor.id ? { ...item, taskUids: body.data.taskUids } : item,
     );
+    const tasks = retainAssignedCoordinationTargets(project.tasks, contractors);
     const [updatedProject] = await db
       .update(projectsTable)
-      .set({ contractors })
+      .set({ contractors, tasks })
       .where(
         and(
           eq(projectsTable.id, params.data.projectId),
           eq(projectsTable.contractors, currentContractors),
+          eq(projectsTable.tasks, project.tasks),
         ),
       )
       .returning();
@@ -582,6 +651,83 @@ router.put(
     }
 
     res.json(UpdateContractorTasksResponse.parse(projectResponse(updatedProject)));
+  },
+);
+
+router.post(
+  "/projects/:projectId/contractors/:contractorId/tasks/in-coordination",
+  async (req, res): Promise<void> => {
+    const params = MarkContractorTasksInCoordinationParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = MarkContractorTasksInCoordinationBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+    if (!matchesScheduleRevision(project, body.data.expectedRevision)) {
+      sendScheduleConflict(res);
+      return;
+    }
+
+    const contractor = project.contractors.find(
+      (item) => item.id === params.data.contractorId,
+    );
+    if (!contractor) {
+      res.status(404).json({ error: "Auftragnehmer nicht gefunden." });
+      return;
+    }
+
+    const assignedTaskUids = new Set(contractor.taskUids ?? []);
+    const requestedTaskUids = new Set(body.data.taskUids);
+    const taskByUid = new Map(project.tasks.map((task) => [task.uid, task]));
+    if (body.data.taskUids.some(
+      (uid) => !taskByUid.has(uid) || !assignedTaskUids.has(uid),
+    )) {
+      res.status(400).json({
+        error: "Alle angefragten Vorgänge müssen diesem Auftragnehmer zugeordnet sein.",
+      });
+      return;
+    }
+
+    const tasks = project.tasks.map((task) => {
+      if (!requestedTaskUids.has(task.uid)) return task;
+      const coordinationContractorIds = new Set(task.coordinationContractorIds ?? []);
+      coordinationContractorIds.add(contractor.id);
+      return {
+        ...task,
+        coordinationStatus: "InCoordination" as const,
+        coordinationContractorIds: [...coordinationContractorIds],
+      };
+    });
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ tasks })
+      .where(
+        and(
+          eq(projectsTable.id, project.id),
+          eq(projectsTable.tasks, project.tasks),
+          eq(projectsTable.contractors, project.contractors),
+        ),
+      )
+      .returning();
+
+    if (!updatedProject) {
+      sendScheduleConflict(res);
+      return;
+    }
+
+    res.json(
+      MarkContractorTasksInCoordinationResponse.parse(planResponse(updatedProject)),
+    );
   },
 );
 
@@ -719,7 +865,11 @@ router.post(
           taskCount: parsedXml.tasks.length,
           startDate: parsedXml.startDate,
           finishDate: parsedXml.finishDate,
-          tasks: parsedXml.tasks,
+          tasks: parsedXml.tasks.map((task) => ({
+            ...task,
+            coordinationStatus: null,
+            coordinationContractorIds: [],
+          })),
           issues: parsedXml.issues,
         }),
       );

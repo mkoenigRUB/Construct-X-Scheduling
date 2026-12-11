@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Project } from './project';
+import type { UnansweredContractorRequest } from './unansweredContractorRequest';
 import type { UpcomingMilestone } from './upcomingMilestone';
 
 export interface DashboardSummary {
@@ -14,5 +15,6 @@ export interface DashboardSummary {
   totalTaskCount: number;
   milestoneCount: number;
   upcomingMilestones: UpcomingMilestone[];
+  unansweredRequests: UnansweredContractorRequest[];
   recentProjects: Project[];
 }

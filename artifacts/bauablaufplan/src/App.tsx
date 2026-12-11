@@ -10,9 +10,9 @@ import {
    type Project, type ProjectPlan, type ScheduleTask, type ImportPreview, type BreakdownNode, type GaebDocument, type ItwoProjectOption,
 } from '@workspace/api-client-react';
 import {
-  Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
-  CloudUpload, FileCode2, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
-  Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole, Link2,
+   Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
+   CloudUpload, FileCode2, Filter, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
+   Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole, Link2, MessageSquareText,
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -27,6 +27,7 @@ import { getDependencyPresentation, getGanttDependencyEdges, getVisibleGanttTask
 import { createGaebTaskFilter, createStructureTaskFilter, createTaskUidFilter, getAssignedNodeIds, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
 import { getLeafTaskUids, getTaskSelectionCheckboxStates, normalizeTaskSelection, toggleTaskSelection, type TaskSelectionCheckboxState } from '@/lib/task-selection';
+import { createCoordinationTaskFilter, coordinationStatusLabels, filterableCoordinationStatuses, getTaskCoordinationStatus, type CoordinationDisplayStatus } from '@/lib/task-coordination-status';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -39,6 +40,14 @@ import {
   Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
 } from '@/components/ui/form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 
 const queryClient = new QueryClient();
 const GANTT_ROW_HEIGHT = 37;
@@ -281,10 +290,42 @@ function Dashboard() {
   const summary = useGetDashboardSummary();
   const refresh = () => summary.refetch();
   const d = summary.data;
-  return <><PageHeading hideEyebrow title="Übersicht" action={<CreateProjectDialog/>}/>
+  return <><PageHeading hideEyebrow title="Übersicht"/>
     {summary.isLoading ? <Skeleton rows={4}/> : summary.isError ? <ErrorPanel onRetry={refresh}/> : d ? <>
-      <div className="dashboard-grid"><section className="content-panel projects-panel"><div className="panel-heading"><div><div className="eyebrow">ZULETZT BEARBEITET</div><h2>Projekte</h2></div><Link href="/projects" className="text-link" data-testid="link-all-projects">Alle Projekte <ArrowRight size={14}/></Link></div><ProjectTable projects={d.recentProjects} compact/></section>
-        <section className="content-panel milestone-panel"><div className="panel-heading"><div><div className="eyebrow">ALS NÄCHSTES</div><h2>Meilensteine</h2></div><CalendarDays size={19}/></div>{d.upcomingMilestones.length ? <div className="milestone-list">{d.upcomingMilestones.slice(0, 6).map((m, index) => <Link href={`/projects/${m.projectId}`} className="milestone-item" key={`${m.projectId}-${m.taskUid}`} data-testid={`milestone-${m.taskUid}`}><div className="milestone-date"><b>{fmtShort(m.date).split(' ')[0]}</b><small>{fmtShort(m.date).split(' ')[1]}</small></div><span className="milestone-line"><i/></span><span className="milestone-copy"><b>{m.taskName}</b><small>{m.projectName}</small></span><ChevronRight size={15}/></Link>)}</div> : <div className="milestone-empty"><CalendarDays size={20}/><span>Keine anstehenden Meilensteine.</span></div>}</section></div>
+      <div className="dashboard-grid">
+        <section className="content-panel projects-panel">
+          <div className="panel-heading"><div><div className="eyebrow">ZULETZT BEARBEITET</div><h2>Projekte</h2></div><Link href="/projects" className="text-link" data-testid="link-all-projects">Alle Projekte <ArrowRight size={14}/></Link></div>
+          <ProjectTable projects={d.recentProjects} compact/>
+        </section>
+        <section className="content-panel unanswered-requests-panel" data-testid="unanswered-requests-panel">
+          <div className="panel-heading">
+            <div><div className="eyebrow">AUFTRAGNEHMER</div><h2>Noch nicht beantwortete Anfragen an Auftragnehmer</h2></div>
+            <MessageSquareText size={19}/>
+          </div>
+          {d.unansweredRequests.length > 0
+            ? <div className="unanswered-request-list">
+              {d.unansweredRequests.map((request) => <Link
+                href={`/projects/${request.projectId}`}
+                className="unanswered-request-item"
+                key={`${request.projectId}-${request.contractorId}-${request.taskUid}`}
+                data-testid={`unanswered-request-${request.projectId}-${request.contractorId}-${request.taskUid}`}
+              >
+                <span className="unanswered-request-icon"><MessageSquareText size={15}/></span>
+                <span className="unanswered-request-copy">
+                  <b>{request.taskName}</b>
+                  <small><strong>{request.contractorName}</strong> · {request.projectName}</small>
+                  <small>{request.startDate ? `${fmtShort(request.startDate)} – ${fmtShort(request.finishDate)}` : "Termin noch nicht festgelegt"}</small>
+                </span>
+                <span className="unanswered-request-status"><i/> In Abstimmung</span>
+                <ChevronRight size={15}/>
+              </Link>)}
+            </div>
+            : <div className="unanswered-requests-empty" data-testid="unanswered-requests-empty">
+              <MessageSquareText size={20}/>
+              <span>Keine offenen Anfragen an Auftragnehmer.</span>
+            </div>}
+        </section>
+      </div>
     </> : null}
   </>;
 }
@@ -295,7 +336,7 @@ function ProjectsPage() {
   const projects = useListProjects();
   const [search, setSearch] = useState('');
   const filtered = useMemo(() => (projects.data || []).filter(p => `${p.name} ${p.projectCode || ''} ${p.location || ''}`.toLowerCase().includes(search.toLowerCase())), [projects.data, search]);
-  return <><PageHeading eyebrow="PROJEKTÜBERSICHT" title="Projekte" description="Alle Bauvorhaben und ihre importierten Ablaufpläne." action={<div className="project-list-actions"><CreateItwoProjectButton/><CreateProjectDialog/></div>}/>
+  return <><PageHeading eyebrow="PROJEKTÜBERSICHT" title="Projekte" action={<div className="project-list-actions"><CreateItwoProjectButton/><CreateProjectDialog/></div>}/>
     <section className="content-panel project-list-panel"><div className="list-toolbar"><div className="list-count"><span>{projects.data?.length ?? 0}</span> Projekte</div><div className="search-box"><SlidersHorizontal size={16}/><Input aria-label="Projekte filtern" placeholder="Projekte durchsuchen" value={search} onChange={e => setSearch(e.target.value)} data-testid="input-search-projects"/><span className="shortcut">⌘ K</span></div></div>
       {projects.isLoading ? <Skeleton rows={5}/> : projects.isError ? <ErrorPanel onRetry={() => projects.refetch()}/> : filtered.length === 0 ? <EmptyPanel title={search ? 'Keine Treffer' : 'Hier beginnt Ihr nächster Bauablauf'} copy={search ? 'Ändern Sie den Suchbegriff und versuchen Sie es erneut.' : 'Legen Sie ein Projekt an und importieren Sie Ihren MS-Project-Plan.'} action={!search && <CreateProjectDialog/>}/> : <ProjectTable projects={filtered}/>}
     </section>
@@ -328,8 +369,9 @@ function PlanExportCheckbox({ state, label, title, testId, onChange, className }
   />;
 }
 
-function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, selectedExportTaskUids, onToggleExportTask, onClearExportSelection }: {
+function PlanView({ tasks, contractors, onEditTask, structureFilter, onClearStructureFilter, selectedExportTaskUids, onToggleExportTask, onClearExportSelection }: {
   tasks: ScheduleTask[];
+  contractors: Project['contractors'];
   onEditTask: (task: ScheduleTask) => void;
   structureFilter: StructureTaskFilter | null;
   onClearStructureFilter: () => void;
@@ -340,6 +382,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
   const [view, setView] = useState<'gantt' | 'network'>('gantt');
   const [ganttScale, setGanttScale] = useState<GanttScale>('month');
   const [showDependencies, setShowDependencies] = useState(false);
+  const [selectedCoordinationStatuses, setSelectedCoordinationStatuses] = useState<Set<CoordinationDisplayStatus>>(() => new Set());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [collapsedSummaryUids, setCollapsedSummaryUids] = useState<Set<string>>(() => new Set());
   const checkboxPurpose = "Vorgang auswählen";
@@ -347,6 +390,27 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
     () => getTaskSelectionCheckboxStates(tasks, selectedExportTaskUids),
     [tasks, selectedExportTaskUids],
   );
+  const taskFilter = useMemo(
+    () => createCoordinationTaskFilter(
+      tasks,
+      contractors,
+      selectedCoordinationStatuses,
+      structureFilter,
+    ),
+    [tasks, contractors, selectedCoordinationStatuses, structureFilter],
+  );
+  const toggleCoordinationStatus = (status: CoordinationDisplayStatus) => {
+    setSelectedCoordinationStatuses((current) => {
+      const next = new Set(current);
+      if (next.has(status)) next.delete(status);
+      else next.add(status);
+      return next;
+    });
+  };
+  const clearAllTaskFilters = () => {
+    setSelectedCoordinationStatuses(new Set());
+    onClearStructureFilter();
+  };
   const ganttTimeHeadRef = useRef<HTMLDivElement>(null);
   const [ganttAxisGeometry, setGanttAxisGeometry] = useState({ width: 600, left: 155 });
   useEffect(() => {
@@ -376,11 +440,11 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
     return next;
   });
   const setAllSummaries = (uids: string[]) => setCollapsedSummaryUids(new Set(uids));
-  const sorted = structureFilter
-    ? tasks.filter(task => structureFilter.includedTaskUids.has(task.uid))
+  const sorted = taskFilter
+    ? tasks.filter(task => taskFilter.includedTaskUids.has(task.uid))
     : tasks;
-  const displayCollapsedSummaryUids = structureFilter
-    ? new Set([...collapsedSummaryUids].filter(uid => !structureFilter.contextTaskUids.has(uid)))
+  const displayCollapsedSummaryUids = taskFilter
+    ? new Set([...collapsedSummaryUids].filter(uid => !taskFilter.contextTaskUids.has(uid)))
     : collapsedSummaryUids;
   const selected = tasks.find(t => t.uid === selectedUid);
   const dated = sorted.filter(t => t.startDate && t.finishDate);
@@ -406,7 +470,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
     if (task.isSummary) summaryStack.push({ uid: task.uid, level });
   }
   const controllableSummaryUids = [...summaryUidsWithChildren]
-    .filter(uid => !structureFilter?.contextTaskUids.has(uid));
+    .filter(uid => !taskFilter?.contextTaskUids.has(uid));
   const collapsedSummaryCount = controllableSummaryUids
     .filter(uid => displayCollapsedSummaryUids.has(uid)).length;
   const visibleTasks = getVisibleGanttTasks(sorted, displayCollapsedSummaryUids);
@@ -431,6 +495,40 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
       <div className="plan-toolbar">
         <div className="plan-toolbar-left">
           <div className="plan-view-tabs"><button className={view === 'gantt' ? 'chosen' : ''} onClick={() => setView('gantt')} data-testid="button-view-gantt"><Activity size={15}/> Gantt</button><button className={view === 'network' ? 'chosen' : ''} onClick={() => setView('network')} data-testid="button-view-network"><Network size={15}/> Netzplan</button></div>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button type="button" variant="outline" size="sm" className="coordination-filter-trigger" data-testid="button-open-coordination-filters">
+                <Filter size={14}/> Filter
+                {selectedCoordinationStatuses.size > 0 && <span className="coordination-filter-count">{selectedCoordinationStatuses.size}</span>}
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="coordination-filter-sheet" data-testid="coordination-filter-sheet">
+              <SheetHeader>
+                <SheetTitle>Vorgänge filtern</SheetTitle>
+                <SheetDescription>Nach Auftragnehmer-Zuordnung und Terminabstimmung filtern.</SheetDescription>
+              </SheetHeader>
+              <fieldset className="coordination-filter-options">
+                <legend>Zuordnung und Abstimmung</legend>
+                {filterableCoordinationStatuses.map((status) => {
+                  return <label key={status}>
+                    <input
+                      type="checkbox"
+                      checked={selectedCoordinationStatuses.has(status)}
+                      onChange={() => toggleCoordinationStatus(status)}
+                      data-testid={`checkbox-filter-status-${status}`}
+                    />
+                    <i className={`coordination-status-swatch status-${status}`} aria-hidden="true"/>
+                    <span>{coordinationStatusLabels[status]}</span>
+                  </label>;
+                })}
+              </fieldset>
+              <div className="coordination-filter-footer">
+                <Button type="button" variant="outline" onClick={clearAllTaskFilters} disabled={!taskFilter} data-testid="button-clear-coordination-filters">
+                  Filter zurücksetzen
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
           {view === 'gantt' && <div className="gantt-scale-tabs" role="group" aria-label="Zeitskala">
             {([['week', 'Woche'], ['month', 'Monat'], ['quarter', 'Quartal'], ['year', 'Jahr']] as const).map(([scale, label]) => <button key={scale} type="button" className={ganttScale === scale ? 'active' : ''} aria-pressed={ganttScale === scale} onClick={() => setGanttScale(scale)} data-testid={`button-gantt-scale-${scale}`}>{label}</button>)}
           </div>}
@@ -444,8 +542,8 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           </div>}
         </div>
         <div className="plan-toolbar-right">
-          {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
-            <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
+          {taskFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
+            <button type="button" onClick={clearAllTaskFilters} aria-label="Filter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
           </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
           {selectedExportTaskUids.size > 0 && <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
             <span>{selectedExportTaskUids.size} Vorgänge ausgewählt</span>
@@ -453,7 +551,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           </div>}
         </div>
       </div>
-      {structureFilter && <div className="structure-filter-count" data-testid="structure-filter-count">{structureFilter.matchTaskUids.size} von {tasks.length} Vorgängen im Filter</div>}
+      {taskFilter && <div className="structure-filter-count" data-testid="structure-filter-count">{taskFilter.matchTaskUids.size} von {tasks.length} Vorgängen im Filter</div>}
       {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head" ref={ganttTimeHeadRef}>{ticks.filter(tick => tick.showLabel).map(tick => <span key={tick.left} title={tick.title} style={{ left: `${tick.left}%` }}>{tick.label}</span>)}</div></div>
        {showDependencies && dependencyEdges.length > 0 && ganttAxisGeometry.width > 0 && <svg className="gantt-dependency-layer" aria-hidden="true" data-testid="gantt-dependency-layer" style={{ left: `${ganttAxisGeometry.left}px`, top: `${GANTT_HEADER_HEIGHT}px`, width: `${ganttAxisGeometry.width}px`, height: `${visibleTasks.length * GANTT_ROW_HEIGHT}px` }} viewBox={`0 0 ${ganttAxisGeometry.width} ${visibleTasks.length * GANTT_ROW_HEIGHT}`}>
          <defs><marker id="gantt-dependency-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="currentColor"/></marker></defs>
@@ -476,16 +574,18 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           aria-label={edge.description}
           data-testid={`gantt-dependency-${edge.key}`}
         >{edge.label}</button>)}
-        {!sorted.length ? <div className="plan-empty" role={structureFilter ? 'status' : undefined}>{structureFilter ? 'Für diesen Filter sind keine Vorgänge zugeordnet.' : 'Noch keine Vorgänge vorhanden.'}</div> : visibleTasks.map((task, index) => {
+        {!sorted.length ? <div className="plan-empty" role={taskFilter ? 'status' : undefined}>{taskFilter ? 'Für diesen Filter sind keine Vorgänge zugeordnet.' : 'Noch keine Vorgänge vorhanden.'}</div> : visibleTasks.map((task, index) => {
          const position = taskPositions.get(task.uid) || { left: 0, right: task.isMilestone ? 0 : 1.3 };
          const { left } = position;
          const width = position.right - position.left;
          const hasChildren = summaryUidsWithChildren.has(task.uid);
           const isCollapsed = displayCollapsedSummaryUids.has(task.uid);
+         const coordinationStatus = getTaskCoordinationStatus(task, contractors);
+         const coordinationLabel = coordinationStatusLabels[coordinationStatus];
          const durationTooltip = task.durationDays == null
            ? 'Dauer nicht angegeben'
            : `Dauer: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(task.durationDays)} Tage`;
-          return <div key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected', structureFilter?.matchTaskUids.has(task.uid) && 'structure-filter-match', structureFilter?.contextTaskUids.has(task.uid) && 'structure-filter-context')} data-testid={`gantt-row-${task.uid}`}>
+          return <div key={task.uid} className={cls('gantt-row', task.isSummary && 'summary-row', selectedUid === task.uid && 'selected', taskFilter?.matchTaskUids.has(task.uid) && 'structure-filter-match', taskFilter?.contextTaskUids.has(task.uid) && 'structure-filter-context')} data-testid={`gantt-row-${task.uid}`}>
            <span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}>
               <PlanExportCheckbox
                 state={exportCheckboxStates.get(task.uid) ?? { checked: false, indeterminate: false }}
@@ -495,22 +595,24 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
                 testId={`checkbox-export-gantt-${task.uid}`}
               />
              {hasChildren
-                ? <button type="button" className="gantt-collapse-toggle" onClick={() => toggleSummary(task.uid)} disabled={!!structureFilter?.contextTaskUids.has(task.uid)} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} title={structureFilter?.contextTaskUids.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} data-testid={`gantt-toggle-summary-${task.uid}`}>{isCollapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button>
+                ? <button type="button" className="gantt-collapse-toggle" onClick={() => toggleSummary(task.uid)} disabled={!!taskFilter?.contextTaskUids.has(task.uid)} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} title={taskFilter?.contextTaskUids.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} data-testid={`gantt-toggle-summary-${task.uid}`}>{isCollapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button>
                : <span className="gantt-collapse-spacer"/>}
-              <button type="button" className="gantt-task-open" onClick={() => openTask(task)} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} data-testid={`gantt-task-${task.uid}`}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b>{task.refinement && <span className="imported-refinement-badge"><LockKeyhole size={9}/> Importiert</span>}</button>
+               <span className={`coordination-status-marker status-${coordinationStatus}`} role="img" aria-label={coordinationLabel} title={coordinationLabel} data-testid={`coordination-status-${task.uid}`}/>
+               <button type="button" className="gantt-task-open" onClick={() => openTask(task)} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${coordinationLabel}; ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} data-testid={`gantt-task-${task.uid}`}><small>{task.outlineNumber || task.id}</small><b>{task.name}</b>{task.refinement && <span className="imported-refinement-badge"><LockKeyhole size={9}/> Importiert</span>}</button>
            </span>
            <button type="button" className="gantt-track-button" onClick={() => openTask(task)} aria-label={`Terminbalken bearbeiten: ${task.name} · ${durationTooltip}`}>
-              <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
+               <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${coordinationLabel} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', `status-${coordinationStatus}`, task.isSummary && 'summary-bar')} title={`${task.name} · ${coordinationLabel} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
            </button>
          </div>;
-          })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={onToggleExportTask} checkboxPurpose={checkboxPurpose}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
+           })}</div></div> : sorted.length ? <NetworkView tasks={sorted} contractors={contractors} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(taskFilter ? uids.filter(uid => !taskFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={taskFilter?.matchTaskUids ?? null} contextTaskUids={taskFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={onToggleExportTask} checkboxPurpose={checkboxPurpose}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{taskFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
-      <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
+      <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span>{(["unassigned", "assigned", "in-coordination", "agreed"] as CoordinationDisplayStatus[]).map(status => <span key={status}><i className={`coordination-status-swatch status-${status}`}/>{coordinationStatusLabels[status]}</span>)}</div>
   </div>;
 }
 
 function NetworkView({
   tasks,
+  contractors,
   selectedUid,
   onSelect,
   onEditTask,
@@ -524,6 +626,7 @@ function NetworkView({
   checkboxPurpose,
 }: {
   tasks: ScheduleTask[];
+  contractors: Project['contractors'];
   selectedUid: string | null;
   onSelect: (uid: string | null) => void;
   onEditTask: (task: ScheduleTask) => void;
@@ -660,10 +763,12 @@ function NetworkView({
         if (isGroup(node)) {
           const collapsed = collapsedSummaryUids.has(task.uid);
           const range = groupRanges.get(task.uid)!;
+          const coordinationStatus = getTaskCoordinationStatus(task, contractors);
           return <div
             key={task.uid}
-            className={cls('network-group-header', selectedUid === task.uid && 'selected', collapsed && 'collapsed', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')}
+            className={cls('network-group-header', `status-${coordinationStatus}`, selectedUid === task.uid && 'selected', collapsed && 'collapsed', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')}
             style={{ left: point.x - groupHalfWidth, top: point.y - 28 }}
+            title={`${coordinationStatusLabels[coordinationStatus]} · ${task.name}`}
             data-testid={`network-summary-${task.uid}`}
           >
             <button type="button" className="network-group-chevron" onClick={() => onToggleSummary(task.uid)} disabled={!!contextTaskUids?.has(task.uid)} title={contextTaskUids?.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} aria-expanded={!collapsed} aria-label={`${collapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} data-testid={`button-toggle-summary-${task.uid}`}>{collapsed ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button>
@@ -680,6 +785,8 @@ function NetworkView({
             <i className="network-group-progress"><em style={{ width: `${task.percentComplete}%` }}/></i>
           </div>;
         }
+        const coordinationStatus = getTaskCoordinationStatus(task, contractors);
+        const coordinationLabel = coordinationStatusLabels[coordinationStatus];
         return <div key={task.uid} className="network-node-container" style={{ left: point.x - taskHalfWidth - 20, top: point.y - 29 }}>
           <PlanExportCheckbox
             state={exportCheckboxStates.get(task.uid) ?? { checked: false, indeterminate: false }}
@@ -689,7 +796,7 @@ function NetworkView({
             title={checkboxPurpose}
             testId={`checkbox-export-network-${task.uid}`}
           />
-          <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', task.refinement ? 'network-imported-refinement' : false, selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong>{task.refinement && <small className="network-imported-badge"><LockKeyhole size={9}/> Importiert · gesperrt</small>}<i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
+          <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', `status-${coordinationStatus}`, task.isSummary && 'network-summary-leaf', task.refinement ? 'network-imported-refinement' : false, selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${coordinationLabel}; ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} title={coordinationLabel} data-coordination-status={coordinationStatus} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong>{task.refinement && <small className="network-imported-badge"><LockKeyhole size={9}/> Importiert · gesperrt</small>}<i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
         </div>;
       })}
       {!tasks.length && <div className="plan-empty">Noch keine Vorgänge vorhanden.</div>}
@@ -1476,6 +1583,7 @@ function ProjectDetail() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) }),
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }),
       ]);
       setSelectedExportTaskUids(new Set());
       setExpandedContractorId(contractor.id);
@@ -1525,7 +1633,7 @@ function ProjectDetail() {
       <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
     </>}
     <ContractorSection project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} expandedContractorId={expandedContractorId} onToggleContractor={toggleExpandedContractor} selectedTaskCount={selectedLeafTaskUids.size} assigningContractorId={assigningContractorId} assignmentError={contractorAssignmentError} onAssignSelectedTasks={assignSelectedTasks} filteredTaskUids={filteredContractorTaskUids} onToggleTaskFilter={toggleContractorActivityFilter}/>
-    <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={activeTaskFilter} onClearStructureFilter={clearTaskFilters} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
+     <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} contractors={project.contractors} onEditTask={setEditingTask} structureFilter={activeTaskFilter} onClearStructureFilter={clearTaskFilters} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} taskFilterUids={activeContractorFilterUids} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;
 }

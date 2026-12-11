@@ -8,7 +8,7 @@
     "build": "vite build --config vite.config.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/gantt-calendar.test.ts src/lib/gantt-dependencies.test.ts src/lib/task-editor.test.ts src/lib/task-selection.test.ts src/lib/gaeb-tree.test.ts src/lib/structure-task-filter.test.ts src/lib/construct-x-export.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/gantt-calendar.test.ts src/lib/gantt-dependencies.test.ts src/lib/task-editor.test.ts src/lib/task-selection.test.ts src/lib/task-coordination-status.test.ts src/lib/gaeb-tree.test.ts src/lib/structure-task-filter.test.ts src/lib/construct-x-export.test.ts",
     "test:ui": "node --experimental-strip-types --test src/lib/task-editor.browser.test.ts"
   },
   "devDependencies": {

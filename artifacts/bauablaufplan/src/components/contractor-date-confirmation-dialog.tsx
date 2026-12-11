@@ -3,7 +3,16 @@ import type {
   BreakdownNode,
   GaebDocument,
   Project,
+  ProjectPlan,
   ScheduleTask,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getGetDashboardSummaryQueryKey,
+  getGetProjectPlanQueryKey,
+  getListProjectsQueryKey,
+  useGetUserProfile,
+  useMarkContractorTasksInCoordination,
 } from "@workspace/api-client-react";
 import { CalendarCheck, Download, Loader2, MessageSquareText } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +31,7 @@ import {
   constructXDateConfirmationPlanningContextFileName,
   defaultConstructXBaseUri,
 } from "@/lib/construct-x-export";
-import { getGetUserProfileQueryKey, useGetUserProfile } from "@workspace/api-client-react";
+import { getGetUserProfileQueryKey } from "@workspace/api-client-react";
 import {
   buildConstructXTaskRequestNotification,
   validateConstructXTaskRequestNotification,
@@ -78,6 +87,7 @@ export function ContractorDateConfirmationDialog({
   gaebDocument: GaebDocument | null;
   selectedTaskUids: Set<string>;
 }) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [requestKind, setRequestKind] = useState<"date-confirmation" | "detailed-scheduling">("date-confirmation");
   const [sentDateTime, setSentDateTime] = useState(() => new Date().toISOString());
@@ -94,6 +104,7 @@ export function ContractorDateConfirmationDialog({
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [isValidating, setIsValidating] = useState(false);
+  const markInCoordination = useMarkContractorTasksInCoordination();
   const userProfile = useGetUserProfile({
     query: {
       queryKey: getGetUserProfileQueryKey(),
@@ -260,6 +271,37 @@ export function ContractorDateConfirmationDialog({
         preview.notificationSource,
         constructXDateConfirmationNotificationFileName(project.name),
       );
+      let updatedPlan: ProjectPlan;
+      try {
+        updatedPlan = await markInCoordination.mutateAsync({
+          projectId: project.id,
+          contractorId: contractor.id,
+          data: {
+            expectedRevision: project.scheduleRevision,
+            taskUids: [...selectedCompanyTaskUids],
+          },
+        });
+      } catch (cause) {
+        await queryClient.invalidateQueries({
+          queryKey: getGetProjectPlanQueryKey(project.id),
+        });
+        const detail = typeof cause === "object" && cause !== null && "data" in cause
+          && typeof cause.data === "object" && cause.data !== null && "error" in cause.data
+          && typeof cause.data.error === "string"
+          ? cause.data.error
+          : "Bitte laden Sie den Projektplan neu und versuchen Sie es erneut.";
+        setError(`Die JSON-Dateien wurden heruntergeladen, aber der Status konnte nicht gespeichert werden. ${detail}`);
+        return;
+      }
+      queryClient.setQueryData<ProjectPlan>(
+        getGetProjectPlanQueryKey(project.id),
+        updatedPlan,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(project.id) }),
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }),
+      ]);
       toast.success("Die Terminabstimmung wurde als zwei JSON-Dateien heruntergeladen.");
       setOpen(false);
     } catch (cause) {
@@ -495,7 +537,7 @@ export function ContractorDateConfirmationDialog({
               data-testid="button-download-date-confirmation"
             >
               {isValidating ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-              {isValidating ? "Profile werden geprüft …" : "Anfrage als JSON herunterladen"}
+              {isValidating ? "Anfrage wird erstellt …" : "Anfrage als JSON herunterladen"}
             </Button>
           </DialogFooter>
         </DialogContent>

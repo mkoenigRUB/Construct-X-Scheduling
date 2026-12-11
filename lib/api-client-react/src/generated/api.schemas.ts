@@ -110,6 +110,22 @@ export interface ContractorTaskAssignmentsUpdate {
   taskUids: string[];
 }
 
+export interface ContractorTasksInCoordinationInput {
+  /**
+     * @minLength 64
+     * @maxLength 64
+     * @pattern ^[a-f0-9]{64}$
+     */
+  expectedRevision: string;
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.minLength 1
+     * @items.maxLength 160
+     */
+  taskUids: string[];
+}
+
 export interface ItwoProjectOption {
   id: string;
   name: string;
@@ -160,6 +176,16 @@ export const ScheduleTaskActivityStatus = {
   InProgress: 'InProgress',
   Completed: 'Completed',
   Cancelled: 'Cancelled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleTaskCoordinationStatus = typeof ScheduleTaskCoordinationStatus[keyof typeof ScheduleTaskCoordinationStatus] | null;
+
+
+export const ScheduleTaskCoordinationStatus = {
+  InCoordination: 'InCoordination',
 } as const;
 
 /**
@@ -232,6 +258,9 @@ export interface ScheduleTask {
      */
   description: string | null;
   activityStatus: ScheduleTaskActivityStatus;
+  /** @nullable */
+  coordinationStatus: ScheduleTaskCoordinationStatus;
+  coordinationContractorIds: string[];
   /** @nullable */
   startDate: string | null;
   /** @nullable */
@@ -713,12 +742,26 @@ export interface UpcomingMilestone {
   date: string | null;
 }
 
+export interface UnansweredContractorRequest {
+  projectId: string;
+  projectName: string;
+  contractorId: string;
+  contractorName: string;
+  taskUid: string;
+  taskName: string;
+  /** @nullable */
+  startDate: string | null;
+  /** @nullable */
+  finishDate: string | null;
+}
+
 export interface DashboardSummary {
   projectCount: number;
   importedPlanCount: number;
   totalTaskCount: number;
   milestoneCount: number;
   upcomingMilestones: UpcomingMilestone[];
+  unansweredRequests: UnansweredContractorRequest[];
   recentProjects: Project[];
 }
 

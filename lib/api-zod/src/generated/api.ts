@@ -52,6 +52,16 @@ export const GetDashboardSummaryResponse = zod.object({
   "taskName": zod.string(),
   "date": zod.string().date().nullable()
 })),
+  "unansweredRequests": zod.array(zod.object({
+  "projectId": zod.string().uuid(),
+  "projectName": zod.string(),
+  "contractorId": zod.string(),
+  "contractorName": zod.string(),
+  "taskUid": zod.string(),
+  "taskName": zod.string(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable()
+})),
   "recentProjects": zod.array(zod.object({
   "id": zod.string().uuid(),
   "name": zod.string(),
@@ -356,6 +366,193 @@ export const UpdateContractorTasksResponse = zod.object({
 
 
 /**
+ * @summary Mark assigned activities as in date coordination
+ */
+export const markContractorTasksInCoordinationPathContractorIdMax = 80;
+
+
+
+export const MarkContractorTasksInCoordinationParams = zod.object({
+  "projectId": zod.coerce.string().uuid(),
+  "contractorId": zod.coerce.string().min(1).max(markContractorTasksInCoordinationPathContractorIdMax)
+})
+
+export const markContractorTasksInCoordinationBodyExpectedRevisionMin = 64;
+export const markContractorTasksInCoordinationBodyExpectedRevisionMax = 64;
+
+
+export const markContractorTasksInCoordinationBodyExpectedRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const markContractorTasksInCoordinationBodyTaskUidsItemMax = 160;
+
+export const markContractorTasksInCoordinationBodyTaskUidsMax = 500;
+
+
+
+export const MarkContractorTasksInCoordinationBody = zod.object({
+  "expectedRevision": zod.string().min(markContractorTasksInCoordinationBodyExpectedRevisionMin).max(markContractorTasksInCoordinationBodyExpectedRevisionMax).regex(markContractorTasksInCoordinationBodyExpectedRevisionRegExp),
+  "taskUids": zod.array(zod.string().min(1).max(markContractorTasksInCoordinationBodyTaskUidsItemMax)).min(1).max(markContractorTasksInCoordinationBodyTaskUidsMax)
+})
+
+export const markContractorTasksInCoordinationResponseProjectScheduleRevisionMin = 64;
+export const markContractorTasksInCoordinationResponseProjectScheduleRevisionMax = 64;
+
+
+export const markContractorTasksInCoordinationResponseProjectScheduleRevisionRegExp = new RegExp('^[a-f0-9]{64}$');
+export const markContractorTasksInCoordinationResponseProjectContractorsItemIdMax = 80;
+
+export const markContractorTasksInCoordinationResponseProjectContractorsItemNameMax = 160;
+
+export const markContractorTasksInCoordinationResponseProjectContractorsItemTradesItemMax = 120;
+
+export const markContractorTasksInCoordinationResponseProjectContractorsItemBpnMin = 16;
+export const markContractorTasksInCoordinationResponseProjectContractorsItemBpnMax = 16;
+
+
+export const markContractorTasksInCoordinationResponseProjectContractorsItemBpnRegExp = new RegExp('^BPNL[A-Z0-9]{12}$');
+export const markContractorTasksInCoordinationResponseProjectContractorsItemTaskUidsItemMax = 160;
+
+export const markContractorTasksInCoordinationResponseTasksItemDescriptionMax = 2000;
+
+export const markContractorTasksInCoordinationResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax = 100;
+
+export const markContractorTasksInCoordinationResponseTasksItemPredecessorRelationshipsItemLagMax = 64;
+
+
+export const markContractorTasksInCoordinationResponseTasksItemPredecessorRelationshipsItemLagRegExp = new RegExp('^-?P(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$');
+export const markContractorTasksInCoordinationResponseTasksItemGaebAllocationsItemSplitIdMax = 100;
+
+export const markContractorTasksInCoordinationResponseTasksItemGaebAllocationsItemQuantityExclusiveMin = 0;
+
+export const markContractorTasksInCoordinationResponseWbsNodesItemIdMax = 100;
+
+export const markContractorTasksInCoordinationResponseWbsNodesItemNameMax = 160;
+
+export const markContractorTasksInCoordinationResponseLbsNodesItemIdMax = 100;
+
+export const markContractorTasksInCoordinationResponseLbsNodesItemNameMax = 160;
+
+export const markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemDepthMin = 0;
+
+export const markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemSortOrderMin = 0;
+
+export const markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax = 100;
+
+export const markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax = 120;
+
+export const markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin = 0;
+
+
+
+export const MarkContractorTasksInCoordinationResponse = zod.object({
+  "project": zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "projectCode": zod.string().nullable(),
+  "location": zod.string().nullable(),
+  "sourceSystem": zod.union([zod.literal('ms-project'),zod.literal('rib-itwo-4.0'),zod.literal(null)]).nullable(),
+  "taskCount": zod.number().int(),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "sourceFileName": zod.string().nullable(),
+  "importedAt": zod.string().datetime({"offset":true}).nullable(),
+  "updatedAt": zod.string().datetime({"offset":true}),
+  "scheduleRevision": zod.string().min(markContractorTasksInCoordinationResponseProjectScheduleRevisionMin).max(markContractorTasksInCoordinationResponseProjectScheduleRevisionMax).regex(markContractorTasksInCoordinationResponseProjectScheduleRevisionRegExp),
+  "contractors": zod.array(zod.object({
+  "id": zod.string().min(1).max(markContractorTasksInCoordinationResponseProjectContractorsItemIdMax),
+  "name": zod.string().min(1).max(markContractorTasksInCoordinationResponseProjectContractorsItemNameMax),
+  "trades": zod.array(zod.string().min(1).max(markContractorTasksInCoordinationResponseProjectContractorsItemTradesItemMax)),
+  "bpn": zod.string().min(markContractorTasksInCoordinationResponseProjectContractorsItemBpnMin).max(markContractorTasksInCoordinationResponseProjectContractorsItemBpnMax).regex(markContractorTasksInCoordinationResponseProjectContractorsItemBpnRegExp).optional(),
+  "taskUids": zod.array(zod.string().min(1).max(markContractorTasksInCoordinationResponseProjectContractorsItemTaskUidsItemMax)).optional()
+}))
+}),
+  "tasks": zod.array(zod.object({
+  "uid": zod.string(),
+  "iri": zod.string().optional(),
+  "id": zod.string(),
+  "outlineNumber": zod.string().nullable(),
+  "outlineLevel": zod.number().int(),
+  "name": zod.string(),
+  "description": zod.string().max(markContractorTasksInCoordinationResponseTasksItemDescriptionMax).nullable(),
+  "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
+  "startDate": zod.string().date().nullable(),
+  "finishDate": zod.string().date().nullable(),
+  "earliestStart": zod.string().datetime({"offset":true}).nullable(),
+  "earliestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "latestStart": zod.string().datetime({"offset":true}).nullable(),
+  "latestFinish": zod.string().datetime({"offset":true}).nullable(),
+  "durationDays": zod.number().nullable(),
+  "percentComplete": zod.number().int(),
+  "isMilestone": zod.boolean(),
+  "isSummary": zod.boolean(),
+  "predecessorUids": zod.array(zod.string()),
+  "predecessorRelationships": zod.array(zod.object({
+  "predecessorUid": zod.string().min(1).max(markContractorTasksInCoordinationResponseTasksItemPredecessorRelationshipsItemPredecessorUidMax),
+  "relationshipType": zod.union([zod.literal('FinishToStart'),zod.literal('StartToStart'),zod.literal('FinishToFinish'),zod.literal('StartToFinish'),zod.literal(null)]).nullable(),
+  "lag": zod.string().max(markContractorTasksInCoordinationResponseTasksItemPredecessorRelationshipsItemLagMax).regex(markContractorTasksInCoordinationResponseTasksItemPredecessorRelationshipsItemLagRegExp).nullable()
+})),
+  "wbsNodeId": zod.string().nullable(),
+  "lbsNodeId": zod.string().nullable(),
+  "gaebAllocations": zod.array(zod.object({
+  "splitId": zod.string().min(1).max(markContractorTasksInCoordinationResponseTasksItemGaebAllocationsItemSplitIdMax),
+  "quantity": zod.number().gt(markContractorTasksInCoordinationResponseTasksItemGaebAllocationsItemQuantityExclusiveMin)
+})),
+  "refinement": zod.union([zod.object({
+  "sourceActivityIri": zod.string(),
+  "sourceFileName": zod.string(),
+  "sourceKind": zod.enum(['file', 'doppelboden-example']),
+  "batchId": zod.string(),
+  "parentUid": zod.string(),
+  "parentWasSummary": zod.boolean()
+}),zod.null()])
+})),
+  "wbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(markContractorTasksInCoordinationResponseWbsNodesItemIdMax),
+  "name": zod.string().min(1).max(markContractorTasksInCoordinationResponseWbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "lbsNodes": zod.array(zod.object({
+  "id": zod.string().min(1).max(markContractorTasksInCoordinationResponseLbsNodesItemIdMax),
+  "name": zod.string().min(1).max(markContractorTasksInCoordinationResponseLbsNodesItemNameMax),
+  "parentId": zod.string().nullable()
+})),
+  "gaebDocument": zod.union([zod.object({
+  "version": zod.enum(['3.3']),
+  "schemaDate": zod.string().nullable(),
+  "phase": zod.enum(['83']),
+  "projectName": zod.string().nullable(),
+  "projectNumber": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "openingDate": zod.string().date().nullable(),
+  "constructionStartDate": zod.string().date().nullable(),
+  "constructionFinishDate": zod.string().date().nullable(),
+  "entries": zod.array(zod.object({
+  "id": zod.string(),
+  "parentId": zod.string().nullable(),
+  "depth": zod.number().int().min(markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemDepthMin),
+  "sortOrder": zod.number().int().min(markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemSortOrderMin),
+  "kind": zod.enum(['heading', 'position', 'remark', 'performanceDescription']),
+  "ordinalNumber": zod.string().nullable(),
+  "label": zod.string(),
+  "shortText": zod.string().nullable(),
+  "longText": zod.string().nullable(),
+  "quantity": zod.number().nullable(),
+  "quantitySplits": zod.array(zod.object({
+  "id": zod.string().min(1).max(markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemQuantitySplitsItemIdMax),
+  "label": zod.string().min(1).max(markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemQuantitySplitsItemLabelMax),
+  "quantity": zod.number().gt(markContractorTasksInCoordinationResponseGaebDocumentOneEntriesItemQuantitySplitsItemQuantityExclusiveMin)
+})),
+  "unit": zod.string().nullable(),
+  "positionType": zod.union([zod.enum(['standard', 'text', 'alternative', 'provisional', 'lump_sum', 'hourly', 'markup']),zod.null()])
+}))
+}),zod.null()]),
+  "gaebSourceFileName": zod.string().nullable(),
+  "gaebImportedAt": zod.string().datetime({"offset":true}).nullable()
+})
+
+
+/**
  * @summary Generate three temporary iTWO sample project options
  */
 export const ListItwoProjectOptionsResponseItem = zod.object({
@@ -515,6 +712,8 @@ export const GetProjectPlanResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(getProjectPlanResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -637,6 +836,8 @@ export const PreviewProjectImportResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(previewProjectImportResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -781,6 +982,8 @@ export const ImportProjectXmlResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(importProjectXmlResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -1027,6 +1230,8 @@ export const ImportProjectGaebX83Response = zod.object({
   "name": zod.string(),
   "description": zod.string().max(importProjectGaebX83ResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -1263,6 +1468,8 @@ export const ImportProjectTaskRefinementsResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(importProjectTaskRefinementsResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -1438,6 +1645,8 @@ export const RemoveProjectTaskRefinementExampleResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(removeProjectTaskRefinementExampleResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -1759,6 +1968,8 @@ export const UpdateProjectTaskResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(updateProjectTaskResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -1965,6 +2176,8 @@ export const UpdateGaebEntriesResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(updateGaebEntriesResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),
@@ -2154,6 +2367,8 @@ export const UpdateGaebQuantitySplitsResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().max(updateGaebQuantitySplitsResponseTasksItemDescriptionMax).nullable(),
   "activityStatus": zod.enum(['Planned', 'InProgress', 'Completed', 'Cancelled']),
+  "coordinationStatus": zod.union([zod.literal('InCoordination'),zod.literal(null)]).nullable(),
+  "coordinationContractorIds": zod.array(zod.string()),
   "startDate": zod.string().date().nullable(),
   "finishDate": zod.string().date().nullable(),
   "earliestStart": zod.string().datetime({"offset":true}).nullable(),

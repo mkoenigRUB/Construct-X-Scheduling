@@ -11,6 +11,8 @@ export type StoredScheduleTask = {
   name: string;
   description?: string | null;
   activityStatus?: ActivityStatus | null;
+  coordinationStatus?: TaskCoordinationStatus | null;
+  coordinationContractorIds?: string[];
   startDate: string | null;
   finishDate: string | null;
   earliestStart?: string | null;
@@ -39,6 +41,7 @@ export type StoredTaskRefinement = {
 };
 
 export type ActivityStatus = "Planned" | "InProgress" | "Completed" | "Cancelled";
+export type TaskCoordinationStatus = "InCoordination" | "Agreed";
 
 export type PrecedenceRelationshipType =
   | "FinishToStart"

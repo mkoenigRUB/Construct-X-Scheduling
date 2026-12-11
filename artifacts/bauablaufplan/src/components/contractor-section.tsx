@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  getGetDashboardSummaryQueryKey,
   getGetProjectPlanQueryKey,
   getListProjectsQueryKey,
   type ContractorOption,
@@ -15,6 +16,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Building2, CalendarDays, ChevronDown, ChevronRight, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ContractorDateConfirmationDialog } from "@/components/contractor-date-confirmation-dialog";
+import {
+  coordinationStatusLabels,
+  getTaskCoordinationStatus,
+} from "@/lib/task-coordination-status";
 import {
   Dialog,
   DialogContent,
@@ -86,6 +91,7 @@ export function ContractorSection({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(project.id) }),
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }),
       ]);
       return true;
     } catch (cause) {
@@ -234,10 +240,15 @@ export function ContractorSection({
                 </div>
                 {assignedTasks.length ? (
                   <div className="contractor-activity-grid">
-                    {assignedTasks.map((task) => (
-                      <article className="contractor-activity-card" key={task.uid} data-testid={`contractor-activity-${task.uid}`}>
+                    {assignedTasks.map((task) => {
+                      const coordinationStatus = getTaskCoordinationStatus(task, project.contractors);
+                      return <article className={`contractor-activity-card status-${coordinationStatus}`} key={task.uid} data-testid={`contractor-activity-${task.uid}`}>
                         <div className="contractor-activity-card-heading">
                           <code>{task.outlineNumber || task.id}</code>
+                          <span className={`contractor-activity-status status-${coordinationStatus}`} title={coordinationStatusLabels[coordinationStatus]}>
+                            <i className={`coordination-status-swatch status-${coordinationStatus}`} aria-hidden="true"/>
+                            {coordinationStatusLabels[coordinationStatus]}
+                          </span>
                           <span>{task.percentComplete}%</span>
                         </div>
                         <label className="contractor-activity-filter">
@@ -252,8 +263,8 @@ export function ContractorSection({
                         </label>
                         <h4>{task.name}</h4>
                         <p><CalendarDays size={12} />{task.startDate || "—"} – {task.finishDate || "—"}</p>
-                      </article>
-                    ))}
+                      </article>;
+                    })}
                   </div>
                 ) : (
                   <p className="contractor-empty">Diesem Unternehmen sind noch keine Aktivitäten zugeordnet.</p>

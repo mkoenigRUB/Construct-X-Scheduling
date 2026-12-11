@@ -374,6 +374,20 @@ tbody tr:hover { background: #f7fafc; }
 .milestone-item > svg { color: #7b909d; }
 .milestone-empty { border-top: 1px solid #edf1f4; min-height: 150px; display: flex; flex-direction: column; gap: 10px; justify-content: center; align-items: center; color: #687f8e; font-size: 11px; }
 .milestone-empty svg { color: #6791a7; }
+.unanswered-requests-panel { padding-bottom: 5px; }
+.unanswered-request-list { padding: 0 18px 12px; }
+.unanswered-request-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 15px; align-items: center; gap: 10px; min-height: 64px; padding: 8px 2px; border-top: 1px solid #edf1f4; }
+.unanswered-request-item:hover { background: #f8fbfd; }
+.unanswered-request-icon { width: 30px; height: 30px; display: grid; place-items: center; color: #a46700; border: 1px solid #eed6a8; border-radius: 4px; background: #fff8eb; }
+.unanswered-request-copy { min-width: 0; display: grid; gap: 3px; }
+.unanswered-request-copy b { color: #26485e; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.unanswered-request-copy small { color: #637987; font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
+.unanswered-request-copy small strong { color: #365c73; font-weight: 700; }
+.unanswered-request-status { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; color: #8b5b00; border: 1px solid #f0d9af; border-radius: 3px; background: #fff9ef; font-size: 8px; font-weight: 700; white-space: nowrap; }
+.unanswered-request-status i { width: 6px; height: 6px; border-radius: 50%; background: #b87400; }
+.unanswered-request-item > svg { color: #7b909d; }
+.unanswered-requests-empty { display: flex; min-height: 100px; align-items: center; justify-content: center; gap: 10px; padding: 20px; border-top: 1px solid #edf1f4; color: #687f8e; font-size: 11px; }
+.unanswered-requests-empty svg { color: #6791a7; }
 .flag-icon { display: inline-flex; position: relative; align-items: flex-start; border-left: 1.5px solid currentColor; color: #176184; margin-right: 2px; }
 .flag-icon i { width: 9px; height: 6px; background: currentColor; clip-path: polygon(0 0,100% 0,74% 50%,100% 100%,0 100%); }
 .list-toolbar { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 19px; border-bottom: 1px solid #e5edf1; }
@@ -1064,6 +1078,11 @@ tbody tr:hover { background: #f7fafc; }
   .panel-heading { padding: 16px 15px 13px; }
   .milestone-list { grid-template-columns: 1fr; }
   .milestone-item:nth-child(2) { border-top: 1px solid #edf1f4; }
+  .unanswered-request-list { padding-right: 12px; padding-left: 12px; }
+  .unanswered-request-item { grid-template-columns: 28px minmax(0, 1fr) 15px; gap: 8px; }
+  .unanswered-request-icon { width: 27px; height: 27px; }
+  .unanswered-request-status { grid-column: 2; justify-self: start; }
+  .unanswered-request-item > svg { grid-column: 3; grid-row: 1 / span 2; }
   .list-toolbar { align-items: stretch; flex-direction: column; padding: 12px 14px; }
   .search-box { width: 100%; }
   .project-list-panel .empty-panel { padding: 30px 15px; }
@@ -1240,3 +1259,53 @@ tbody tr:hover { background: #f7fafc; }
     inset: -1px;
   }
 }
+
+.coordination-filter-trigger { box-sizing: border-box; gap: 5px; width: auto; height: 26px; min-height: 26px; padding: 4px 8px; border-radius: 3px; font-size: 9px; line-height: 1.2; }
+.coordination-filter-trigger > svg { width: 13px; height: 13px; }
+.coordination-filter-count { display: inline-grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; border-radius: 9px; color: #fff; background: #07517c; font-size: 8px; font-weight: 700; }
+.coordination-filter-sheet { width: min(390px, calc(100vw - 20px)); max-width: calc(100vw - 20px); display: flex; flex-direction: column; gap: 18px; padding: 26px 22px; background: #fff; }
+.coordination-filter-sheet [data-slot="sheet-title"] { color: #123b58; font-family: var(--app-font-serif); font-size: 20px; font-weight: 800; }
+.coordination-filter-sheet [data-slot="sheet-description"] { color: #607887; font-size: 11px; line-height: 1.5; }
+.coordination-filter-options { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid #dce7ed; border-radius: 5px; }
+.coordination-filter-options legend { padding: 0 5px; color: #365b72; font-size: 10px; font-weight: 750; }
+.coordination-filter-options label { display: grid; grid-template-columns: 16px 12px minmax(0, 1fr); align-items: center; gap: 9px; min-height: 34px; color: #345266; font-size: 11px; cursor: pointer; }
+.coordination-filter-options label.is-disabled { color: #8a9ba5; cursor: not-allowed; }
+.coordination-filter-options input { width: 14px; height: 14px; margin: 0; accent-color: #07517c; }
+.coordination-filter-options label > span { display: grid; gap: 2px; }
+.coordination-filter-options small { color: #80929c; font-size: 9px; }
+.coordination-filter-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid #e3ebef; }
+.coordination-filter-footer button { width: 100%; }
+.coordination-status-swatch { display: inline-block; width: 10px; height: 10px; flex: 0 0 auto; border-radius: 50%; }
+.status-unassigned { --coordination-color: #87949c; --coordination-soft: #d8dfe3; --coordination-strong: #788790; }
+.status-assigned { --coordination-color: #1d6b91; --coordination-soft: #a9cfdf; --coordination-strong: #17618a; }
+.status-in-coordination { --coordination-color: #b87400; --coordination-soft: #efc576; --coordination-strong: #a46700; }
+.status-agreed { --coordination-color: #28784d; --coordination-soft: #b9dcc8; --coordination-strong: #28784d; }
+.coordination-status-swatch { background: var(--coordination-color); }
+.coordination-status-marker { width: 7px; height: 7px; flex: 0 0 7px; margin: 0 1px; border: 1px solid rgba(25, 53, 68, .14); border-radius: 50%; background: var(--coordination-color); }
+.task-bar.status-unassigned, .summary-bar.status-unassigned { background: var(--coordination-soft); }
+.task-bar.status-unassigned em, .summary-bar.status-unassigned em { background: var(--coordination-strong); }
+.task-bar.status-assigned, .summary-bar.status-assigned { background: var(--coordination-soft); }
+.task-bar.status-assigned em, .summary-bar.status-assigned em { background: var(--coordination-strong); }
+.task-bar.status-in-coordination, .summary-bar.status-in-coordination { background: var(--coordination-soft); }
+.task-bar.status-in-coordination em, .summary-bar.status-in-coordination em { background: var(--coordination-strong); }
+.task-bar.status-agreed, .summary-bar.status-agreed { background: var(--coordination-soft); }
+.task-bar.status-agreed em, .summary-bar.status-agreed em { background: var(--coordination-strong); }
+.network-node.status-unassigned, .network-group-header.status-unassigned { border-left-color: var(--coordination-color); }
+.network-node.status-assigned, .network-group-header.status-assigned { border-left-color: var(--coordination-color); }
+.network-node.status-in-coordination, .network-group-header.status-in-coordination { border-left-color: var(--coordination-color); }
+.network-node.status-agreed, .network-group-header.status-agreed { border-left-color: var(--coordination-color); }
+.network-node.status-unassigned { background: #f7f9fa; }
+.network-node.status-assigned { background: #f3f9fb; }
+.network-node.status-in-coordination { background: #fff8eb; }
+.network-node.status-agreed { background: #f1f8f4; }
+.network-node.structure-filter-match { border-color: #07517c; border-left-color: var(--coordination-color); }
+.network-node.structure-filter-context { border-color: #b7cbd6; border-left-color: var(--coordination-color); }
+.network-group-header.structure-filter-match { border-left-color: var(--coordination-color); }
+.network-group-header.structure-filter-context { border-left-color: var(--coordination-color); }
+.plan-legend .coordination-status-swatch { width: 9px; height: 9px; }
+.contractor-activity-card.status-unassigned { border-left: 3px solid var(--coordination-color); }
+.contractor-activity-card.status-assigned { border-left: 3px solid var(--coordination-color); }
+.contractor-activity-card.status-in-coordination { border-left: 3px solid var(--coordination-color); }
+.contractor-activity-card.status-agreed { border-left: 3px solid var(--coordination-color); }
+.contractor-activity-card .contractor-activity-status { display: inline-flex; align-items: center; gap: 4px; color: var(--coordination-color); font-weight: 700; white-space: nowrap; }
+.contractor-activity-card .coordination-status-swatch { width: 7px; height: 7px; }

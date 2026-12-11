@@ -110,6 +110,7 @@ test("project API reload and MS Project reimport preserve task IRIs used by refi
   mutableDb.select = () => ({
     from: () => ({
       where: async () => [structuredClone(savedProject)],
+      orderBy: async () => [structuredClone(savedProject)],
     }),
   });
   mutableDb.update = () => ({
@@ -208,7 +209,7 @@ test("contractor options and project assignments persist through the project API
   const { db } = await import("@workspace/db");
   const { default: projectsRouter } = await import("./projects.ts");
 
-  type TestContractor = { id: string; name: string; trades: string[]; bpn?: string };
+  type TestContractor = { id: string; name: string; trades: string[]; bpn?: string; taskUids?: string[] };
   let savedProject = {
     ...projectRow([
       { ...task("group", constructXTaskIri(projectId, "group"), "1", "Ausbau"), isSummary: true },
@@ -223,6 +224,7 @@ test("contractor options and project assignments persist through the project API
   mutableDb.select = () => ({
     from: () => ({
       where: async () => [structuredClone(savedProject)],
+      orderBy: async () => [structuredClone(savedProject)],
     }),
   });
   mutableDb.update = () => ({
@@ -295,6 +297,87 @@ test("contractor options and project assignments persist through the project API
     ["1", "2"],
   );
 
+  const planBeforeCoordinationResponse = await fetch(`${baseUrl}/projects/${projectId}`);
+  assert.equal(planBeforeCoordinationResponse.status, 200);
+  const planBeforeCoordination = await planBeforeCoordinationResponse.json() as {
+    project: { scheduleRevision: string };
+  };
+  const markCoordinationResponse = await fetch(
+    `${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks/in-coordination`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        expectedRevision: planBeforeCoordination.project.scheduleRevision,
+        taskUids: ["1"],
+      }),
+    },
+  );
+  assert.equal(markCoordinationResponse.status, 200);
+  const markedPlan = await markCoordinationResponse.json() as {
+    tasks: Array<{ uid: string; coordinationStatus: string | null; coordinationContractorIds: string[] }>;
+  };
+  assert.equal(
+    markedPlan.tasks.find(({ uid }) => uid === "1")?.coordinationStatus,
+    "InCoordination",
+  );
+  assert.equal(
+    markedPlan.tasks.find(({ uid }) => uid === "2")?.coordinationStatus,
+    null,
+    "only the explicitly requested activities should change status",
+  );
+  assert.deepEqual(
+    markedPlan.tasks.find(({ uid }) => uid === "1")?.coordinationContractorIds,
+    ["ruhr-tga"],
+    "the request recipient should be stored with the activity",
+  );
+  const dashboardWithOpenRequestResponse = await fetch(`${baseUrl}/dashboard/summary`);
+  assert.equal(dashboardWithOpenRequestResponse.status, 200);
+  const dashboardWithOpenRequest = await dashboardWithOpenRequestResponse.json() as {
+    unansweredRequests: Array<{
+      projectId: string;
+      contractorId: string;
+      taskUid: string;
+    }>;
+  };
+  assert.deepEqual(
+    dashboardWithOpenRequest.unansweredRequests.map(({ projectId: openProjectId, contractorId, taskUid }) => ({
+      projectId: openProjectId,
+      contractorId,
+      taskUid,
+    })),
+    [{ projectId, contractorId: "ruhr-tga", taskUid: "1" }],
+    "the dashboard should list the activity under the contractor who received the request",
+  );
+  const wrongContractorCoordinationResponse = await fetch(
+    `${baseUrl}/projects/${projectId}/contractors/doppelboden-ruhr/tasks/in-coordination`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        expectedRevision: planBeforeCoordination.project.scheduleRevision,
+        taskUids: ["1"],
+      }),
+    },
+  );
+  assert.equal(wrongContractorCoordinationResponse.status, 409, "the previous revision is stale after marking coordination");
+  const unassignedCoordinationPlanResponse = await fetch(`${baseUrl}/projects/${projectId}`);
+  const unassignedCoordinationPlan = await unassignedCoordinationPlanResponse.json() as {
+    project: { scheduleRevision: string };
+  };
+  const unassignedCoordinationResponse = await fetch(
+    `${baseUrl}/projects/${projectId}/contractors/doppelboden-ruhr/tasks/in-coordination`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        expectedRevision: unassignedCoordinationPlan.project.scheduleRevision,
+        taskUids: ["1"],
+      }),
+    },
+  );
+  assert.equal(unassignedCoordinationResponse.status, 400, "activities not assigned to this company cannot be marked in coordination");
+
   const summaryAssignmentResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
@@ -349,6 +432,29 @@ test("contractor options and project assignments persist through the project API
     [["1", "2"], ["2"]],
     "saving the contractor list must preserve task assignments",
   );
+  const removeLastActivityAssignmentResponse = await fetch(
+    `${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks`,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expectedTaskUids: ["1", "2"], taskUids: ["2"] }),
+    },
+  );
+  assert.equal(removeLastActivityAssignmentResponse.status, 200);
+  const planAfterRemovingAssignmentResponse = await fetch(`${baseUrl}/projects/${projectId}`);
+  const planAfterRemovingAssignment = await planAfterRemovingAssignmentResponse.json() as {
+    tasks: Array<{ uid: string; coordinationStatus: string | null }>;
+  };
+  assert.equal(
+    planAfterRemovingAssignment.tasks.find(({ uid }) => uid === "1")?.coordinationStatus,
+    null,
+    "removing the last company assignment should clear the coordination status",
+  );
+  const dashboardAfterRemovingAssignmentResponse = await fetch(`${baseUrl}/dashboard/summary`);
+  const dashboardAfterRemovingAssignment = await dashboardAfterRemovingAssignmentResponse.json() as {
+    unansweredRequests: Array<{ taskUid: string }>;
+  };
+  assert.deepEqual(dashboardAfterRemovingAssignment.unansweredRequests, []);
 
   const staleResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
     method: "PUT",

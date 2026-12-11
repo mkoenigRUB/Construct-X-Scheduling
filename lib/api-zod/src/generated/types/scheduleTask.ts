@@ -8,6 +8,7 @@
 import type { GaebTaskAllocation } from './gaebTaskAllocation';
 import type { SchedulePrecedenceRelationship } from './schedulePrecedenceRelationship';
 import type { ScheduleTaskActivityStatus } from './scheduleTaskActivityStatus';
+import type { ScheduleTaskCoordinationStatus } from './scheduleTaskCoordinationStatus';
 import type { TaskRefinementMetadata } from './taskRefinementMetadata';
 
 export interface ScheduleTask {
@@ -24,6 +25,9 @@ export interface ScheduleTask {
      */
   description: string | null;
   activityStatus: ScheduleTaskActivityStatus;
+  /** @nullable */
+  coordinationStatus: ScheduleTaskCoordinationStatus;
+  coordinationContractorIds: string[];
   /** @nullable */
   startDate: string | null;
   /** @nullable */
