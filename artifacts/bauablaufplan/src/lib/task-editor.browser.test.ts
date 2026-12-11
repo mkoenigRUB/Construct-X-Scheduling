@@ -87,6 +87,7 @@ test("Task editor saves changes and shows them again after a full page reload", 
         name: "Ruhr TGA Technik GmbH",
         trades: ["TGA-Rohinstallation", "Leitungs- und Trassenbau"],
         bpn: "BPNL000000000AAA",
+        taskUids: ["a"],
       }],
     },
     tasks: [
@@ -335,6 +336,21 @@ test("Task editor saves changes and shows them again after a full page reload", 
         if (init.method && init.method !== "GET") {
           window.__requestLog.push({ method: init.method, path: url.pathname, body: init.body || null });
         }
+        const contractorTasksMatch = url.pathname.match(new RegExp("^" + planPath + "/contractors/([^/]+)/tasks$"));
+        if (contractorTasksMatch && init.method === "PUT") {
+          const body = JSON.parse(String(init.body || "{}"));
+          const contractorId = contractorTasksMatch[1];
+          const contractor = window.__testPlan.project.contractors.find(item => item.id === contractorId);
+          if (!contractor) return Response.json({ error: "Auftragnehmer nicht gefunden." }, { status: 404 });
+          if (JSON.stringify(contractor.taskUids || []) !== JSON.stringify(body.expectedTaskUids)) {
+            return Response.json({ error: "Die Aktivitätszuordnung wurde inzwischen geändert." }, { status: 409 });
+          }
+          window.__testPlan.project.contractors = window.__testPlan.project.contractors.map(item =>
+            item.id === contractorId ? { ...item, taskUids: body.taskUids } : item
+          );
+          localStorage.setItem(storageKey, JSON.stringify(window.__testPlan));
+          return Response.json(window.__testPlan.project);
+        }
         if (url.pathname === planPath && (!init.method || init.method === "GET")) {
           return Response.json(window.__testPlan);
         }
@@ -432,6 +448,36 @@ test("Task editor saves changes and shows them again after a full page reload", 
       await evaluate<boolean>(`document.querySelector('[data-testid="contractor-card-ruhr-tga"]')?.textContent.toLowerCase().includes("dummy") || false`),
       false,
       "the contractor BPN should not be labelled as a dummy",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-toggle-contractor-ruhr-tga"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="contractor-activity-a"]') !== null`,
+      "the contractor's assigned activity tile",
+    );
+    await evaluate(`document.querySelector('[data-testid="button-assign-contractor-ruhr-tga"]').click()`);
+    await waitForBrowser(
+      `document.querySelector('[data-testid="contractor-assignment-toolbar"]') !== null`,
+      "the contractor assignment mode",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="checkbox-assign-gantt-a"]').checked && !document.querySelector('[data-testid="checkbox-assign-gantt-b"]').checked`),
+      true,
+      "assignment mode should initialize checkboxes from saved activities",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-assign-gantt-b"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="button-save-contractor-assignment"]').click()`);
+    await waitForBrowser(
+      `window.__testPlan.project.contractors[0].taskUids.includes("b")`,
+      "the additional activity assignment to save",
+    );
+    await waitForBrowser(
+      `document.querySelector('[data-testid="contractor-activity-b"]') !== null`,
+      "the newly assigned activity tile",
+    );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]') === null`),
+      true,
+      "contractor activity selection should remain separate from JSON export selection",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]') !== null`),

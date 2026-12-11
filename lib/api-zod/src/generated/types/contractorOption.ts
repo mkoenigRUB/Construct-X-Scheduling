@@ -28,4 +28,9 @@ export interface ContractorOption {
      * @pattern ^BPNL[A-Z0-9]{12}$
      */
   bpn?: string;
+  /**
+     * @items.minLength 1
+     * @items.maxLength 160
+     */
+  taskUids?: string[];
 }

@@ -47,6 +47,9 @@ import {
   UpdateProjectContractorsBody,
   UpdateProjectContractorsParams,
   UpdateProjectContractorsResponse,
+  UpdateContractorTasksBody,
+  UpdateContractorTasksParams,
+  UpdateContractorTasksResponse,
 } from "@workspace/api-zod";
 import {
   db,
@@ -471,6 +474,7 @@ router.put(
       resolvedContractors.map((contractor) => ({
         ...contractor,
         bpn: currentById.get(contractor.id)?.bpn,
+        taskUids: currentById.get(contractor.id)?.taskUids ?? [],
       })),
     );
 
@@ -494,6 +498,72 @@ router.put(
     res.json(
       UpdateProjectContractorsResponse.parse(projectResponse(updatedProject)),
     );
+  },
+);
+
+router.put(
+  "/projects/:projectId/contractors/:contractorId/tasks",
+  async (req, res): Promise<void> => {
+    const params = UpdateContractorTasksParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = UpdateContractorTasksBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const project = await findProject(params.data.projectId);
+    if (!project) {
+      res.status(404).json({ error: "Projekt nicht gefunden." });
+      return;
+    }
+
+    const currentContractors = project.contractors ?? [];
+    const contractor = currentContractors.find(({ id }) => id === params.data.contractorId);
+    if (!contractor) {
+      res.status(404).json({ error: "Auftragnehmer nicht gefunden." });
+      return;
+    }
+
+    const currentTaskUids = contractor.taskUids ?? [];
+    if (JSON.stringify(currentTaskUids) !== JSON.stringify(body.data.expectedTaskUids)) {
+      res.status(409).json({
+        error: "Die Aktivitätszuordnung wurde inzwischen geändert. Laden Sie die Projektansicht neu.",
+      });
+      return;
+    }
+
+    const existingTaskUids = new Set(project.tasks.map(({ uid }) => uid));
+    if (body.data.taskUids.some((uid) => !existingTaskUids.has(uid))) {
+      res.status(400).json({
+        error: "Die Auswahl enthält einen Vorgang, der nicht mehr im Terminplan vorhanden ist.",
+      });
+      return;
+    }
+
+    const contractors = currentContractors.map((item) =>
+      item.id === contractor.id ? { ...item, taskUids: body.data.taskUids } : item,
+    );
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ contractors })
+      .where(
+        and(
+          eq(projectsTable.id, params.data.projectId),
+          eq(projectsTable.contractors, currentContractors),
+        ),
+      )
+      .returning();
+    if (!updatedProject) {
+      res.status(409).json({
+        error: "Die Auftragnehmer wurden inzwischen geändert. Laden Sie die Projektansicht neu.",
+      });
+      return;
+    }
+
+    res.json(UpdateContractorTasksResponse.parse(projectResponse(updatedProject)));
   },
 );
 

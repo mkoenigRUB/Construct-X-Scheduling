@@ -536,6 +536,11 @@ tbody tr:hover { background: #f7fafc; }
   .contractor-section-header > .button { width: 100%; }
   .contractor-option { grid-template-columns: 16px minmax(0, 1fr); }
   .contractor-assigned-label { grid-column: 2; }
+  .contractor-card { grid-template-columns: 28px minmax(0, 1fr) auto 24px; gap: 6px; padding: 8px; }
+  .contractor-card-icon { width: 28px; height: 28px; }
+  .contractor-assign-button { padding-inline: 7px !important; font-size: 9px !important; }
+  .contractor-assignment-toolbar { align-items: stretch; flex-direction: column; }
+  .contractor-assignment-actions { justify-content: flex-end; }
   .gaeb-split-row { grid-template-columns: 1fr; }
   .gaeb-split-row > span { justify-content: flex-start; gap: 12px; }
   .gaeb-split-input-row { grid-template-columns: minmax(0, 1fr) 82px 24px; }
@@ -559,20 +564,44 @@ tbody tr:hover { background: #f7fafc; }
 .contractor-section-toggle:focus-visible { outline: 2px solid #17618a; outline-offset: 3px; border-radius: 2px; }
 .contractor-section-content { padding: 0 13px 13px; }
 .contractor-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 9px; }
-.contractor-card { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 28px; align-items: center; gap: 9px; padding: 11px; border: 1px solid #e0eaf0; border-radius: 4px; background: linear-gradient(145deg, #fff 0%, #f9fcfd 100%); }
+.contractor-card { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 28px; align-items: center; gap: 9px; padding: 11px; border: 1px solid #e0eaf0; border-radius: 4px; background: linear-gradient(145deg, #fff 0%, #f9fcfd 100%); }
 .contractor-card-icon { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #dcebf1; border-radius: 4px; color: #07517c; background: #eaf4f8; }
-.contractor-card-copy { min-width: 0; }
+.contractor-card-toggle { display: grid; grid-template-columns: 13px minmax(0,1fr); align-items: start; gap: 6px; min-width: 0; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.contractor-card-toggle > svg { margin-top: 1px; color: #6a8492; transition: transform .16s ease; }
+.contractor-card-toggle > svg.is-collapsed { transform: rotate(-90deg); }
+.contractor-card-toggle:focus-visible { outline: 2px solid #17618a; outline-offset: 2px; border-radius: 2px; }
+.contractor-card-copy { min-width: 0; display: grid; gap: 3px; }
 .contractor-card-copy h3 { margin: 0; color: #214860; font-size: 11px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.contractor-card-copy p { margin: 3px 0 0; color: #6b808d; font-size: 9px; line-height: 1.4; }
+.contractor-card-copy > span { color: #6b808d; font-size: 9px; line-height: 1.4; }
 .contractor-card-copy .contractor-card-bpn { display: flex; align-items: baseline; gap: 5px; color: #607988; }
-.contractor-card-bpn span { font-weight: 700; }
+.contractor-card-bpn b { font-weight: 700; }
 .contractor-card-bpn code { color: #37596d; font: 500 9px/1.4 var(--app-font-mono); }
+.contractor-assign-button { white-space: nowrap; }
 .contractor-remove { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 3px; color: #748996; background: transparent; cursor: pointer; }
 .contractor-remove:hover:not(:disabled) { border-color: #efd6d2; color: #a33f36; background: #fff3f1; }
 .contractor-remove:focus-visible { outline: 2px solid #17618a; outline-offset: 1px; }
 .contractor-remove:disabled { opacity: .45; cursor: default; }
 .contractor-empty { margin: 0; padding: 11px 12px; border: 1px dashed #d9e5eb; border-radius: 4px; color: #718592; font-size: 10px; }
 .contractor-error { margin: 9px 0 0; color: #a33c34; font-size: 10px; }
+.contractor-activities { margin-top: 11px; padding: 10px; border: 1px solid #e1eaf0; border-radius: 4px; background: #f9fcfd; }
+.contractor-activities-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.contractor-activities-heading h3 { display: flex; align-items: center; gap: 5px; min-width: 0; margin: 0; color: #274c63; font-size: 10px; line-height: 1.4; }
+.contractor-activities-heading h3 svg { flex: 0 0 auto; color: #6b8796; }
+.contractor-activities-heading > span { flex: 0 0 auto; color: #69808e; font-size: 8px; }
+.contractor-activity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 7px; }
+.contractor-activity-card { min-width: 0; padding: 9px; border: 1px solid #e2ebf0; border-radius: 3px; background: #fff; }
+.contractor-activity-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.contractor-activity-card-heading code { color: #557488; font: 500 8px/1.3 var(--app-font-mono); }
+.contractor-activity-card-heading > span { color: #547383; font-size: 8px; }
+.contractor-activity-card h4 { margin: 5px 0; color: #234b64; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.contractor-activity-card p { display: flex; align-items: center; gap: 5px; margin: 0; color: #6d8492; font-size: 8px; font-variant-numeric: tabular-nums; }
+.contractor-activity-card p svg { flex: 0 0 auto; }
+.contractor-assignment-warning { margin: 8px 0 0; color: #946224; font-size: 9px; }
+.contractor-assignment-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border-bottom: 1px solid #dbe7ed; background: #f2f8fb; }
+.contractor-assignment-copy { display: grid; gap: 3px; min-width: 0; color: #315a70; font-size: 9px; }
+.contractor-assignment-copy strong { color: #173f59; font-size: 10px; }
+.contractor-assignment-copy .contractor-error { margin: 2px 0 0; }
+.contractor-assignment-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
 .contractor-dialog { width: calc(100vw - 32px); max-width: min(680px, calc(100vw - 32px)) !important; }
 .contractor-option-list { display: grid; gap: 6px; max-height: min(52dvh, 460px); overflow: auto; padding: 1px 2px 1px 1px; }
 .contractor-option { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid #dfe9ee; border-radius: 4px; background: #fff; cursor: pointer; }

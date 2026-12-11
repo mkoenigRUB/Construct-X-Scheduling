@@ -131,6 +131,44 @@ paths:
           description: Project not found
         "409":
           description: Contractor selection changed in another session
+  /projects/{projectId}/contractors/{contractorId}/tasks:
+    put:
+      operationId: updateContractorTasks
+      tags: [projects]
+      summary: Update activities assigned to a contractor
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: contractorId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractorTaskAssignmentsUpdate"
+      responses:
+        "200":
+          description: Updated project with contractor activity assignments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Invalid contractor activity assignment
+        "404":
+          description: Project or contractor not found
+        "409":
+          description: Contractor activity assignments changed in another session
   /projects/itwo-connection/options:
     get:
       operationId: listItwoProjectOptions
@@ -616,6 +654,13 @@ components:
           minLength: 16
           maxLength: 16
           pattern: "^BPNL[A-Z0-9]{12}$"
+        taskUids:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
       required: [id, name, trades]
     ProjectContractorsUpdate:
       type: object
@@ -637,6 +682,24 @@ components:
             minLength: 1
             maxLength: 80
       required: [expectedContractorIds, contractorIds]
+    ContractorTaskAssignmentsUpdate:
+      type: object
+      properties:
+        expectedTaskUids:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+        taskUids:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+      required: [expectedTaskUids, taskUids]
     ItwoProjectOption:
       type: object
       properties:

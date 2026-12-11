@@ -5,11 +5,12 @@ import {
   type ContractorOption,
   type Project,
   type ProjectPlan,
+  type ScheduleTask,
   useListContractorOptions,
   useUpdateProjectContractors,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ChevronDown, Loader2, Plus, X } from "lucide-react";
+import { Building2, CalendarDays, ChevronDown, ChevronRight, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,7 +21,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export function ContractorSection({ project }: { project: Project }) {
+export function ContractorSection({
+  project,
+  tasks,
+  expandedContractorId,
+  onToggleContractor,
+  onStartAssignment,
+}: {
+  project: Project;
+  tasks: ScheduleTask[];
+  expandedContractorId: string | null;
+  onToggleContractor: (contractorId: string) => void;
+  onStartAssignment: (contractorId: string) => void;
+}) {
   const [expanded, setExpanded] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -116,11 +129,32 @@ export function ContractorSection({ project }: { project: Project }) {
               {project.contractors.map((contractor) => (
                 <article className="contractor-card" key={contractor.id} data-testid={`contractor-card-${contractor.id}`}>
                   <div className="contractor-card-icon"><Building2 size={17} /></div>
-                  <div className="contractor-card-copy">
-                    <h3>{contractor.name}</h3>
-                    <p>{contractor.trades.join(" · ")}</p>
-                    {contractor.bpn && <p className="contractor-card-bpn"><span>BPN</span> <code>{contractor.bpn}</code></p>}
-                  </div>
+                  <button
+                    type="button"
+                    className="contractor-card-toggle"
+                    aria-expanded={expandedContractorId === contractor.id}
+                    aria-controls={`contractor-activities-${contractor.id}`}
+                    onClick={() => onToggleContractor(contractor.id)}
+                    data-testid={`button-toggle-contractor-${contractor.id}`}
+                  >
+                    <ChevronDown size={14} className={expandedContractorId === contractor.id ? "" : "is-collapsed"} />
+                    <div className="contractor-card-copy">
+                      <h3>{contractor.name}</h3>
+                      <span>{contractor.trades.join(" · ")}</span>
+                      {contractor.bpn && <span className="contractor-card-bpn"><b>BPN</b> <code>{contractor.bpn}</code></span>}
+                    </div>
+                  </button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="contractor-assign-button"
+                    disabled={update.isPending}
+                    onClick={() => onStartAssignment(contractor.id)}
+                    data-testid={`button-assign-contractor-${contractor.id}`}
+                  >
+                    Zuordnen
+                  </Button>
                   <button
                     type="button"
                     className="contractor-remove"
@@ -138,6 +172,48 @@ export function ContractorSection({ project }: { project: Project }) {
           ) : (
             <p className="contractor-empty">Noch keine Auftragnehmer zugeordnet.</p>
           )}
+          {project.contractors.map((contractor) => {
+            if (expandedContractorId !== contractor.id) return null;
+            const assignedTaskUids = contractor.taskUids ?? [];
+            const assignedTaskUidSet = new Set(assignedTaskUids);
+            const assignedTasks = tasks.filter((task) => assignedTaskUidSet.has(task.uid));
+            const missingAssignments = assignedTaskUids.length - assignedTasks.length;
+            return (
+              <section
+                id={`contractor-activities-${contractor.id}`}
+                className="contractor-activities"
+                key={contractor.id}
+                aria-label={`Zugeordnete Aktivitäten für ${contractor.name}`}
+                data-testid={`contractor-activities-${contractor.id}`}
+              >
+                <div className="contractor-activities-heading">
+                  <h3><ChevronRight size={14} /> Aktivitäten von {contractor.name}</h3>
+                  <span>{assignedTasks.length} zugeordnet</span>
+                </div>
+                {assignedTasks.length ? (
+                  <div className="contractor-activity-grid">
+                    {assignedTasks.map((task) => (
+                      <article className="contractor-activity-card" key={task.uid} data-testid={`contractor-activity-${task.uid}`}>
+                        <div className="contractor-activity-card-heading">
+                          <code>{task.outlineNumber || task.id}</code>
+                          <span>{task.percentComplete}%</span>
+                        </div>
+                        <h4>{task.name}</h4>
+                        <p><CalendarDays size={12} />{task.startDate || "—"} – {task.finishDate || "—"}</p>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="contractor-empty">Diesem Unternehmen sind noch keine Aktivitäten zugeordnet.</p>
+                )}
+                {missingAssignments > 0 && (
+                  <p className="contractor-assignment-warning" role="status">
+                    {missingAssignments} gespeicherte Zuordnung(en) verweisen auf Vorgänge, die nicht mehr im Terminplan stehen.
+                  </p>
+                )}
+              </section>
+            );
+          })}
           {error && <p className="contractor-error" role="alert">{error}</p>}
           </>}
       </div>

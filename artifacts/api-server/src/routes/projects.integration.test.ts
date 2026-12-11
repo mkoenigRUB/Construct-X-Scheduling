@@ -210,7 +210,10 @@ test("contractor options and project assignments persist through the project API
 
   type TestContractor = { id: string; name: string; trades: string[]; bpn?: string };
   let savedProject = {
-    ...projectRow([]),
+    ...projectRow([
+      task("1", constructXTaskIri(projectId, "1"), "1", "TGA-Rohinstallation"),
+      task("2", constructXTaskIri(projectId, "2"), "2", "Doppelboden einbauen"),
+    ]),
     contractors: [] as TestContractor[],
   };
   const mutableDb = db as unknown as Record<string, (...args: never[]) => unknown>;
@@ -277,6 +280,40 @@ test("contractor options and project assignments persist through the project API
   assert.equal(new Set(assignedBpns).size, 2, "each selected contractor should receive a unique BPN");
   assert.equal(savedProject.contractors.length, 2);
 
+  const assignRuhrResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ expectedTaskUids: [], taskUids: ["1", "2"] }),
+  });
+  assert.equal(assignRuhrResponse.status, 200);
+  const assignedRuhrProject = await assignRuhrResponse.json() as {
+    contractors: Array<{ id: string; taskUids?: string[] }>;
+  };
+  assert.deepEqual(
+    assignedRuhrProject.contractors.find(({ id }) => id === "ruhr-tga")?.taskUids,
+    ["1", "2"],
+  );
+
+  const assignFlooringResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/doppelboden-ruhr/tasks`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ expectedTaskUids: [], taskUids: ["2"] }),
+  });
+  assert.equal(assignFlooringResponse.status, 200);
+
+  const staleActivityResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ expectedTaskUids: [], taskUids: ["1"] }),
+  });
+  assert.equal(staleActivityResponse.status, 409);
+  const unknownActivityResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ expectedTaskUids: ["1", "2"], taskUids: ["not-in-plan"] }),
+  });
+  assert.equal(unknownActivityResponse.status, 400);
+
   const repeatedUpdateResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
@@ -287,12 +324,17 @@ test("contractor options and project assignments persist through the project API
   });
   assert.equal(repeatedUpdateResponse.status, 200);
   const repeatedUpdate = await repeatedUpdateResponse.json() as {
-    contractors: Array<{ id: string; bpn?: string }>;
+    contractors: Array<{ id: string; bpn?: string; taskUids?: string[] }>;
   };
   assert.deepEqual(
     repeatedUpdate.contractors.map((contractor) => contractor.bpn),
     assignedBpns,
     "saving the same company again must preserve its BPN",
+  );
+  assert.deepEqual(
+    repeatedUpdate.contractors.map((contractor) => contractor.taskUids),
+    [["1", "2"], ["2"]],
+    "saving the contractor list must preserve task assignments",
   );
 
   const staleResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors`, {
@@ -325,9 +367,10 @@ test("contractor options and project assignments persist through the project API
   });
   assert.equal(removeResponse.status, 200);
   const removedProject = await removeResponse.json() as {
-    contractors: Array<{ id: string; bpn?: string }>;
+    contractors: Array<{ id: string; bpn?: string; taskUids?: string[] }>;
   };
   assert.deepEqual(removedProject.contractors.map(({ id }) => id), ["doppelboden-ruhr"]);
+  assert.deepEqual(removedProject.contractors[0]?.taskUids, ["2"]);
 
   const { bpn: _legacyBpn, ...legacyContractor } = savedProject.contractors[0]!;
   savedProject = {

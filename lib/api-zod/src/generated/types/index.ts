@@ -12,6 +12,7 @@ export * from './breakdownStructure';
 export * from './breakdownStructureInput';
 export * from './breakdownStructureKind';
 export * from './contractorOption';
+export * from './contractorTaskAssignmentsUpdate';
 export * from './dashboardSummary';
 export * from './expectedScheduleRevision';
 export * from './gaebDocument';

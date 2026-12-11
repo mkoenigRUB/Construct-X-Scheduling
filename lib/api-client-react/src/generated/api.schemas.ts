@@ -47,6 +47,11 @@ export interface ContractorOption {
      * @pattern ^BPNL[A-Z0-9]{12}$
      */
   bpn?: string;
+  /**
+     * @items.minLength 1
+     * @items.maxLength 160
+     */
+  taskUids?: string[];
 }
 
 export interface Project {
@@ -90,6 +95,19 @@ export interface ProjectContractorsUpdate {
      * @items.maxLength 80
      */
   contractorIds: string[];
+}
+
+export interface ContractorTaskAssignmentsUpdate {
+  /**
+     * @items.minLength 1
+     * @items.maxLength 160
+     */
+  expectedTaskUids: string[];
+  /**
+     * @items.minLength 1
+     * @items.maxLength 160
+     */
+  taskUids: string[];
 }
 
 export interface ItwoProjectOption {
