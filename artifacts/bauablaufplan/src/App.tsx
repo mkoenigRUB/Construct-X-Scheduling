@@ -13,7 +13,7 @@ import {
 import {
    Activity, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleAlert, Clock3,
    CloudUpload, FileCode2, Filter, FolderKanban, LayoutDashboard, MapPin, Menu, Network,
-   Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole, Link2, MessageSquareText,
+   PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Users, X, Pencil, Trash2, Save, Layers3, LockKeyhole, Link2, MessageSquareText,
 } from 'lucide-react';
 import { Link, Redirect, Route, Switch, useLocation, useRoute, Router as WouterRouter } from 'wouter';
 import { ClerkProvider, useAuth, useClerk } from '@clerk/react';
@@ -143,14 +143,34 @@ const isScheduleConflict = (error: unknown) => {
 };
 const reloadSchedule = () => window.location.reload();
 
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'bauablaufplan.sidebarCollapsed';
+
 function Brand() {
-  return <Link href="/" className="brand-link" data-testid="link-brand-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Terminkoordination</strong></span></Link>;
+  return <Link href="/" className="brand-link" data-testid="link-brand-home" title="Terminkoordination · Übersicht"><img className="brand-logo" src={`${import.meta.env.BASE_URL}rub-logo.png`} alt="Computing in Engineering · Ruhr-Universität Bochum"/><span className="brand-copy"><strong>Terminkoordination</strong></span><span className="brand-mini" aria-hidden="true">CX</span></Link>;
 }
 
 function Shell({ children, user }: { children: ReactNode; user: SessionUser }) {
   const [path] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const { signOut } = useClerk();
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed(current => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write failures in restricted browser contexts.
+      }
+      return next;
+    });
+  };
   const links = [
     { href: '/', label: 'Übersicht', icon: LayoutDashboard },
     { href: '/projects', label: 'Projekte', icon: FolderKanban },
@@ -158,15 +178,22 @@ function Shell({ children, user }: { children: ReactNode; user: SessionUser }) {
     { href: '/users', label: 'Benutzer', icon: Users },
   ];
   return <div className="app-shell">
-    <aside className={cls('sidebar', mobileOpen && 'sidebar-open')}>
+    <aside className={cls('sidebar', mobileOpen && 'sidebar-open', sidebarCollapsed && 'sidebar-collapsed')}>
       <div className="sidebar-brand"><Brand /><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Menü schließen"><X size={18}/></button></div>
       <div className="nav-label">ARBEITSBEREICH</div>
-      <nav aria-label="Hauptnavigation">{links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setMobileOpen(false)} className={cls('nav-link', path === href || (href === '/projects' && path.startsWith('/projects/')) ? 'active' : '')} data-testid={`link-nav-${label.toLowerCase()}`}><Icon size={18}/><span>{label}</span>{href === '/projects' && <ChevronRight className="nav-chevron" size={15}/>}</Link>)}</nav>
+      <nav aria-label="Hauptnavigation">{links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setMobileOpen(false)} className={cls('nav-link', path === href || (href === '/projects' && path.startsWith('/projects/')) ? 'active' : '')} title={sidebarCollapsed ? label : undefined} aria-label={label} data-testid={`link-nav-${label.toLowerCase()}`}><Icon size={18}/><span>{label}</span>{href === '/projects' && <ChevronRight className="nav-chevron" size={15}/>}</Link>)}</nav>
       <div className="sidebar-bottom"><div className="side-foot">Ruhr-Universität Bochum</div></div>
     </aside>
     {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Navigation schließen"/>}
     <div className="main-column">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button><div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div><div className="topbar-account"><span className="account-avatar" aria-hidden="true">{user.fullName.trim().split(/\s+/).map(part => part[0]).slice(0,2).join('').toLocaleUpperCase('de-DE') || user.email.slice(0,2).toLocaleUpperCase('de-DE')}</span><span className="account-identity"><b>{user.fullName || user.email}</b><span>{user.companyName ? user.companyName : user.isGlobalAdmin ? 'Globaler Administrator' : 'Unternehmenszuordnung ausstehend'}</span></span><button className="account-logout" onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Abmelden" title="Abmelden" data-testid="button-logout"><LockKeyhole size={14}/> Abmelden</button></div></header>
+      <header className="topbar">
+        <div className="topbar-left">
+          <button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Menü öffnen"><Menu size={20}/></button>
+          <button type="button" className="sidebar-toggle" onClick={toggleSidebarCollapsed} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Seitenmenü ausklappen' : 'Seitenmenü minimieren'} title={sidebarCollapsed ? 'Seitenmenü ausklappen' : 'Seitenmenü minimieren'} data-testid="button-toggle-sidebar">{sidebarCollapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}</button>
+          <div className="crumb">Terminkoordination <span>/</span> <b>{path === '/' ? 'Übersicht' : path === '/projects' ? 'Projekte' : path.startsWith('/projects/') ? 'Projektplan' : path.slice(1) === 'users' ? 'Benutzer' : 'Einstellungen'}</b></div>
+        </div>
+        <div className="topbar-account"><span className="account-avatar" aria-hidden="true">{user.fullName.trim().split(/\s+/).map(part => part[0]).slice(0,2).join('').toLocaleUpperCase('de-DE') || user.email.slice(0,2).toLocaleUpperCase('de-DE')}</span><span className="account-identity"><b>{user.fullName || user.email}</b><span>{user.companyName ? user.companyName : user.isGlobalAdmin ? 'Globaler Administrator' : 'Unternehmenszuordnung ausstehend'}</span></span><button className="account-logout" onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Abmelden" title="Abmelden" data-testid="button-logout"><LockKeyhole size={14}/> Abmelden</button></div>
+      </header>
       <main className="page-content">{children}</main>
       <footer className="page-footer">
         <span className="footer-brand">Construct-X</span>
