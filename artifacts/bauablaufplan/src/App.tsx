@@ -1114,15 +1114,15 @@ function BreakdownEditor({ projectId, projectName, scheduleRevision, tasks, wbsN
           <Pencil size={13}/>{editingEnabled ? 'Bearbeitung beenden' : 'Bearbeiten'}
         </Button>
       </div>
-      <div className="structure-toolbar"><span><b>{nodes.length}</b> {nodes.length === 1 ? 'Eintrag' : 'Einträge'}</span>{editingEnabled && <Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button>}</div>
+      {editingEnabled && <div className="structure-toolbar"><Button variant="outline" size="sm" onClick={() => { setEditing(null); setAdding({ kind, parentId: null }); setNewName(''); }} data-testid={`button-add-${kind}-root`}><Plus size={14}/> Oberpunkt</Button></div>}
       {editingEnabled && adding?.kind === kind && adding.parentId === null && <form className="structure-add-root" onSubmit={submitNewNode(kind, null)}><Input autoFocus value={newName} maxLength={160} placeholder="Name des Oberpunkts" aria-label={`Name des ${title}-Oberpunkts`} onChange={event => setNewName(event.target.value)}/><Button size="sm" type="submit" disabled={!newName.trim()}>Hinzufügen</Button><button type="button" className="icon-action" aria-label="Abbrechen" onClick={() => setAdding(null)}><X size={14}/></button></form>}
       <div className="gaeb-tree-toolbar structure-tree-toolbar" data-testid={`structure-${kind}-list-toolbar`}>
-        <b>Strukturpunkte</b>
+        <b>{kind === 'wbs' ? 'Hauptaufgaben' : 'Orte'} ({nodes.length} {nodes.length === 1 ? 'Eintrag' : 'Einträge'})</b>
         <button type="button" disabled={expandableNodeIds.length === 0} onClick={() => toggleAllStructureNodes(kind, expandableNodeIds, allExpanded)} data-testid={`button-toggle-all-structure-${kind}`}>
           {allExpanded ? 'Alle zuklappen' : 'Alle aufklappen'}
         </button>
       </div>
-      <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>Noch keine Strukturpunkte angelegt.</span></div>}</div>
+      <div className="structure-tree">{nodes.length ? nested(kind, null) : <div className="structure-empty"><Layers3 size={17}/><span>{kind === 'wbs' ? 'Noch keine Hauptaufgaben angelegt.' : 'Noch keine Orte angelegt.'}</span></div>}</div>
       {(editingEnabled || dirty[kind]) && <>
         {dirty[kind] && <p className="structure-unsaved-note" role="status">Ungespeicherte Änderungen</p>}
         <Button className="structure-save" onClick={() => save(kind)} disabled={!dirty[kind] || saveMutation.isPending} data-testid={`button-save-${kind}`}><Save size={15}/>{saveMutation.isPending ? 'Wird gespeichert …' : `${title} speichern`}</Button>

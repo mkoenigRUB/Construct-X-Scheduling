@@ -30,8 +30,7 @@ export function GaebStructureCard({
   const [revision, setRevision] = useState(scheduleRevision);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
-  const titleCount = entries.filter((entry) => entry.kind === "heading").length;
-  const positionCount = entries.filter((entry) => entry.kind === "position").length;
+  const positionCount = draftEntries.filter((entry) => entry.kind === "position").length;
   useEffect(() => {
     if (!dirty) {
       setDraftEntries(entries);
@@ -95,13 +94,9 @@ export function GaebStructureCard({
       </div>
       {document ? (
         <>
-          <div className="structure-toolbar gaeb-structure-meta">
-            <span><b>{positionCount}</b> {positionCount === 1 ? "Position" : "Positionen"}</span>
-            <span><b>{titleCount}</b> LV-Titel</span>
-          </div>
           <GaebEntryTree
             entries={draftEntries}
-            title="Titel und Positionen"
+            title={`Positionen (${positionCount} ${positionCount === 1 ? "Eintrag" : "Einträge"})`}
             testId="saved-gaeb-tree"
             tasks={tasks}
             editableSplits={editMode}
