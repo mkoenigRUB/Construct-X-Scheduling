@@ -546,7 +546,7 @@ tbody tr:hover { background: #f7fafc; }
 .schedule-title p { color: #5c7483; margin: 5px 0 0; font-size: 10px; }
 .schedule-title-actions { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; }
 .schedule-title-actions [data-testid="button-open-construct-x-export"],
-.schedule-title-actions [data-testid="button-open-refinement-request-export"] { min-height: 32px; height: auto; padding: 6px 9px; gap: 6px; font-size: 9px; }
+.schedule-title-actions [data-testid="button-open-construct-x-export"] { min-height: 32px; height: auto; padding: 6px 9px; gap: 6px; font-size: 9px; }
 .construct-x-export-dialog { width: calc(100vw - 32px); max-width: min(760px, calc(100vw - 32px)) !important; max-height: min(90dvh, 900px); padding: 24px; }
 .construct-x-export-dialog [data-slot="dialog-title"] { color: #123b58; font-family: var(--app-font-serif); font-size: 20px; font-weight: 800; letter-spacing: -.035em; line-height: 1.25; }
 .construct-x-export-dialog [data-slot="dialog-description"] { color: #5c7483; font-size: 11px; line-height: 1.55; }

@@ -161,7 +161,6 @@ export function ConstructXRefinementRequestDialog({
     <>
       <Button
         type="button"
-        variant="outline"
         disabled={selectedTaskUids.size === 0}
         title={selectedTaskUids.size === 0 ? "Markieren Sie zuerst Vorgänge im Gantt oder Netzplan." : undefined}
         onClick={() => {
@@ -174,7 +173,7 @@ export function ConstructXRefinementRequestDialog({
         }}
         data-testid="button-open-refinement-request-export"
       >
-        <MessageSquareText size={14} /> Feinterminierung anfragen
+        <MessageSquareText size={16} /> Feinterminierung anfragen
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="construct-x-export-dialog" data-testid="dialog-refinement-request-export">
