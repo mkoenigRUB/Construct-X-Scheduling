@@ -7,3 +7,4 @@
 - [Construct-X-Identifier-Namespace](construct-x-identifier-namespace.md) — Neue Construct-X-IRIs verwenden den offiziellen Host unter `/id`; frühere `.example`-Task-IRIs bleiben als Kompatibilitätsalias erhalten.
 - [API-Routen-Integrationstests](api-route-integration-tests.md) — Echte API-Routen im Test per esbuild bündeln, damit workspace-Imports und Pino-Worker wie im Laufzeitbuild aufgelöst werden.
 - [Construct-X-Terminrechte](construct-x-request-policy.md) — Projektinterne Nutzungsregeln als `dcterms:rights` im Planungskontext kennzeichnen, nicht als erfundene Notification-Policy.
+- [Benutzer und Unternehmen](user-company-bpn.md) — Jeder Benutzer gehört genau einem Unternehmen; dessen Name und BPN gelten für alle zugehörigen Benutzer.
