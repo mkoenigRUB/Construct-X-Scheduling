@@ -70,7 +70,6 @@ function Blueprint() {
 export function PublicLanding() {
   return <main className="landing-page">
     <header className="landing-top"><Link href="/" aria-label="Construct-X Startseite"><img className="landing-logo" src={logoSrc} alt="Ruhr-Universität Bochum · Computing in Engineering"/></Link>
-      <nav className="landing-nav" aria-label="Hauptnavigation"><Link href="/sign-in" className="landing-signin">Anmelden</Link><Link href="/sign-up" className="landing-signup">Zugang erstellen</Link></nav>
     </header>
     <section className="landing-hero">
       <div className="landing-copy"><div className="eyebrow">RUB · COMPUTING IN ENGINEERING</div><h1>Ein Bauablauf.<br/><span>Ein gemeinsamer</span><br/>Stand.</h1><p>Termine, Vorgänge und Abstimmungen an einem Ort. Construct-X hält Projektteams auf demselben Planungsstand — vom ersten Import bis zur nächsten Entscheidung.</p>
