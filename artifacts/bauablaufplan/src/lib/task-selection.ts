@@ -103,6 +103,15 @@ export function normalizeTaskSelection(
   return next;
 }
 
+export function getLeafTaskUids(tasks: HierarchicalTask[]): Set<string> {
+  const hierarchy = buildTaskHierarchy(tasks);
+  return new Set(
+    tasks
+      .filter((task) => !(hierarchy.childUidsByParent.get(task.uid)?.length))
+      .map((task) => task.uid),
+  );
+}
+
 export function toggleTaskSelection(
   tasks: HierarchicalTask[],
   selectedUids: Set<string>,

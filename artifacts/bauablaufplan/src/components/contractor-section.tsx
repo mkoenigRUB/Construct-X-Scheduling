@@ -26,13 +26,19 @@ export function ContractorSection({
   tasks,
   expandedContractorId,
   onToggleContractor,
-  onStartAssignment,
+  selectedTaskCount,
+  assigningContractorId,
+  assignmentError,
+  onAssignSelectedTasks,
 }: {
   project: Project;
   tasks: ScheduleTask[];
   expandedContractorId: string | null;
   onToggleContractor: (contractorId: string) => void;
-  onStartAssignment: (contractorId: string) => void;
+  selectedTaskCount: number;
+  assigningContractorId: string | null;
+  assignmentError: string;
+  onAssignSelectedTasks: (contractorId: string) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -124,6 +130,11 @@ export function ContractorSection({
 
       <div id="contractor-section-content" className="contractor-section-content" hidden={!expanded}>
           {expanded && <>
+          {project.contractors.length > 0 && <p className="contractor-selection-hint" role="status" data-testid="contractor-selection-hint">
+            {selectedTaskCount > 0
+              ? `${selectedTaskCount} Vorgänge der untersten Ebene ausgewählt.`
+              : "Wählen Sie Vorgänge im Gantt oder Netzplan aus. Sammelvorgänge selbst werden nicht zugeordnet."}
+          </p>}
           {project.contractors.length ? (
             <div className="contractor-card-grid">
               {project.contractors.map((contractor) => (
@@ -149,11 +160,12 @@ export function ContractorSection({
                     variant="outline"
                     size="sm"
                     className="contractor-assign-button"
-                    disabled={update.isPending}
-                    onClick={() => onStartAssignment(contractor.id)}
+                    disabled={selectedTaskCount === 0 || assigningContractorId !== null || update.isPending}
+                    onClick={() => onAssignSelectedTasks(contractor.id)}
+                    title={selectedTaskCount === 0 ? "Wählen Sie zuerst Vorgänge im Gantt oder Netzplan aus." : `Ausgewählte Vorgänge ${contractor.name} zuordnen`}
                     data-testid={`button-assign-contractor-${contractor.id}`}
                   >
-                    Zuordnen
+                    {assigningContractorId === contractor.id ? "Wird zugeordnet …" : "Zuordnen"}
                   </Button>
                   <button
                     type="button"
@@ -214,6 +226,7 @@ export function ContractorSection({
               </section>
             );
           })}
+          {assignmentError && <p className="contractor-error" role="alert" data-testid="contractor-assignment-error">{assignmentError}</p>}
           {error && <p className="contractor-error" role="alert">{error}</p>}
           </>}
       </div>

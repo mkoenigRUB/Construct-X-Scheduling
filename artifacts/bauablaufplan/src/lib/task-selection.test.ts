@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  getLeafTaskUids,
   getTaskSelectionCheckboxStates,
   normalizeTaskSelection,
   toggleTaskSelection,
@@ -13,6 +14,10 @@ const tasks = [
   { uid: "room-b", outlineLevel: 3, isSummary: false },
   { uid: "site", outlineLevel: 1, isSummary: false },
 ];
+
+test("leaf task selection excludes summary tasks with children", () => {
+  assert.deepEqual([...getLeafTaskUids(tasks)], ["room-a", "room-b", "site"]);
+});
 
 test("selecting a parent selects every descendant across nested levels", () => {
   const selected = toggleTaskSelection(tasks, new Set(), "project");

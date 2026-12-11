@@ -211,8 +211,9 @@ test("contractor options and project assignments persist through the project API
   type TestContractor = { id: string; name: string; trades: string[]; bpn?: string };
   let savedProject = {
     ...projectRow([
-      task("1", constructXTaskIri(projectId, "1"), "1", "TGA-Rohinstallation"),
-      task("2", constructXTaskIri(projectId, "2"), "2", "Doppelboden einbauen"),
+      { ...task("group", constructXTaskIri(projectId, "group"), "1", "Ausbau"), isSummary: true },
+      { ...task("1", constructXTaskIri(projectId, "1"), "2", "TGA-Rohinstallation"), outlineLevel: 2 },
+      { ...task("2", constructXTaskIri(projectId, "2"), "3", "Doppelboden einbauen"), outlineLevel: 2 },
     ]),
     contractors: [] as TestContractor[],
   };
@@ -292,6 +293,18 @@ test("contractor options and project assignments persist through the project API
   assert.deepEqual(
     assignedRuhrProject.contractors.find(({ id }) => id === "ruhr-tga")?.taskUids,
     ["1", "2"],
+  );
+
+  const summaryAssignmentResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/ruhr-tga/tasks`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ expectedTaskUids: ["1", "2"], taskUids: ["group", "1", "2"] }),
+  });
+  assert.equal(summaryAssignmentResponse.status, 400);
+  assert.match(
+    (await summaryAssignmentResponse.json() as { error: string }).error,
+    /ohne untergeordnete Vorgänge/,
+    "summary tasks must not be stored as contractor assignments",
   );
 
   const assignFlooringResponse = await fetch(`${baseUrl}/projects/${projectId}/contractors/doppelboden-ruhr/tasks`, {

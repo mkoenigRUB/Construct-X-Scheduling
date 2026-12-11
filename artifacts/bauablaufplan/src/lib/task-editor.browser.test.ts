@@ -454,30 +454,40 @@ test("Task editor saves changes and shows them again after a full page reload", 
       `document.querySelector('[data-testid="contractor-activity-a"]') !== null`,
       "the contractor's assigned activity tile",
     );
+    assert.equal(
+      await evaluate<boolean>(`document.querySelector('[data-testid="button-assign-contractor-ruhr-tga"]').disabled`),
+      true,
+      "assignment must be unavailable before selecting activities",
+    );
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-b"]').click()`);
+    await evaluate(`document.querySelector('[data-testid="checkbox-export-gantt-group"]').click()`);
+    assert.equal(
+      await evaluate<boolean>(`!document.querySelector('[data-testid="button-assign-contractor-ruhr-tga"]').disabled`),
+      true,
+      "selecting activities should enable direct contractor assignment",
+    );
     await evaluate(`document.querySelector('[data-testid="button-assign-contractor-ruhr-tga"]').click()`);
     await waitForBrowser(
-      `document.querySelector('[data-testid="contractor-assignment-toolbar"]') !== null`,
-      "the contractor assignment mode",
+      `window.__testPlan.project.contractors[0].taskUids.includes("b") && window.__testPlan.project.contractors[0].taskUids.includes("c") && window.__testPlan.project.contractors[0].taskUids.includes("d")`,
+      "selected leaf activities to be assigned directly",
     );
-    assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="checkbox-assign-gantt-a"]').checked && !document.querySelector('[data-testid="checkbox-assign-gantt-b"]').checked`),
-      true,
-      "assignment mode should initialize checkboxes from saved activities",
-    );
-    await evaluate(`document.querySelector('[data-testid="checkbox-assign-gantt-b"]').click()`);
-    await evaluate(`document.querySelector('[data-testid="button-save-contractor-assignment"]').click()`);
-    await waitForBrowser(
-      `window.__testPlan.project.contractors[0].taskUids.includes("b")`,
-      "the additional activity assignment to save",
+    assert.deepEqual(
+      await evaluate<string[]>(`window.__testPlan.project.contractors[0].taskUids`),
+      ["a", "b", "c", "d"],
+      "only leaf tasks should be assigned, not the selected summary task",
     );
     await waitForBrowser(
       `document.querySelector('[data-testid="contractor-activity-b"]') !== null`,
       "the newly assigned activity tile",
     );
+    await waitForBrowser(
+      `document.querySelector('[data-testid="plan-export-selection-status"]') === null`,
+      "the task selection to clear after direct assignment",
+    );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]') === null`),
       true,
-      "contractor activity selection should remain separate from JSON export selection",
+      "assignment should clear the shared checkbox selection",
     );
     assert.equal(
       await evaluate<boolean>(`document.querySelector('[data-testid="gantt-button-collapse-all-summaries"]') !== null`),
@@ -495,8 +505,8 @@ test("Task editor saves changes and shows them again after a full page reload", 
       "all Gantt summary tasks to expand",
     );
     assert.equal(
-      await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]') === null`),
-      true,
+      await evaluate<boolean>(`document.querySelector('[data-testid="plan-export-selection-status"]')?.textContent.includes("Vorgänge ausgewählt") || false`),
+      false,
       "the default full-plan JSON status should not be shown",
     );
     assert.equal(

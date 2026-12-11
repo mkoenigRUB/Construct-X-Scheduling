@@ -26,7 +26,7 @@ import { createGanttTimeline, getGanttBarPosition, type GanttScale } from '@/lib
 import { getDependencyPresentation, getGanttDependencyEdges, getVisibleGanttTasks } from '@/lib/gantt-dependencies';
 import { createGaebTaskFilter, createStructureTaskFilter, getStructureNodeLabel, type StructureKind, type StructureSelectionKind, type StructureTaskFilter } from '@/lib/structure-task-filter';
 import { buildTaskEditorPayload } from '@/lib/task-editor';
-import { getTaskSelectionCheckboxStates, normalizeTaskSelection, toggleTaskSelection, type TaskSelectionCheckboxState } from '@/lib/task-selection';
+import { getLeafTaskUids, getTaskSelectionCheckboxStates, normalizeTaskSelection, toggleTaskSelection, type TaskSelectionCheckboxState } from '@/lib/task-selection';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -60,11 +60,6 @@ const displayBreakdownName = (kind: StructureKind, name: string) => kind === 'wb
 type PredecessorRelationEdit = {
   relationshipType: ScheduleTask['predecessorRelationships'][number]['relationshipType'];
   lag: string;
-};
-type ContractorAssignmentSelection = {
-  contractorId: string;
-  contractorName: string;
-  taskUids: Set<string>;
 };
 const isScheduleConflict = (error: unknown) => {
   if (!error || typeof error !== 'object') return false;
@@ -333,7 +328,7 @@ function PlanExportCheckbox({ state, label, title, testId, onChange, className }
   />;
 }
 
-function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, selectedExportTaskUids, onToggleExportTask, onClearExportSelection, assignmentTaskUids, assignmentContractorName, assignmentSaving, assignmentError, onToggleAssignmentTask, onSaveAssignment, onCancelAssignment }: {
+function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, selectedExportTaskUids, onToggleExportTask, onClearExportSelection }: {
   tasks: ScheduleTask[];
   onEditTask: (task: ScheduleTask) => void;
   structureFilter: StructureTaskFilter | null;
@@ -341,26 +336,16 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
   selectedExportTaskUids: Set<string>;
   onToggleExportTask: (uid: string) => void;
   onClearExportSelection: () => void;
-  assignmentTaskUids: Set<string> | null;
-  assignmentContractorName: string | null;
-  assignmentSaving: boolean;
-  assignmentError: string;
-  onToggleAssignmentTask: (uid: string) => void;
-  onSaveAssignment: () => void;
-  onCancelAssignment: () => void;
 }) {
   const [view, setView] = useState<'gantt' | 'network'>('gantt');
   const [ganttScale, setGanttScale] = useState<GanttScale>('month');
   const [showDependencies, setShowDependencies] = useState(false);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [collapsedSummaryUids, setCollapsedSummaryUids] = useState<Set<string>>(() => new Set());
-  const isAssigningTasks = assignmentTaskUids !== null;
-  const checkboxSelectionUids = assignmentTaskUids ?? selectedExportTaskUids;
-  const toggleCheckboxTask = isAssigningTasks ? onToggleAssignmentTask : onToggleExportTask;
-  const checkboxPurpose = isAssigningTasks ? "Für Auftragnehmer auswählen" : "Für JSON-Export auswählen";
+  const checkboxPurpose = "Vorgang auswählen";
   const exportCheckboxStates = useMemo(
-    () => getTaskSelectionCheckboxStates(tasks, checkboxSelectionUids),
-    [tasks, checkboxSelectionUids],
+    () => getTaskSelectionCheckboxStates(tasks, selectedExportTaskUids),
+    [tasks, selectedExportTaskUids],
   );
   const ganttTimeHeadRef = useRef<HTMLDivElement>(null);
   const [ganttAxisGeometry, setGanttAxisGeometry] = useState({ width: 600, left: 155 });
@@ -462,25 +447,12 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
           {structureFilter ? <div className="structure-filter-status" role="status" data-testid="structure-filter-status">
             <button type="button" onClick={onClearStructureFilter} aria-label="Strukturfilter zurücksetzen" data-testid="button-clear-structure-filter"><X size={13}/> Filter zurücksetzen</button>
           </div> : <span className="plan-total">{tasks.length} Vorgänge <i>·</i> {tasks.filter(t => t.isMilestone).length} Meilensteine</span>}
-          {!isAssigningTasks && selectedExportTaskUids.size > 0 && <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
-            <span>JSON: {selectedExportTaskUids.size} markiert</span>
+          {selectedExportTaskUids.size > 0 && <div className="plan-export-selection" role="status" data-testid="plan-export-selection-status">
+            <span>{selectedExportTaskUids.size} Vorgänge ausgewählt</span>
             <button type="button" onClick={onClearExportSelection} data-testid="button-clear-plan-export-selection">Auswahl leeren</button>
           </div>}
         </div>
       </div>
-      {isAssigningTasks && <div className="contractor-assignment-toolbar" role="region" aria-label={`Aktivitäten für ${assignmentContractorName} zuordnen`} data-testid="contractor-assignment-toolbar">
-        <div className="contractor-assignment-copy">
-          <strong>Aktivitäten für {assignmentContractorName} auswählen</strong>
-          <span>{assignmentTaskUids?.size ?? 0} ausgewählt. Sammelvorgänge wählen ihre Untervorgänge mit aus.</span>
-          {assignmentError && <span className="contractor-error" role="alert">{assignmentError}</span>}
-        </div>
-        <div className="contractor-assignment-actions">
-          <Button type="button" variant="outline" size="sm" onClick={onCancelAssignment} disabled={assignmentSaving} data-testid="button-cancel-contractor-assignment">Abbrechen</Button>
-          <Button type="button" size="sm" onClick={onSaveAssignment} disabled={assignmentSaving} data-testid="button-save-contractor-assignment">
-            {assignmentSaving ? "Wird gespeichert …" : "Zuordnung speichern"}
-          </Button>
-        </div>
-      </div>}
       {structureFilter && <div className="structure-filter-count" data-testid="structure-filter-count">{structureFilter.matchTaskUids.size} von {tasks.length} Vorgängen im Filter</div>}
       {view === 'gantt' ? <div className="gantt-scroll"><div className="gantt"><div className="gantt-head"><div className="gantt-task-label">VORGANG</div><div className="gantt-time-head" ref={ganttTimeHeadRef}>{ticks.filter(tick => tick.showLabel).map(tick => <span key={tick.left} title={tick.title} style={{ left: `${tick.left}%` }}>{tick.label}</span>)}</div></div>
        {showDependencies && dependencyEdges.length > 0 && ganttAxisGeometry.width > 0 && <svg className="gantt-dependency-layer" aria-hidden="true" data-testid="gantt-dependency-layer" style={{ left: `${ganttAxisGeometry.left}px`, top: `${GANTT_HEADER_HEIGHT}px`, width: `${ganttAxisGeometry.width}px`, height: `${visibleTasks.length * GANTT_ROW_HEIGHT}px` }} viewBox={`0 0 ${ganttAxisGeometry.width} ${visibleTasks.length * GANTT_ROW_HEIGHT}`}>
@@ -517,10 +489,10 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
            <span className="task-caption" style={{ paddingLeft: `${Math.max(0, task.outlineLevel - 1) * 14 + 10}px` }}>
               <PlanExportCheckbox
                 state={exportCheckboxStates.get(task.uid) ?? { checked: false, indeterminate: false }}
-                onChange={() => toggleCheckboxTask(task.uid)}
+                onChange={() => onToggleExportTask(task.uid)}
                 label={`${checkboxPurpose}: ${task.outlineNumber || task.id} ${task.name}`}
-                title={task.isSummary ? `Sammelvorgang auswählen; damit werden alle Untervorgänge markiert` : checkboxPurpose}
-                testId={`checkbox-${isAssigningTasks ? "assign" : "export"}-gantt-${task.uid}`}
+                title={task.isSummary ? 'Sammelvorgang auswählen; zugeordnet werden nur Vorgänge ohne Untervorgänge' : checkboxPurpose}
+                testId={`checkbox-export-gantt-${task.uid}`}
               />
              {hasChildren
                 ? <button type="button" className="gantt-collapse-toggle" onClick={() => toggleSummary(task.uid)} disabled={!!structureFilter?.contextTaskUids.has(task.uid)} aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Untervorgänge einblenden' : 'Untervorgänge ausblenden'}: ${task.name}`} title={structureFilter?.contextTaskUids.has(task.uid) ? 'Sammelvorgang bleibt geöffnet, damit gefilterte Vorgänge sichtbar sind' : undefined} data-testid={`gantt-toggle-summary-${task.uid}`}>{isCollapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button>
@@ -531,7 +503,7 @@ function PlanView({ tasks, onEditTask, structureFilter, onClearStructureFilter, 
               <span className="gantt-track">{ticks.map((tick, index) => <i className="gantt-gridline" key={index} style={{ left: `${tick.left}%` }}/>) }{task.isMilestone ? <i className="milestone-diamond" title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%` }}/> : <i className={cls('task-bar', task.isSummary && 'summary-bar')} title={`${task.name} · ${durationTooltip}`} style={{ left: `${left}%`, width: `${width}%` }}><em style={{ width: `${task.percentComplete}%` }}/></i>}{task.isSummary && <i className="summary-cap" style={{ left: `${position.right}%` }}/>}</span>
            </button>
          </div>;
-          })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={toggleCheckboxTask} isAssigningTasks={isAssigningTasks} checkboxPurpose={checkboxPurpose}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
+          })}</div></div> : sorted.length ? <NetworkView tasks={sorted} selectedUid={selectedUid} onSelect={setSelectedUid} onEditTask={onEditTask} collapsedSummaryUids={displayCollapsedSummaryUids} onToggleSummary={toggleSummary} onSetCollapsedSummaries={uids => setAllSummaries(structureFilter ? uids.filter(uid => !structureFilter.contextTaskUids.has(uid)) : uids)} matchTaskUids={structureFilter?.matchTaskUids ?? null} contextTaskUids={structureFilter?.contextTaskUids ?? null} exportCheckboxStates={exportCheckboxStates} onToggleExportTask={onToggleExportTask} checkboxPurpose={checkboxPurpose}/> : <div className="network-scroll"><div className="plan-empty" role="status">Für „{structureFilter?.label}“ sind keine Vorgänge zugeordnet.</div></div>}
     {selected && <div className="task-inspector" data-testid={`task-detail-${selected.uid}`}><div><span className="eyebrow">VORGANG {selected.outlineNumber || selected.id}</span><b>{selected.name}</b></div><span><CalendarDays size={14}/>{fmtDate(selected.startDate)} – {fmtDate(selected.finishDate)}</span><span><Clock3 size={14}/>{selected.durationDays ?? '—'} Tage</span><span className="progress-mini"><i style={{ width: `${selected.percentComplete}%` }}/></span><span>{selected.percentComplete}% abgeschlossen</span><button onClick={() => setSelectedUid(null)} aria-label="Details schließen"><X size={15}/></button></div>}
       <div className="plan-legend"><span><i className="legend-task"/> Vorgang</span><span><i className="legend-summary"/> Sammelvorgang</span><span><i className="legend-milestone"/> Meilenstein</span>{view === 'gantt' && showDependencies && <span><i className="legend-dependency"/> Abhängigkeit</span>}<span className="legend-progress"><i/> Fortschritt</span></div>
   </div>;
@@ -549,7 +521,6 @@ function NetworkView({
   contextTaskUids,
   exportCheckboxStates,
   onToggleExportTask,
-  isAssigningTasks,
   checkboxPurpose,
 }: {
   tasks: ScheduleTask[];
@@ -563,7 +534,6 @@ function NetworkView({
   contextTaskUids: Set<string> | null;
   exportCheckboxStates: Map<string, TaskSelectionCheckboxState>;
   onToggleExportTask: (uid: string) => void;
-  isAssigningTasks: boolean;
   checkboxPurpose: string;
 }) {
   type NetworkTreeNode = { task: ScheduleTask; level: number; children: NetworkTreeNode[] };
@@ -702,8 +672,8 @@ function NetworkView({
               className="network-export-checkbox"
               onChange={() => onToggleExportTask(task.uid)}
               label={`${checkboxPurpose}: Sammelvorgang ${task.name}`}
-              title="Sammelvorgang auswählen; damit werden alle Untervorgänge markiert"
-              testId={`checkbox-${isAssigningTasks ? "assign" : "export"}-network-${task.uid}`}
+              title="Sammelvorgang auswählen; zugeordnet werden nur Vorgänge ohne Untervorgänge"
+              testId={`checkbox-export-network-${task.uid}`}
             />
             <button type="button" className="network-group-copy" onClick={() => { onSelect(task.uid); onEditTask(task); }} aria-label={`${task.name}: bearbeiten`} data-testid={`network-task-${task.uid}`}><strong>{task.name}</strong><small>{range.descendantCount} Untervorgänge · {fmtShort(task.startDate)} – {fmtShort(task.finishDate)}</small></button>
             <b className="network-group-percent">{task.percentComplete}%</b>
@@ -717,7 +687,7 @@ function NetworkView({
             onChange={() => onToggleExportTask(task.uid)}
             label={`${checkboxPurpose}: ${task.outlineNumber || task.id} ${task.name}`}
             title={checkboxPurpose}
-            testId={`checkbox-${isAssigningTasks ? "assign" : "export"}-network-${task.uid}`}
+            testId={`checkbox-export-network-${task.uid}`}
           />
           <button onClick={() => { onSelect(task.uid); onEditTask(task); }} className={cls('network-node', task.isSummary && 'network-summary-leaf', task.refinement ? 'network-imported-refinement' : false, selectedUid === task.uid && 'selected', task.isMilestone && 'network-milestone', matchTaskUids?.has(task.uid) && 'structure-filter-match', contextTaskUids?.has(task.uid) && 'structure-filter-context')} style={{ left: 20, top: 0 }} aria-label={`${task.outlineNumber || task.id} ${task.name}: ${task.refinement ? 'importierte Details anzeigen' : 'bearbeiten'}`} data-testid={`network-task-${task.uid}`}><span>{task.isMilestone ? <FlagIcon size={12}/> : <b>{task.outlineNumber || task.id}</b>}<small>{task.percentComplete}%</small></span><strong>{task.name}</strong>{task.refinement && <small className="network-imported-badge"><LockKeyhole size={9}/> Importiert · gesperrt</small>}<i><em style={{ width: `${task.percentComplete}%` }}/></i></button>
         </div>;
@@ -1402,9 +1372,9 @@ function ProjectDetail() {
   const [editingTask, setEditingTask] = useState<ScheduleTask | null>(null);
   const [structureSelection, setStructureSelection] = useState<{ kind: StructureSelectionKind; nodeId: string } | null>(null);
   const [selectedExportTaskUids, setSelectedExportTaskUids] = useState<Set<string>>(() => new Set());
-  const [contractorAssignment, setContractorAssignment] = useState<ContractorAssignmentSelection | null>(null);
   const [expandedContractorId, setExpandedContractorId] = useState<string | null>(null);
   const [contractorAssignmentError, setContractorAssignmentError] = useState('');
+  const [assigningContractorId, setAssigningContractorId] = useState<string | null>(null);
   const [msProjectImportOpen, setMsProjectImportOpen] = useState(false);
   const [gaebImportOpen, setGaebImportOpen] = useState(false);
   const [refinementImportOpen, setRefinementImportOpen] = useState(false);
@@ -1412,9 +1382,9 @@ function ProjectDetail() {
   const updateContractorTasks = useUpdateContractorTasks();
   useEffect(() => {
     setSelectedExportTaskUids(new Set());
-    setContractorAssignment(null);
     setExpandedContractorId(null);
     setContractorAssignmentError('');
+    setAssigningContractorId(null);
   }, [projectId]);
   const plan = useGetProjectPlan(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectPlanQueryKey(projectId) } });
   const structureFilter = useMemo(() => {
@@ -1429,43 +1399,20 @@ function ProjectDetail() {
   if (plan.isError || !plan.data) return <><div className="back-link"><Link href="/projects"><ArrowRight size={14}/> Projekte</Link></div><PageHeading title="Projekt nicht verfügbar"/><ErrorPanel onRetry={() => plan.refetch()} text="Der Projektplan ist nicht verfügbar. Das Projekt wurde möglicherweise entfernt."/></>;
   const { project, tasks, wbsNodes, lbsNodes, gaebDocument, gaebSourceFileName, gaebImportedAt } = plan.data;
   const currentExportTaskUids = normalizeTaskSelection(tasks, selectedExportTaskUids);
-  const currentContractorTaskUids = contractorAssignment
-    ? normalizeTaskSelection(tasks, contractorAssignment.taskUids)
-    : null;
+  const leafTaskUids = getLeafTaskUids(tasks);
+  const selectedLeafTaskUids = new Set([...currentExportTaskUids].filter((uid) => leafTaskUids.has(uid)));
   const toggleExportTask = (uid: string) => setSelectedExportTaskUids(current =>
     toggleTaskSelection(tasks, current, uid),
   );
-  const startContractorAssignment = (contractorId: string) => {
+  const assignSelectedTasks = async (contractorId: string) => {
     const contractor = project.contractors.find((item) => item.id === contractorId);
-    if (!contractor) return;
+    if (!contractor || selectedLeafTaskUids.size === 0 || assigningContractorId) return;
     setContractorAssignmentError('');
-    setContractorAssignment({
-      contractorId,
-      contractorName: contractor.name,
-      taskUids: normalizeTaskSelection(tasks, new Set(contractor.taskUids ?? [])),
-    });
-    document.querySelector('.schedule-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-  const toggleContractorTask = (uid: string) => setContractorAssignment((current) => {
-    if (!current) return current;
-    return {
-      ...current,
-      taskUids: toggleTaskSelection(tasks, current.taskUids, uid),
-    };
-  });
-  const cancelContractorAssignment = () => {
-    setContractorAssignment(null);
-    setContractorAssignmentError('');
-  };
-  const saveContractorAssignment = async () => {
-    if (!contractorAssignment) return;
-    const contractor = project.contractors.find((item) => item.id === contractorAssignment.contractorId);
-    if (!contractor) {
-      setContractorAssignmentError('Der Auftragnehmer ist nicht mehr im Projekt vorhanden.');
-      return;
-    }
-    setContractorAssignmentError('');
-    const taskUids = normalizeTaskSelection(tasks, contractorAssignment.taskUids);
+    setAssigningContractorId(contractorId);
+    const existingLeafUids = new Set((contractor.taskUids ?? []).filter((uid) => leafTaskUids.has(uid)));
+    const taskUids = tasks
+      .filter((task) => leafTaskUids.has(task.uid) && (existingLeafUids.has(task.uid) || selectedLeafTaskUids.has(task.uid)))
+      .map((task) => task.uid);
     try {
       const updatedProject = await updateContractorTasks.mutateAsync({
         projectId,
@@ -1483,8 +1430,8 @@ function ProjectDetail() {
         queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) }),
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
       ]);
+      setSelectedExportTaskUids(new Set());
       setExpandedContractorId(contractor.id);
-      setContractorAssignment(null);
     } catch (cause) {
       const message = typeof cause === 'object' && cause !== null && 'data' in cause
         && typeof cause.data === 'object' && cause.data !== null && 'error' in cause.data
@@ -1493,6 +1440,8 @@ function ProjectDetail() {
         : 'Die Aktivitäten konnten nicht gespeichert werden.';
       setContractorAssignmentError(message);
       await queryClient.invalidateQueries({ queryKey: getGetProjectPlanQueryKey(projectId) });
+    } finally {
+      setAssigningContractorId(null);
     }
   };
   const toggleExpandedContractor = (contractorId: string) => {
@@ -1514,8 +1463,8 @@ function ProjectDetail() {
       <GaebImportPanel projectId={projectId} projectName={project.name} document={gaebDocument} sourceFileName={gaebSourceFileName} open={gaebImportOpen} onOpenChange={setGaebImportOpen}/>
       <TaskRefinementImportDialog projectId={projectId} scheduleRevision={project.scheduleRevision} tasks={tasks} open={refinementImportOpen} onOpenChange={setRefinementImportOpen}/>
     </>}
-    <ContractorSection project={project} tasks={tasks} expandedContractorId={expandedContractorId} onToggleContractor={toggleExpandedContractor} onStartAssignment={startContractorAssignment}/>
-    <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())} assignmentTaskUids={currentContractorTaskUids} assignmentContractorName={contractorAssignment?.contractorName ?? null} assignmentSaving={updateContractorTasks.isPending} assignmentError={contractorAssignmentError} onToggleAssignmentTask={toggleContractorTask} onSaveAssignment={() => void saveContractorAssignment()} onCancelAssignment={cancelContractorAssignment}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
+    <ContractorSection project={project} tasks={tasks} expandedContractorId={expandedContractorId} onToggleContractor={toggleExpandedContractor} selectedTaskCount={selectedLeafTaskUids.size} assigningContractorId={assigningContractorId} assignmentError={contractorAssignmentError} onAssignSelectedTasks={assignSelectedTasks}/>
+    <section className="schedule-section"><div className="schedule-title"><div><h2>Bauablaufplanung</h2></div><div className="schedule-title-actions"><ConstructXRefinementRequestDialog project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/><ConstructXExportDialog key={project.id} project={project} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} selectedTaskUids={currentExportTaskUids}/></div></div>{tasks.length ? <PlanView tasks={tasks} onEditTask={setEditingTask} structureFilter={structureFilter} onClearStructureFilter={() => setStructureSelection(null)} selectedExportTaskUids={currentExportTaskUids} onToggleExportTask={toggleExportTask} onClearExportSelection={() => setSelectedExportTaskUids(new Set())}/> : <div className="content-panel plan-first"><EmptyPanel title="Noch kein Bauablauf importiert" copy="Importieren Sie über die Projektaktionen eine MS-Project-XML-Datei. Sie sehen vor dem Speichern eine vollständige Vorschau."/></div>}</section>
     <BreakdownEditor key={projectId} projectId={projectId} projectName={project.name} scheduleRevision={project.scheduleRevision} tasks={tasks} wbsNodes={wbsNodes} lbsNodes={lbsNodes} gaebDocument={gaebDocument} gaebSourceFileName={gaebSourceFileName} gaebImportedAt={gaebImportedAt} editingTask={editingTask} onEditTask={setEditingTask} structureSelection={structureSelection} onSelectStructure={selectStructure} onSelectGaebEntry={entryId => selectStructure('gaeb', entryId)}/>
   </>;
 }

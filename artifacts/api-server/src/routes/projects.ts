@@ -535,10 +535,28 @@ router.put(
       return;
     }
 
-    const existingTaskUids = new Set(project.tasks.map(({ uid }) => uid));
-    if (body.data.taskUids.some((uid) => !existingTaskUids.has(uid))) {
+    const taskUids = new Set(project.tasks.map(({ uid }) => uid));
+    if (body.data.taskUids.some((uid) => !taskUids.has(uid))) {
       res.status(400).json({
         error: "Die Auswahl enthält einen Vorgang, der nicht mehr im Terminplan vorhanden ist.",
+      });
+      return;
+    }
+
+    const tasksWithChildren = new Set<string>();
+    const summaryStack: Array<{ uid: string; level: number }> = [];
+    for (const task of project.tasks) {
+      const level = Math.max(1, task.outlineLevel);
+      while (summaryStack.length && summaryStack[summaryStack.length - 1].level >= level) {
+        summaryStack.pop();
+      }
+      const parent = summaryStack[summaryStack.length - 1];
+      if (parent) tasksWithChildren.add(parent.uid);
+      if (task.isSummary) summaryStack.push({ uid: task.uid, level });
+    }
+    if (body.data.taskUids.some((uid) => tasksWithChildren.has(uid))) {
+      res.status(400).json({
+        error: "Nur Vorgänge ohne untergeordnete Vorgänge können Auftragnehmern zugeordnet werden.",
       });
       return;
     }
